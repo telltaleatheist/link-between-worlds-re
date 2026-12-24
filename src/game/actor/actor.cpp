@@ -92,8 +92,6 @@ Actor006F64F4::~Actor006F64F4() {
     list3F8.clear();
 }
 
-int32_t Actor006F64F4::metGround(const LineAnswer*) { notPorted(0x0014D9D8); }
-
 void Actor006F64F4::endSetUp() {
     m2D6 = 1;
     if (m2D7 != 0)

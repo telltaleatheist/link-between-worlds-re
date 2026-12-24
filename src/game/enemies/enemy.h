@@ -419,8 +419,8 @@ public:
     Counter m73C;                                    // +0x73C
     PointSlot points[2];                             // +0x748: balls it is kept out of walls with, too: how wide, and over it where
     uint8_t pointsSet = 0;                           // +0x768: a bit for each
-    uint8_t m76C = 0;                                // +0x76C: for how many frames bit 8 of `m5A0` is set, 0x80 at most
-    float m770[3] = {0.0f, 0.0f, 0.0f};              // +0x770
+    uint8_t m76C = 0;                                // +0x76C: for how many frames it has stood on the Sand Rod's sand (bit 8 of `m5A0`), 0x80 at most
+    float m770[3] = {0.0f, 0.0f, 0.0f};              // +0x770: where the piece of that sand stands
     uint8_t m77C = 1;                                // +0x77C: colorModels's
     uint8_t m77D = 0xFF;                             // +0x77D
     uint8_t m77E = 0xFF;                             // +0x77E
@@ -433,7 +433,7 @@ public:
     float m78C[3] = {0.0f, 0.0f, 0.0f};              // +0x78C: written by push() before it is read
     float m798 = 1.2f;                               // +0x798
     float m79C[3] = {0.0f, 0.0f, 0.0f};              // +0x79C
-    float m7A8[3] = {0.0f, 0.0f, 0.0f};              // +0x7A8: moved by this too, once
+    float m7A8[3] = {0.0f, 0.0f, 0.0f};              // +0x7A8: moved by this too, once: by a belt it stands on
     HitRecord lastHit;                               // +0x7B4
     uint8_t mode = 0;                                // +0x7FC: 0 to 5
     // Called in place of the class's own: `m804` as it is posed, `m81C` as a motion is to start, the others in 0x004F5BD8 and `m800` in

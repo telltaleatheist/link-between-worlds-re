@@ -614,8 +614,6 @@ std::string act(albw::Actor* a, const std::vector<std::string>& w) {
         a->Actor::endSetUp();
     else if (f == "4eceb0")
         return a->Actor::mayCalc() ? "1" : "0";
-    else if (f == "1507a8")
-        s->m3EC->met(albw::LineAnswer());
     else
         std::abort();
     return "0";

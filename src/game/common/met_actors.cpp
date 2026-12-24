@@ -1,6 +1,7 @@
-// What Link's states do to the actors he meets (met_actors.h).
+// What Link's states and the enemies do to the actors they meet (met_actors.h).
 #include "game/common/met_actors.h"
 
+#include "crt/arm_float.h"
 #include "game/common/not_ported.h"
 #include "game/graphics/model_animator.h"
 #include "game/graphics/model_instance.h"
@@ -23,6 +24,19 @@ void Actor00726954::stopAsking() {
         return;
     m474 = 0;
     CollisionMgr::removeTarget(target);
+}
+
+// 0x005445F8
+void ActorBelt::speed(float out[3]) const {
+    out[0] = out[1] = out[2] = 0.0f;   // sead's Vector3f::zero (0x007A9260)
+    if (!m47E)
+        return;
+    out[0] = albw_f32_canon(m474 * m46C[1]);
+    out[2] = albw_f32_canon(m474 * m46C[0]);
+    if (m42C == 1) {
+        out[0] = -out[0];
+        out[2] = -out[2];
+    }
 }
 
 }  // namespace albw

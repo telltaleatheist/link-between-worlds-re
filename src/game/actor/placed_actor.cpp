@@ -1,5 +1,6 @@
 // What an actor placed in a room does for the classes built on it (actors.h, Actor006F64F4): its models, its targets and what it stands on.
 // Decompiled by hand.
+#include "crt/arm_arith.h"
 #include "game/collision/collision_mgr.h"
 #include "game/common/actors.h"
 #include "game/common/not_ported.h"
@@ -87,6 +88,55 @@ void Actor006F64F4::clearGround() {
     m390[0] = 0;
     for (uint8_t& b : m38C)
         b = 0;
+}
+
+// 0x0014D9D8
+void Actor006F64F4::noteGround(uint32_t& seen, const LineAnswer& answer) {
+    const uint32_t type = answer.type(), surface = answer.surface(), bit = 1u << type;
+    const int32_t up = albw_f32_bits_s(answer.normal[1]);
+    bool ground = false, wall = false;
+    if (type != 0) {
+        seen |= bit;
+        const bool stands = answer.isGround(false);
+        if (stands)
+            seen |= 2;
+        ground = stands || (bit & 7);
+        wall = bit & 0x78;
+    } else if (up < albw_f32_bits_s(0.1f)) {
+        seen |= 8;
+        wall = true;
+    } else if (up > albw_f32_bits_s(0.707f)) {
+        seen |= 2;
+        ground = true;
+    }
+    if (ground) {
+        if (albw_fcmp_gt(answer.m1C, s706E38[0])) {
+            m390[2] = uint8_t(surface);
+            const uint32_t color = (answer.kind & 0xB000u) >> 12;
+            m390[4] = uint8_t(color < 4 ? color : 0);
+        }
+    } else if (wall && albw_fcmp_gt(answer.m1C, s706E38[1])) {
+        m390[3] = uint8_t(surface);
+    }
+
+    if (type == 0xA || type == 0xB || surface == 0x10)
+        m38C[0] = 1;
+    if (surface == 0xC) {
+        m38C[1] = 1;
+        if (type == 7 && (m3CE == 0 || up > albw_f32_bits_s(0.9f)))
+            m38C[3] = 1;
+    }
+    if ((type == 4 && surface == 0x12) || (type == 6 && surface == 0x18))
+        m390[0] = 1;
+    if (type == 7 && surface == 0xB)
+        m38C[2] = 1;
+    m398 |= bit;
+}
+
+// 0x001507A8
+int32_t Actor006F64F4::metGround(const LineAnswer* answer) {
+    noteGround(m39C, *answer);
+    return (1u << answer->type() & 0x5F) != 0;
 }
 
 // 0x001501C8

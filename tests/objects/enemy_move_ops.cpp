@@ -12,9 +12,12 @@
 #include "enemy_made_ops.h"
 #include "game/actor/actor_profile.h"
 #include "game/collision/shape.h"
+#include "game/common/actors.h"
+#include "game/common/met_actors.h"
 #include "game/enemies/enemy.h"
 #include "game/enemies/reactions.h"
 #include "life_ops.h"
+#include "quiet_actor.h"
 
 namespace objtest {
 
@@ -41,15 +44,74 @@ std::string words(const float* v, int n) {
     return out;
 }
 
-std::string bytes(const float v[3]) {
+std::string bytes(const uint8_t* v, int n) {
     std::string out;
-    for (int i = 0; i < 3; ++i)
-        for (int k = 0; k < 4; ++k) {
-            char b[4];
-            std::snprintf(b, sizeof b, "%02x", unsigned(albw_f32_bits(v[i]) >> 8 * k & 0xFF));
-            out += b;
-        }
+    for (int i = 0; i < n; ++i) {
+        char b[4];
+        std::snprintf(b, sizeof b, "%02x", unsigned(v[i]));
+        out += b;
+    }
     return out;
+}
+std::string bytes(const float v[3]) {
+    uint8_t b[12];
+    for (int i = 0; i < 12; ++i)
+        b[i] = uint8_t(albw_f32_bits(v[i / 4]) >> 8 * (i % 4));
+    return bytes(b, 12);
+}
+
+// The others it may stand on (enemy_move_read.py's 'other'), in the actors' table while something of it runs.
+albw::Actor* gOther[6];
+albw::ActorProfile gOtherProfile[6];
+
+void placeOthers(bool on) {
+    for (size_t i = 2; i < 6; ++i)
+        if (gOther[i])
+            albw::Object00706E20::sInstance->begin[i] = on ? gOther[i] : nullptr;
+}
+
+albw::Actor* otherOf(uint32_t type, const std::vector<uint32_t>& v) {
+    if (type == 0)
+        return ::new QuietActor<albw::Actor006F64F4>;
+    if (type == 1) {
+        auto* const sand = ::new QuietActor<albw::Actor00726388>;
+        for (size_t i = 0; i < 3; ++i)
+            sand->m3D0[i] = real(v.at(i));
+        return sand;
+    }
+    if (type == 2)
+        return ::new QuietActor<albw::Actor00726B3C>;
+    auto* const belt = ::new QuietActor<albw::ActorBelt>;
+    belt->m46C[0] = real(v.at(0));
+    belt->m46C[1] = real(v.at(1));
+    belt->m474 = real(v.at(2));
+    belt->m42C = uint8_t(v.at(3));
+    belt->m47E = uint8_t(v.at(4));
+    return belt;
+}
+
+// What is told of a face, `v` its nine numbers; what came of it.
+std::string face(Enemy& e, uint32_t which, const uint32_t* v) {
+    e.m5A0 = v[0];
+    e.m39C = v[1];
+    e.m398 = v[2];
+    std::memset(e.m38C, 0, sizeof e.m38C);
+    std::memset(e.m390, 0, sizeof e.m390);
+    e.m89E = 0;
+    for (float* const three : {e.m590, e.m7A8, e.m770})
+        std::memset(three, 0, 12);
+    albw::LineAnswer a;
+    a.kind = uint16_t(v[3]);
+    for (int i = 0; i < 3; ++i)
+        a.normal[i] = real(v[4 + i]);
+    a.place[0] = 1.0f;
+    a.place[1] = 2.0f;
+    a.place[2] = 3.0f;
+    a.m1C = real(v[7]);
+    a.number = v[8];
+    const uint32_t got = which == 0 ? uint32_t(e.onGround.met(a)) : which == 1 ? uint32_t(e.m3BC.met(a)) : a.isGround(which == 3);
+    return hex(got) + "." + hex(e.m5A0) + "." + hex(e.m39C) + "." + hex(e.m398) + "." + bytes(e.m38C, 4) + bytes(e.m390, 8) + "." + bytes(&e.m89E, 1) + "." + bytes(e.m590) + "." +
+           bytes(e.m7A8) + "." + bytes(e.m770);
 }
 
 // Which reaction of its profile's, as life_run.py says it.
@@ -109,6 +171,7 @@ void set(Enemy& e, uint32_t off, uint32_t v) {
     case 0x398: e.m398 = v; return;
     case 0x39C: e.m39C = v; return;
     case 0x3B8: e.m3B8 = v; return;
+    case 0x3CE: e.m3CE = uint8_t(v); return;
     case 0x3D0: case 0x3D4: case 0x3D8: three(e.m3D0, 0x3D0); return;
     case 0x3DC: case 0x3E0: case 0x3E4: three(e.m3DC, 0x3DC); return;
     case 0x3E8: e.m3E8 = v; return;
@@ -135,10 +198,12 @@ void set(Enemy& e, uint32_t off, uint32_t v) {
     case 0x79C: case 0x7A0: case 0x7A4: three(e.m79C, 0x79C); return;
     case 0x7A8: case 0x7AC: case 0x7B0: three(e.m7A8, 0x7A8); return;
     case 0x7FC: e.mode = uint8_t(v); return;
+    case 0x848: e.m848 = uint8_t(v); return;
     case 0x849: e.m849 = uint8_t(v); return;
     case 0x89E: e.m89E = uint8_t(v); return;
     case 0x8A8: case 0x8AC: case 0x8B0: three(e.m8A8, 0x8A8); return;
     case 0x8B4: e.m8B4 = uint8_t(v); return;
+    case 0x8B6: e.m8B6 = uint8_t(v); return;
     default: std::abort();
     }
 }
@@ -174,6 +239,26 @@ bool enemyMoveOp(const std::string& text, std::string& answer, std::string& bloc
         gLog.clear();
         gLinked = true;
         gOwn = false;
+        for (albw::Actor*& other : gOther)
+            other = nullptr;
+        albw::Actor006F64F4::s706E38[0] = albw::Actor006F64F4::s706E38[1] = 0.0f;
+        return true;
+    }
+    if (verb == "other") {
+        std::vector<uint32_t> v;
+        for (size_t i = 4; i < w.size(); ++i)
+            v.push_back(x(i));
+        albw::Actor* const other = otherOf(x(1), v);
+        other->m2CC = x(0) << 22 | 0x15;
+        other->m2D7 = uint8_t(x(3));
+        gOtherProfile[x(0)].id = x(2);
+        other->profile = x(2) != 0xFFFF ? &gOtherProfile[x(0)] : nullptr;
+        gOther[x(0)] = other;
+        return true;
+    }
+    if (verb == "least") {
+        for (size_t i = 0; i < 2; ++i)
+            albw::Actor006F64F4::s706E38[i] = real(x(i));
         return true;
     }
     if (verb == "put") {
@@ -224,6 +309,7 @@ bool enemyMoveOp(const std::string& text, std::string& answer, std::string& bloc
         return true;
     }
     linkEffects(gLinked);
+    placeOthers(true);
     if (!gOwn) {
         e.m3EC = &gGround;
         e.m448 = &gOthers;
@@ -251,6 +337,14 @@ bool enemyMoveOp(const std::string& text, std::string& answer, std::string& bloc
         float push[3] = {1.0f, 2.0f, 3.0f};
         const bool met = e.pushOut(x(4) ? push : nullptr, shapeOf(x(0)), &gOthers, x(1), x(2) ? &gFirst : nullptr, x(3) < 4 ? &e.profile->reactions[x(3)] : nullptr);
         answer = std::string(met ? "1," : "0,") + bytes(push);
+    } else if (verb == "face") {
+        for (size_t i = 1; i < w.size(); i += 9) {
+            uint32_t v[9];
+            for (size_t k = 0; k < 9; ++k)
+                v[k] = x(i + k);
+            const std::string what = face(e, x(0), v), ground = groundOfEffects();
+            gLog += (gLog.empty() ? "" : " ") + what + "." + ground.substr(0, ground.find(','));
+        }
     } else if (verb == "below") {
         e.m3D0[1] = real(x(0));
         answer = e.isBelowWorld() ? "1" : "0";
@@ -258,6 +352,7 @@ bool enemyMoveOp(const std::string& text, std::string& answer, std::string& bloc
         std::abort();
     }
     linkEffects(false);
+    placeOthers(false);
     e.m3EC = &e.onGround;
     e.m448 = &e.onOther;
     answer += ";" + gLog + ";" + playedByEnemy() + ";" + groundOfEffects() + ";" + enemyModel() + ";";

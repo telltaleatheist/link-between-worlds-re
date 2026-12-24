@@ -2622,7 +2622,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0014D994	32	honest	src/work7/gpt15/variants/0014D994/v2.cpp	unknown	no evidence	src/game/engine/vec_leaves.cpp spring_step	hand_spring_step_14d994		free		
 0014D9B4	16	honest	src/work7/gpt15/func_0014D9B4.cpp	unknown	no evidence	src/work7/gpt15/func_0014D9B4.cpp (upstream source, built natively)	upstream_unknown_2		free		
 0014D9C4	20	honest	src/work5/templater/gen/func_0014D9C4.cpp	unknown	no evidence	src/work5/templater/gen/func_0014D9C4.cpp (upstream source, built natively)	upstream_unknown_2		free		
-0014D9D8	540	unmatched		unknown	no evidence						
+0014D9D8	540	unmatched		unknown	no evidence	src/game/actor/placed_actor.cpp albw::Actor006F64F4::noteGround	enemy_ground_noted,enemy_ground_faces,enemy_ground_flags,enemy_ground_river,enemy_ground_lava,enemy_ground_swamp,enemy_move_files_0,enemy_move_files_1,enemy_move_files_2,enemy_move_files_3				
 0014DBF4	400	honest	src/work8/lead/matched_1020/0014DBF4_replace_drafter_1211.cpp	unknown	no evidence	src/game/actor/placed_sound.cpp albw::Actor006F64F4::playSoundAt	startup_sound_at,sword_hit		layout		
 0014DD84	80	honest	src/work7/gpt23/func_0014DD84.cpp	unknown	no evidence				layout		
 0014DDD4	24	honest	src/work7/gpt15/func_0014DDD4.cpp	enemies	vtable: 2 labelled in its table(s) agree				free		0014DDEC
@@ -2687,7 +2687,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00150688	112	honest	src/work7/ds2/f_00150688.cpp	unknown	no evidence				layout		
 001506F8	172	honest	src/work8/lead/matched_1020/001506F8_replace_audit_1210.cpp	unknown	no evidence				layout		
 001507A4	4	honest	src/work8/lead/matched_1020/001507A4.cpp	unknown	no evidence				free		001507A8
-001507A8	48	honest	src/work7/gpt24/func_001507A8.cpp	unknown	no evidence				free		
+001507A8	48	honest	src/work7/gpt24/func_001507A8.cpp	unknown	no evidence	src/game/actor/placed_actor.cpp albw::Actor006F64F4::metGround	enemy_ground_noted		free		
 001507D8	232	unmatched		unknown	no evidence	src/game/sound/sound_entries.cpp startActorSound	startup_sound_commands				
 001508C0	228	honest	src/work8/lead/matched_1020/001508C0.cpp	unknown	no evidence				layout		
 001509A4	124	unmatched		unknown	no evidence						
@@ -17947,7 +17947,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004F48F0	172	no_source		unknown	no evidence	src/game/enemies/enemy_move.cpp albw::enemies::Enemy::moveBySpeed	enemy_move_alone				
 004F499C	180	unmatched		enemies	sandwich: 9 unlabelled between 004F3AC8 and 004F5008	src/game/enemies/enemy_die.cpp albw::enemies::Enemy::dyingFrame	startup_enemy_death				
 004F4A50	24	honest	src/work7/gpt20/func_004F4A50.cpp	enemies	sandwich: 9 unlabelled between 004F3AC8 and 004F5008				free		004F4A68
-004F4A68	1440	unmatched		unknown	no evidence						
+004F4A68	1440	unmatched		unknown	no evidence	src/game/enemies/enemy_hit.cpp albw::enemies::Enemy::metGround	enemy_ground_faces,enemy_ground_flags,enemy_ground_river,enemy_ground_lava,enemy_ground_swamp,enemy_move_files_0,enemy_move_files_1,enemy_move_files_2,enemy_move_files_3				
 004F5008	4	honest	src/work8/lead/matched_1020/004F5008.cpp	enemies	vtable: 6 labelled in its table(s) agree				free		004F500C
 004F500C	324	unmatched		enemies	sandwich: 9 unlabelled between 004F5008 and 004F68A8	src/game/enemies/enemy.cpp albw::enemies::Enemy::setUp	enemy_made_kinds,enemy_made_ways				
 004F5150	36	honest	src/work7/gpt20/func_004F5150.cpp	enemies	sandwich: 9 unlabelled between 004F5008 and 004F68A8	src/work7/gpt20/func_004F5150.cpp (upstream source, built natively)	upstream_enemies_6		free		
@@ -19573,7 +19573,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00544340	96	honest	src/work8/lead/matched_1020/00544340_replace_gnu_p5_rtti_rest.cpp	unknown	no evidence				layout		
 005443A0	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
 005444F4	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
-005445F8	68	honest	src/work8/lead/matched_1020/005445F8_replace_prov1.cpp	unknown	no evidence				layout		
+005445F8	68	honest	src/work8/lead/matched_1020/005445F8_replace_prov1.cpp	unknown	no evidence	src/game/common/met_actors.cpp albw::ActorBelt::speed	enemy_ground_flags		layout		
 0054463C	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
 00544740	184	honest	src/work8/lead/matched_1020/00544740_replace_gnu_p2_00628810.cpp	unknown	no evidence				layout		
 005447F8	260	honest	src/work7/ds7/chain3base.cpp	unknown	no evidence				layout		
@@ -21343,7 +21343,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00589050	288	unmatched		unknown	no evidence	src/game/common/camera_tags.cpp albw::PlayCamera::areaOffset	lead_parts,lead_step,lead_stages				
 00589170	1068	unmatched		unknown	no evidence						
 0058959C	40	honest	src/work7/gpt29/func_0058959C.cpp	unknown	no evidence				layout		
-005895C4	232	honest	src/work8/opus7/005895C4.cpp	unknown	no evidence				free		
+005895C4	232	honest	src/work8/opus7/005895C4.cpp	unknown	no evidence	src/game/collision/line.cpp albw::LineAnswer::isGround	enemy_ground_noted,enemy_ground_faces,enemy_ground_flags,enemy_ground_river,enemy_ground_lava,enemy_ground_swamp,enemy_move_files_0,enemy_move_files_1,enemy_move_files_2,enemy_move_files_3		free		
 005896AC	940	unmatched		unknown	no evidence	src/game/collision/moved_ball.cpp albw::Collider::ball	collision_moved,collision_moved_world,collision_moved_water_0,collision_moved_ice_0,collision_rooms_water_0,collision_rooms_water_1,collision_rooms_ice_0,collision_rooms_ice_1,link_rooms,link_rooms_water,link_rooms_ice,link_rooms_edge,link_walks_house,link_walks_house_drawn,link_walks_field,link_walks_field_drawn,link_walks_pool,link_walks_pool_drawn				
 00589A58	12	honest	src/work5/templater/gen/func_00589A58.cpp	unknown	no evidence				layout		
 00589A64	16	honest	src/work5/templater/gen/func_00589A64.cpp	unknown	no evidence	src/game/collision/collider.h albw::Collider::first (whether it has a shape of its own)	actor_life		layout		

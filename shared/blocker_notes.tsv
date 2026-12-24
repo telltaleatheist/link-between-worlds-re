@@ -1,5 +1,4 @@
 # What a blocker that upstream never matched waits for, carried after its address in shared/arith_patterns.tsv's blocked_by
 # column (tools/arith_patterns.py; docs/arm-arithmetic.md): ALBW-102 stopped at each
 address	note
-0014D9D8	#693
 004F7A60	native object model (ALBW-104)

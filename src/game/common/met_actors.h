@@ -100,6 +100,24 @@ public:
     uint8_t m440 = 0;   // +0x440
 };
 
+// One piece of that sand ("ObjSandPillar", the kind 0x19).
+class Actor00726388 : public Actor006F64F4 {};
+
+// The floors that break under him (five kinds, "MojFloorBreak...").
+class Actor00726B3C : public Actor006F64F4 {};
+
+// A moving belt ("MojBeltConveyor", the kind 0xA).
+class ActorBelt : public Actor006F64F4 {
+public:
+    static constexpr uint32_t kKind = 0xA;
+    void speed(float out[3]) const;   // 0x005445F8: how far it carries what is on it, a frame
+
+    uint8_t m42C = 0;     // +0x42C: 1, it runs backward
+    float m46C[2] = {};   // +0x46C: which way it goes, z then x
+    float m474 = 0.0f;    // +0x474: how fast
+    uint8_t m47E = 0;     // +0x47E: it runs
+};
+
 // The ice of the Ice Rod.
 class Actor007279C4 : public Actor006F64F4 {};
 

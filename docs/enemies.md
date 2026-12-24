@@ -12,7 +12,7 @@ others, so once the base is there many can be ported at once.
 <!-- actor_map: enemies -->
 | Of the enemies | Functions | Bytes | Matched upstream | Ported | Left | Labeled unknown |
 |---|---:|---:|---:|---:|---:|---:|
-| The base (stories B1 to B16) | 325 | 77,268 | 15,788 | 20,764 | 56,504 | 52,608 |
+| The base (stories B1 to B16) | 322 | 76,428 | 15,488 | 22,204 | 54,224 | 51,768 |
 | Shared by some enemies only | 484 | 109,888 | 34,656 | 1,312 | 108,576 | 20,368 |
 | One enemy maker's own | 3,765 | 923,488 | 272,520 | 8,152 | 915,336 | 279,816 |
 <!-- end -->
@@ -39,17 +39,17 @@ blasts enemies fire (part 4).
 <!-- actor_map: whole -->
 | Whose | Functions | Bytes | Matched upstream | Ported | Of it labeled enemies | Labeled unknown |
 |---|---:|---:|---:|---:|---:|---:|
-| The enemies' base class | 145 | 34,512 | 6,400 | 14,196 | 14,236 | 20,276 |
+| The enemies' base class | 145 | 34,512 | 6,400 | 15,636 | 14,236 | 20,276 |
 | The enemies' reactions to being hit | 134 | 34,300 | 4,840 | 4,796 | 9,664 | 24,636 |
 | The class of every actor | 13 | 1,100 | 564 | 740 | 164 | 936 |
-| The class of everything placed in a room | 79 | 14,400 | 7,656 | 9,708 | 1,324 | 12,668 |
+| The class of everything placed in a room | 79 | 14,400 | 7,656 | 10,296 | 1,324 | 12,668 |
 | One maker's own | 9,933 | 2,321,384 | 833,744 | 77,348 | 872,308 | 1,015,192 |
-| Shared by two makers or more | 2,602 | 552,476 | 217,464 | 29,324 | 183,036 | 245,580 |
-| The game's: used without any actor too | 10,432 | 2,373,314 | 597,164 | 1,147,682 | 45,892 | 1,352,818 |
+| Shared by two makers or more | 2,602 | 552,476 | 217,464 | 29,392 | 183,036 | 245,580 |
+| The game's: used without any actor too | 10,432 | 2,373,314 | 597,164 | 1,147,914 | 45,892 | 1,352,818 |
 | Static initializers of the kinds' files | 388 | 228,376 | 133,232 | 0 | 15,128 | 175,000 |
 | The other static initializers | 842 | 213,384 | 107,896 | 57,976 | 0 | 163,688 |
 | Reached by nothing found: unknown | 1,509 | 67,926 | 44,916 | 17,248 | 3,636 | 54,804 |
-| **All** | 26,077 | 5,841,172 | 1,953,876 | 1,359,018 | 1,145,388 | 3,065,598 |
+| **All** | 26,077 | 5,841,172 | 1,953,876 | 1,361,346 | 1,145,388 | 3,065,598 |
 <!-- end -->
 
 The label "enemies" of docs/inventory.md is not the same set: part of it belongs to other actors, and much of the enemies'
@@ -70,7 +70,7 @@ code is labeled unknown.
 **Ported today:** actors made, set up, stepped, held and removed; their models loaded; the lists of collision; shadows; the state machine
 kinds use; and an enemy made, set up, shown, put in its place each frame and destroyed (`src/game/enemies/enemy.h`, `enemy.cpp`, `enemy_draw.cpp`), with what that asks of the placed
 actor (`src/game/actor/placed_actor.cpp`): its models, its targets, and the ground looked at under it; and an enemy moved, put on the ground and kept out of walls and others
-(`enemy_move.cpp`, `src/game/actor/placed_move.cpp`). **A stop today:** the rest of the
+(`enemy_move.cpp`, `src/game/actor/placed_move.cpp`), with what it notes of the ground (`enemy_hit.cpp`). **A stop today:** the rest of the
 class and its reactions. Each of those functions is declared and
 stops at its address in the file of the story that ports it, so a story touches no other's file.
 What belongs to another object (`0x004F790C`, `0x004F8738`, `0x004F9434`, `0x004FC158` and the like) is not declared: its story adds it.
@@ -169,11 +169,10 @@ reactions runs (their +0x04 isn't 0), the reactions' own speed (their +0x3C) is 
    - When it is higher than it was: a ball at least 0.55 wide, for what is over it.
    - One for each of its two points that is set (+0x748, +0x768), which moves it level only.
    - The ball of its walls. It alone may lift it. One that was going down isn't left higher than it was, when what it met says so (bit 18 of +0x5A0).
-5. How many frames it has stood on ground (+0x76C, no more than 0x80), and how far it is sunk in (+0x57C): to 0.25 down, a tenth of the rest a frame.
+5. How many frames it has stood on the Sand Rod's sand (+0x76C, no more than 0x80), and how far it is sunk in (+0x57C): to 0.25 down, a tenth of the rest a frame.
 6. Below -75 it is taken away (`0x004F499C`).
 
-Who is told of each face, `0x004F4A68`, decides whether it counts and writes the flags of +0x5A0; who is told of others is `0x004F7BB8`. Both are
-stops.
+Who is told of each face is `0x004F4A68` (the next section); who is told of others is `0x004F7BB8`, a stop.
 
 **What a kind does otherwise.** Nothing here: none of the nine functions is in a class table or anywhere else in the program as an address, so no kind has
 its own in place of one. A kind can only not call one, or have someone else told (+0x3EC, +0x448). The only calls through a table in them are the splash in
@@ -182,7 +181,43 @@ water and in lava, of the actor's effects (their +0x38 and +0x3C).
 `0x0014EEC8` and `0x0014F5A8` are the same code twice, and so are `0x0014FFEC` and `0x001503F4`: the first two forget the ground before, the others add to
 what is known. Which one of a pair is called makes no difference; as an enemy rises, the two calls differ in the faces they ask for.
 
-The tests: `enemy_move_alone`, `enemy_move_ground`, `enemy_move_balls`, `enemy_move_stops` and `enemy_move_files_0` to `_3`.
+The tests: `enemy_move_alone`, `enemy_move_ground`, `enemy_move_balls`, `enemy_move_stops` and `enemy_move_files_0` to `_3`, the last with its own listener
+on the player's rooms.
+
+### What the ground says
+
+`0x004F4A68` (`src/game/enemies/enemy_hit.cpp`) is told of each face a ball of its meets: a type (the low five bits), a surface (the six over them) and the way
+out of it. It answers whether the face counts, and notes what the face is in +0x5A0. In this order:
+
+| When | What |
+|---|---|
+| it is moved out of what is over it (bit 24), and the face doesn't look down more than 0.95 | doesn't count; one that does sets bit 23 |
+| type 4, surface 0x13, it is of the mode 2 and in a room of the kinds +0x8B6 says | doesn't count: it flies over |
+| type 6 with the surface 0xF or 0x18 (an edge) | always counts |
+| level (0.99) as the ball of its walls goes, 0.15 or more over where it was; it stood on ground the frame before, the ball of its walls has a radius over 0.5, and it is not of the mode 2, and +0x848 is 0 | doesn't count: **a wide one doesn't step up** |
+| the sand of the Sand Rod (the kind 0x19) as one of its two points is moved, but in the mode 5 | doesn't count |
+| on a belt (`MojBeltConveyor`) | the belt's speed (`0x005445F8`) is kept at +0x7A8, and it is moved by that too |
+| ground to stand on: a piece of that sand | bit 8, and where the piece stands at +0x770 |
+| ground to stand on: a floor that breaks (`MojFloorBreak...`) | bit 10 |
+| surface 6 of the type 7 (swamp), up more than 0.995 | counts, bit 2; else it doesn't |
+| surface 0xB (lava) | counts; up more than 0.995 bit 5 |
+| surface 0xC (water), up more than 0.995 | counts, bit 14 for a pool (type 7) and 15 for shallow water; else it doesn't |
+| +0x657 is set, and type 6 or surface 0x12 (where Link leaps off) | doesn't count, and +0x89E is 1 |
+| type 6, up more than 0.8; any other of the type 7; a type +0x58C doesn't name | doesn't count |
+| any other | counts; bit 18 for a slope (up from 0.001 to 0.6), bit 22 for ground to stand on |
+
+Not while one of its two points is moved, which sets bits 8 and 10 for that: who it stands on is not asked then. The first wall it meets in a frame (types 3 to 6) leaves which way it
+looks at +0x590.
+
+What counts as ground (`LineAnswer::isGround`, `0x005895C4`): the types 0 to 2 always, 5 and 6 never, 7 only with the surfaces 6, 0xB, 0xC and 0x10, and any other that is level.
+
+What every placed actor notes of a face (`Actor006F64F4::noteGround`, `0x0014D9D8`): the types met (+0x398, +0x39C, with ground as type 1 and a wall as type 3), the
+surface of the ground, its color, and the surface of a wall (+0x392, +0x394, +0x393), a hole (+0x38C: types 0xA and 0xB, surface 0x10), water (+0x38D), lava (+0x38E) and an edge
+(+0x390). An actor that isn't an enemy goes by that alone (`0x001507A8`): the types 0 to 4 and 6 count for it.
+
+Numbers that don't compare are above all others here, but for how level a pool is, where one is turned to the other sign first and then is below.
+
+The tests: `enemy_ground_faces`, `enemy_ground_flags` and `enemy_ground_noted` on made-up faces, and `enemy_ground_river`, `_lava` and `_swamp` in three of the player's rooms.
 
 ### Where it is drawn
 
@@ -237,7 +272,7 @@ for 16 frames, 2 when he stands or walks, 3 whatever he does but in his states 2
 | B2 | Its sounds, asked for by name | 3 | 1,772 | 760 | 1,772 | 66 |
 | B3 | It moves, stands on ground and against walls | 3 | 1,964 | 172 | 1,964 | 95 |
 | B4 | It is drawn, and its frame ends | 3 | 4,308 | 392 | 4,308 | 97 |
-| B5 | What may hit it, and what is noted of a hit | 14 | 5,968 | 732 | 0 | 96 |
+| B5 | What may hit it, and what is noted of a hit | 11 | 5,128 | 432 | 1,440 | 96 |
 | B6 | It sees Link | 7 | 1,548 | 1,204 | 0 | 21 |
 | B7 | Its frame begins: hit, held or dead | 14 | 5,924 | 440 | 140 | 94 |
 | B8 | Which reaction a hit gives, and which way | 8 | 4,384 | 68 | 0 | 31 |
@@ -249,7 +284,7 @@ for 16 frames, 2 when he stands or walks, 3 whatever he does but in his states 2
 | B14 | Thrown up and coming back | 11 | 7,328 | 180 | 0 | 0 |
 | B15 | What the kinds ask of the base | 102 | 8,036 | 5,076 | 984 | 97 |
 | B16 | What the reactions share | 59 | 6,528 | 1,984 | 472 | 78 |
-|  | **Together** | 325 | 77,268 | 15,788 | 20,764 | 97 |
+|  | **Together** | 322 | 76,428 | 15,488 | 22,204 | 97 |
 <!-- end -->
 
 The bytes hold what each part needs from outside the class and isn't ported; a function is counted in the first story that
@@ -450,13 +485,13 @@ another actor or an event makes it. A kind on the base that isn't called Enemy h
 | Ropa | `0060B090` | 0x934 |  | 13 | 4,504 | 524 | 16 |  | 648 | 7 |  |
 | Rope | `0060B0BC` | 0xA30 | 8 | 3 | 176 | 176 | 0 | 5,540 | 2,488 | 7 | K1 |
 | RupeeLike | `00605918` | 0x930 | 13 | 47 | 9,264 | 4,912 | 164 | 2,192 | 464 | 7 |  |
-| Salamander | `0060692C` | 0x98C | 11 | 44 | 10,468 | 3,564 | 4 |  | 432 | 1 |  |
+| Salamander | `0060692C` | 0x98C | 11 | 44 | 10,468 | 3,564 | 4 |  | 384 | 1 |  |
 | SandBoss | `00604A5C` | 0xB04 |  | 86 | 16,376 | 5,156 | 132 |  | 3,404 | 1 |  |
 | SandBossChild | `00608AC4` | 0x96C |  | 20 | 5,020 | 1,120 | 32 |  | 424 |  |  |
 | ShadowLink | `00606958` | 0x14EC |  | 793 | 162,124 | 54,388 | 2,880 |  | 10,600 | 5 |  |
-| ShooterArrow, ShooterSpear, MoriblinShooterSpear, ShooterGreat | `00603A18` | 0x9E4 |  | 57 | 14,784 | 3,964 | 256 | 12,116 | 5,488 | 23 | K6 |
+| ShooterArrow, ShooterSpear, MoriblinShooterSpear, ShooterGreat | `00603A18` | 0x9E4 |  | 57 | 14,784 | 3,964 | 256 | 12,116 | 5,440 | 23 | K6 |
 | SoldierBomb | `00607594` | 0xA30 | 6 | 21 | 5,708 | 1,468 | 164 |  | 2,604 | 3 | K7 |
-| SoldierGreen, SoldierBlue, SoldierDagger, SoldierGreenSpear, SoldierRedSpear, MoriblinSword, MoriblinSpear, TarosBlue, TarosRed, SoldierGreat | `00603A44` | 0xA38 |  | 40 | 13,636 | 3,300 | 0 | 12,116 | 5,488 | 42 | K6 |
+| SoldierGreen, SoldierBlue, SoldierDagger, SoldierGreenSpear, SoldierRedSpear, MoriblinSword, MoriblinSpear, TarosBlue, TarosRed, SoldierGreat | `00603A44` | 0xA38 |  | 40 | 13,636 | 3,300 | 0 | 12,116 | 5,440 | 42 | K6 |
 | Stal | `0060B0F4` | 0x8F4 | 5 | 21 | 3,060 | 1,580 | 64 |  | 340 | 8 |  |
 | Stalfos | `00603A70` | 0x94C | 13 | 11 | 4,284 | 744 | 72 | 6,892 | 524 | 6 | K14 |
 | StalfosBone | `006075BC` | 0x914 | 3 | 10 | 2,712 | 1,220 | 16 | 6,892 | 524 |  | K14 |
@@ -464,9 +499,9 @@ another actor or an event makes it. A kind on the base that isn't called Enemy h
 | Tainon | `00603180` | 0x914 | 5 | 24 | 5,496 | 2,364 | 112 |  | 168 | 2 |  |
 | Tektight | `00604A88` | 0x93C | 5 | 22 | 6,004 | 1,896 | 20 |  | 200 | 9 | K11 |
 | Tendol | `006031BC` | 0x914 | 7 | 23 | 5,440 | 1,360 | 20 |  | 224 | 2 |  |
-| Togegoma | `00604AB4` | 0x758 | 18 | 84 | 24,612 | 6,904 | 140 |  | 3,240 | 1 |  |
+| Togegoma | `00604AB4` | 0x758 | 18 | 84 | 24,612 | 6,904 | 140 |  | 3,192 | 1 |  |
 | WirtBody, UraWirtBody | `00604AE0` | 0xD0C | 21 | 69 | 19,432 | 3,996 | 32 |  | 3,644 | 2 |  |
-| WirtShield, UraWirtShield | `00606984` | 0x960 | 12 | 41 | 9,756 | 2,184 | 80 |  | 1,092 |  |  |
+| WirtShield, UraWirtShield | `00606984` | 0x960 | 12 | 41 | 9,756 | 2,184 | 80 |  | 1,044 |  |  |
 | WizrobeFire | `006075E8` | 0x910 | 7 | 3 | 176 | 176 | 0 | 4,732 | 416 | 3 |  |
 | WizrobeIce | `006069AC` | 0x910 | 7 | 3 | 176 | 176 | 0 | 4,732 | 416 | 3 |  |
 | Zazakku, ZazakkuRed | `00603A9C` | 0xA20 | 11 | 41 | 10,376 | 2,804 | 104 |  | 896 | 3 |  |
@@ -557,7 +592,7 @@ begin with actor/ in `src/game/`.
 | B2 | Its sounds, asked for by name | 0 | 0 | 0 | actor/placed_sound.cpp | which sound, where and how loud, on a sound system that notes it |  | Sonnet |
 | B3 | It moves, stands on ground and against walls | 0 | 0 | 0 | enemy_move.cpp, actor/placed_move.cpp | steps over real collision files | B1 | Opus |
 | B4 | It is drawn, and its frame ends | 0 | 0 | 0 | enemy_draw.cpp | colors, shaking and sizes of the model, frame by frame | B1 | Opus |
-| B5 | What may hit it, and what is noted of a hit | 5,968 | 14 | 732 | enemy_hit.cpp | every weapon against every resistance | B1, B2 | Opus |
+| B5 | What may hit it, and what is noted of a hit | 3,688 | 10 | 432 | enemy_hit.cpp | every weapon against every resistance | B1, B2 | Opus |
 | B6 | It sees Link | 1,548 | 7 | 1,204 | enemy_sight.cpp | Link in and out of its sight, with and without a wall | B1 | Opus |
 | B7 | Its frame begins: hit, held or dead | 5,784 | 13 | 440 | enemy_frame.cpp | life, timers and flags after each kind of hit | B5 | Opus |
 | B8 | Which reaction a hit gives, and which way | 4,384 | 8 | 68 | enemy_react.cpp | every weapon and way of being hit | B1 | Opus |

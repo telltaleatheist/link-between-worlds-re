@@ -111,9 +111,8 @@ FX_FILE = AT + 0x1C00   # a made-up file of sounds' links
 MODEL, COLORS = AT + 0x1A00, AT + 0x1B80   # an actor's model, as far as its two colors
 TOLD = AT + 0x1900   # a list for an actor's listener
 MAKE_SOUND, SOUND_SIZE = 0x00109994, 0x50
-# Where what an actor does goes on into a part that is not ported: effects, an effects' file, models, the
-# delegate at +0x3BC, Link sent to an entrance
-NOT_PORTED = (0x00544088, 0x0014D9D8, 0x00291CF0)
+# Where what an actor does goes on into a part that is not ported: effects, an effects' file, models, Link sent to an entrance
+NOT_PORTED = (0x00544088, 0x00291CF0)
 NEW = stage_read.NEW
 READ_PROFILE, PROFILE_PART = 0x00324AC4, (0x20, 0x1C8)
 PROFILE_FILE, PROFILE_ROOM = AT + 0xE000, 0x1F00   # an actor's file, between the collision object and hit_run.py's part

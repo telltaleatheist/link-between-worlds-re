@@ -185,8 +185,9 @@ public:
     bool startFollowingSound(const sead::SafeString& name, const sead::SafeString& alsoName, bool also,
                              sound::Part10A464* record);
 
-    // 0x001507A8, for `onGround`, falling into 0x0014D9D8: not ported.
-    int32_t metGround(const LineAnswer* answer);
+    int32_t metGround(const LineAnswer* answer);   // 0x001507A8, for `m3BC`: a face is noted, and the types 0 to 4 and 6 count
+    // 0x0014D9D8: what a face says is noted: the ground's material and color, water, lava, that it falls in. `seen` is its +0x39C.
+    void noteGround(uint32_t& seen, const LineAnswer& answer);
 
     // In placed_actor.cpp.
     // 0x0014DF18: an instance of the model `index` of the profile's file `file`, with states of its own (`flags`: ModelInstanceArg's);
@@ -231,12 +232,13 @@ public:
     float m368[3] = {};              // +0x368: where it was as it last moved
     float m374[3] = {};              // +0x374
     float m380[3] = {};              // +0x380
-    uint8_t m38C[4] = {};            // +0x38C: [1] it is over water and [2] over lava, as lookAtGround found
-    // +0x390: [2] the ground it is on, [3] another its effects may be for, [4] a second color for its models; [5] and [6] count down to 0,
+    // +0x38C: [0] it falls into a hole; [1] it is over water and [2] over lava; [3] over a pool of water, with +0x3CE set only a level one
+    uint8_t m38C[4] = {};
+    // +0x390: [0] an edge, of the type 4 and the surface 0x12 or 6 and 0x18; [2] the ground it is on, [3] another its effects may be for, [4] a second color for its models; [5] and [6] count down to 0,
     // one a frame it moves; [7]: bit 0 asks for a splash, bit 1 keeps its effects from being told, bit 2 tells them [3].
     uint8_t m390[8] = {};
     uint32_t m398 = 0;               // +0x398: a bit for each type of face it is over
-    uint32_t m39C = 0;               // +0x39C
+    uint32_t m39C = 0;               // +0x39C: the same as noteGround adds to it: bit 1 too for ground to stand on, 3 for a wall
     const ActorReaction* m3A0 = nullptr;   // +0x3A0: its profile's first, when that is set
     const ActorReaction* m3A4 = nullptr;   // +0x3A4
     uint32_t m3A8 = 0;               // +0x3A8
@@ -253,7 +255,7 @@ public:
     LineListener* m3EC = nullptr;    // +0x3EC: told of the ground and walls: &m3BC, unless a class has its own
     sound::Entry109994* sound3F0 = nullptr;   // +0x3F0: one given its place at the frame's end, then let go of
     SoundOwner* m408 = nullptr;      // +0x408: what its sounds are made for (ActorSounds); null when the files link none to its kind
-    static float s706E38[2];         // 0x00706E38: two numbers metGround keeps while the ground is asked for
+    static float s706E38[2];         // 0x00706E38: how far a face must push it to name [0] its ground, [1] a wall: any does, as nothing raises them
 };
 
 // The field's map ("MapField", the kind 0x15B; the object at 0x006F5D5C is its run-time type), as far as the title's camera

@@ -316,13 +316,12 @@ saturating, NaN to 0), then keeps the low bits (`sxth`, `uxth`, `strh`, `strb`, 
   `0x00394E74` reads the global `0x00709A38`, allowed by the ALBW-102 ruling (a global reached by name, holding no pointer,
   whose address is never stored): it is declared in `src/game/globals`, and its initializer `0x005F3414` is ported there
   too (upstream's source for it defines the globals itself, so it is left out of `albw_game`). ALBW-103 ported `0x003CD95C`,
-  which clears a flag of the global `0x0071612C` by name (`src/game/common/bit_flags.cpp`). The other two unmatched blockers
-  stop, and `blocked_by` carries what each waits for (`shared/blocker_notes.tsv`: "0014D9D8 (#693)"):
+  which clears a flag of the global `0x0071612C` by name (`src/game/common/bit_flags.cpp`). Of the other two unmatched
+  blockers `0x0014D9D8` was decompiled by hand later, with `0x001507A8` (`src/game/actor/placed_actor.cpp`); the last stops, and `blocked_by` carries what it waits
+  for (`shared/blocker_notes.tsv`):
 
   | Function | Waits for |
   |---|---|
-  | `0x001507A8` | its callee `0x0014D9D8` (not matched upstream), which waits for #693: its only call is `0x005895C4` |
-  | `0x001CE648`, `0x004AFEB8`, `0x004C2E98` | `0x001507A8` |
   | `0x002FAF84` | `0x004F7A60` (not matched upstream), which waits for the native object model (ALBW-104, docs/native-objects.md): it calls `0x004D80A4` (casts), `0x005568E8` and `0x005569D4` (layout), `0x003248BC` (hack) and `0x00115DC8` (not matched) |
   | `0x003D56F0` | `0x003D56B8` (casts class) |
   | `0x003D5710` | `0x0010478C` (casts class) |

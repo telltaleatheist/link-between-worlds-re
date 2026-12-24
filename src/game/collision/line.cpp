@@ -161,6 +161,20 @@ bool askLine(FileShape& shape, float push[6], const LineQuery& query, const Shap
 
 }  // namespace
 
+// 0x005895C4
+bool LineAnswer::isGround(bool leaning) const {
+    const uint32_t of = type(), ground = surface();
+    const bool pool = of == 7 && (ground == 6 || ground == 0xB || ground == 0xC);
+    if (of <= 2)
+        return true;
+    if (of == 5 || of == 6 || (of == 7 && !pool && ground != 0x10))
+        return false;
+    if (!leaning || pool)
+        return albw_f32_bits_s(normal[1]) > albw_f32_bits_s(0.995f);
+    const int32_t up = albw_f32_bits_s(albw_fcmp_le(normal[1], 0.0f) ? -normal[1] : normal[1]);
+    return up >= 0x3C8EF34D;   // 0.01745: a degree
+}
+
 // 0x00431F44
 bool FileShape::line(float push[6], const LineQuery& query) {
     return askLine(*this, push, query, nullptr);

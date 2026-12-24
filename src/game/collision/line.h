@@ -36,6 +36,9 @@ struct LineAnswer {
 
     uint32_t type() const { return kind & 0x1Fu; }                // what may pass it
     uint32_t surface() const { return (kind & 0x7E0u) >> 5; }     // what the ground is
+    // 0x005895C4: whether it is ground to stand on. The types 0 to 2 always are and 5 and 6 never; of the type 7 only the surfaces 6, 0xB, 0xC
+    // and 0x10. Any other must be level or, `leaning`, only not upright; but the first three surfaces of the type 7 level even then.
+    bool isGround(bool leaning) const;
 };
 
 // Told of each thing a line, a ball or a target meets.

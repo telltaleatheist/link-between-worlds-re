@@ -247,7 +247,6 @@ def shared_class(case):
     case(world() + models + [do(0, 's40')])   # one that doesn't look at the ground
     case(world() + models + [do(0, 's44', a, z) for a, z in ((1, 0), (0, 1), (19, 4), ('1a', 5), ('7fffffff', '7fffffff'), (3, 2), ('ffffffff', '80000000'))])
     case(world() + models + ['lvset 0 2d0 4 0', do(0, 's48'), do(0, 's40'), do(0, 's44', 1, 1)])
-    case(world() + models + [do(0, '1507a8')], 'notported@14d9d8')
     for what, at in (('none', 0x151000), ('bare', 0x151004), ('empty', 0x58185C), ('lost', 0x581870)):
         case(world() + ['lvfx ' + what, record(), 'lvmake s'], 'fault@%x' % at)
     case(world() + ['lvfx 0', record(), 'lvmake s'])

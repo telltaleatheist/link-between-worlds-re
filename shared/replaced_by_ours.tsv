@@ -284,6 +284,7 @@ address	upstream_source	left_out	ours	story
 0014FF9C	src/work7/ds2/f_0014FF9C.cpp	yes	src/game/player/sword_hit.cpp	ALBW-518
 0014FFEC	src/work8/lead/matched_1020/0014FFEC.cpp	yes	src/game/actor/placed_move.cpp	ALBW-510
 001503F4	src/work8/lead/matched_1020/001503F4.cpp	yes	src/game/actor/placed_move.cpp	ALBW-510
+001507A8	src/work7/gpt24/func_001507A8.cpp	yes	src/game/actor/placed_actor.cpp	ALBW-524
 00150A84	src/work8/lead/matched_1020/00150A84_replace_drafter_1211.cpp	yes	src/game/actor/placed_sound.cpp	ALBW-496
 00151148	src/work5/templater/gen/func_00151148.cpp	yes	src/game/player/link_shown.cpp	ALBW-460
 00151150	src/work7/gpt16/func_00151150.cpp	yes	src/game/player/link_shown.cpp	ALBW-460
@@ -2493,6 +2494,7 @@ address	upstream_source	left_out	ours	story
 005438EC	src/work7/gpt29/func_005438EC.cpp	yes	src/game/common/ui_input.cpp	ALBW-344
 00543D14	src/work7/ds7/chain2base.cpp	no	src/game/graphics/model_instance2.cpp	ALBW-263
 00544010	src/work8/lead/matched_1020/00544010_replace_pragma1126.c	yes	src/game/actor/actor.cpp	ALBW-425
+005445F8	src/work8/lead/matched_1020/005445F8_replace_prov1.cpp	yes	src/game/common/met_actors.cpp	ALBW-524
 00545248	src/work7/gpt21/func_00545248.cpp	yes	src/game/layout/text_box.cpp	ALBW-284
 00546244	src/work7/gpt21/func_00546244.cpp	yes	src/game/common/world_objects.cpp	ALBW-356
 00546258	src/work8/auto/var/v_00546258_from_0053ED30.cpp	yes	src/game/common/energy_gauge.cpp	ALBW-449
@@ -2881,6 +2883,7 @@ address	upstream_source	left_out	ours	story
 00588F20	src/work7/gpt21/func_00588F20.cpp	yes	src/game/common/play_camera.h	ALBW-404
 00588F28	src/work8/lead/matched_1020/00588F28.c	yes	src/game/common/follow_lead.cpp	ALBW-404
 00588FD4	src/work8/lead/matched_1020/00588FD4.c	yes	src/game/common/place_request.cpp	ALBW-428
+005895C4	src/work8/opus7/005895C4.cpp	yes	src/game/collision/line.cpp	ALBW-524
 00589A64	src/work5/templater/gen/func_00589A64.cpp	yes	src/game/collision/collider.h	ALBW-337
 00589A74	src/work7/gpt21/func_00589A74.cpp	yes	src/game/player/link_walk.cpp	ALBW-475
 00589DFC	src/work8/lead/matched_1020/00589DFC_replace_audit_1210.cpp	yes	src/game/collision/target.cpp	ALBW-494

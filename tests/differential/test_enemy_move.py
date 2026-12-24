@@ -291,10 +291,10 @@ def enemy_move_balls(c):
 
 @test('enemy_move_stops', sources=startup_run.SOURCES + ME)
 def enemy_move_stops(c):
-    """What is not ported yet and what is not there: it is told of ground, of another it stands in, and one that falls out of the world, gone; no manager, no shape."""
+    """What is not ported yet and what is not there: it is told of another it stands in, and one that falls out of the world, gone; no manager, no shape."""
     start = here(*SCENE)
     low = lambda y: [put(**dict(STILL, at=(30.0, y, 0.0), was=(30.0, 0.0, 0.0))), 'em stand']
-    cases = [(NORMAL, start + ['em own', put(**STILL), 'em stand'], 'notported@4f4a68'), (NORMAL, start + ['em own', put(**dict(STILL, how=0)), 'em stand'], None),
+    cases = [(NORMAL, start + ['em own', put(**dict(STILL, how=0)), 'em stand'], None),
              (NORMAL, start + others() + ['em own', 'em shape 0 ' + words(0.1, 0.4, 0.1, 0.4), put(**dict(STILL, how=PUSHED)), 'em stand'], 'notported@4f7bb8'),
              (NORMAL, start + ['em says 1 100 0 0 0 0', put(**dict(STILL, radius=LARGEST, wanted=LARGEST)), 'em stand'], None),
              (NORMAL, start + low(-75.0) + low(NAN) + low(-75.1), None)]
@@ -315,14 +315,14 @@ class Ground(Floors):
                 edge = [side[(k + 1) % 3] * normal[(k + 2) % 3] - side[(k + 2) % 3] * normal[(k + 1) % 3] for k in range(3)]
                 along = sum(a * b for a, b in zip(edge, last))
                 sides.append([p + e * height / along for p, e in zip(at, edge)] if abs(along) > 1e-6 else at)
-            out.append((sides, normal, kind & 0x1F))
+            out.append((sides, normal, kind & 0x1F, kind >> 5 & 0x3F))
         return out
 
 
 def walks(r, faces, what):
     """One that walks on: from where, and how far each step takes it."""
     while True:
-        corners, normal, kind = r.choice(faces)
+        corners, normal, kind, _ = r.choice(faces)
         up = normal[1]
         if {'floor': up > 0.95 and kind != 10, 'slope': 0.2 < up <= 0.95, 'wall': abs(up) <= 0.2, 'edge': up > 0.95 and kind != 10, 'water': up > 0.95 and kind in (10, 11)}[what]:
             break
@@ -344,15 +344,20 @@ def walks(r, faces, what):
     return place, way
 
 
+def in_room(data):
+    """An enemy in a room with a collision file's floors and walls."""
+    return here('col still Actor/NotThere.kcl', 'col read ' + data.hex(), 'col file 0 r', 'col place 0 0 0 0', 'col update 0', 'col as 0 1 1 1 0', 'col room 0 0', 'col last 0 0')
+
+
 def in_files(c, part):
     r = random.Random('enemy %d' % part)
     which = ('00', '03')[part & 1]
     data = file_of('DungeonWater1', 'dgn_Water1F' + which).data
     faces = Ground(data).faces()
-    start = here('col still Actor/NotThere.kcl', 'col read ' + data.hex(), 'col file 0 r', 'col place 0 0 0 0', 'col update 0', 'col as 0 1 1 1 0', 'col room 0 0', 'col last 0 0')
+    start = in_room(data)
     cases = []
     for what in ('floor', 'slope', 'wall', 'edge', 'water'):
-        ops = ['em says', 'em hears']
+        ops = ['em own']
         for _ in range(4):
             place, way = walks(r, faces, what)
             radius = r.choice((0.4, 0.4, 0.3, 0.7))
