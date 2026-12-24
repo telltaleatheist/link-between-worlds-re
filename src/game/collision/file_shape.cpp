@@ -5,6 +5,7 @@
 
 #include "crt/arm_arith.h"
 #include "game/collision/collision_file.h"
+#include "game/collision/file_bytes.h"
 #include "game/common/not_ported.h"
 #include "game/engine/mtx_math.h"
 #include "game/engine/vec_math.h"
@@ -116,6 +117,11 @@ void FileShape::updateBox() {
     placeBox(*this);
 }
 
+// 0x005706B0
+float FileShape::mostAtPlace() const {
+    return FileBytes{bytes, file ? file->dataSize : 0}.read<float>(0x38, 0x005706B4);
+}
+
 // 0x0043422C
 void MovedFileShape::updateBox() {
     if (!file)   // FIX (A): docs/fixes.md
@@ -124,6 +130,20 @@ void MovedFileShape::updateBox() {
     std::memcpy(boxMax, file->boxMax, 12);
     transform.turnBox(boxMin, boxMax);
     placeBox(*this);
+}
+
+// 0x004342CC
+void MovedFileShape::intoFile(float out[3], const float place[3]) {
+    transform.refresh();
+    vec3_sub(out, place, position);
+    if (transform.flags & (ShapeTransform::Stretched | ShapeTransform::Turned))
+        mtx33_transform_vector(out, transform.inverse, out);
+}
+
+// 0x00434418
+float MovedFileShape::lengthIntoFile(float length) {
+    transform.refresh();
+    return transform.flags & (ShapeTransform::Stretched | ShapeTransform::Turned) ? transform.perStretch * length : length;
 }
 
 }  // namespace albw

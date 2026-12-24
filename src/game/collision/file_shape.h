@@ -55,6 +55,8 @@ public:
     virtual bool ball(float push[6], const BallQuery& query);
     // +0x18 (0x00431F44): whether the line meets one of its faces (line.h). `push`, when not null, is made to hold how far back each takes its end.
     virtual bool line(float push[6], const LineQuery& query);
+    // 0x005706B0: the largest ball, by its radius, that is sure to meet only faces of the cube its middle is in: the file's word at +0x38.
+    float mostAtPlace() const;
 
     CollisionFile* file = nullptr;         // +0x58
     const uint8_t* bytes = nullptr;        // +0x5C: the file's own
@@ -86,6 +88,9 @@ public:
     void updateBox() override;   // 0x0043422C
     bool ball(float push[6], const BallQuery& query) override;   // 0x00433D60
     bool line(float push[6], const LineQuery& query) override;   // 0x00434558
+
+    void intoFile(float out[3], const float place[3]);   // 0x004342CC: a place of the world in the file's space
+    float lengthIntoFile(float length);                  // 0x00434418: a length, by the way it is stretched least
 
     ShapeTransform transform;   // +0x4A4
 };

@@ -51,12 +51,6 @@ const StageObject& stageOf(uint32_t atMap, uint32_t atStage) {
     return *map->stage;
 }
 
-// The room of the actor `number`, or the one Link is in when it has none.
-int32_t roomOf(uint32_t number, uint32_t atMap, uint32_t atStage) {
-    const Actor* const actor = Object00706E20::find(Object00706E20::sInstance, number);
-    return actor && actor->record.room >= 0 ? actor->record.room : stageOf(atMap, atStage).room;
-}
-
 // What was met pushes the query's place.
 void pushPlace(const CollisionQuery& query, const float push[6]) {
     if (!query.place)
@@ -82,6 +76,11 @@ sead::ListImpl& listOf(CollisionMgr* mgr, const Collider& collider, uint32_t lay
 }
 
 }  // namespace
+
+int32_t CollisionMgr::roomOf(uint32_t number, uint32_t atMap, uint32_t atStage) {
+    const Actor* const actor = Object00706E20::find(Object00706E20::sInstance, number);
+    return actor && actor->record.room >= 0 ? actor->record.room : stageOf(atMap, atStage).room;
+}
 
 // 0x004EE484
 CollisionTarget::CollisionTarget(uint32_t address3ds)

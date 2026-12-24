@@ -2024,6 +2024,8 @@ address	upstream_source	left_out	ours	story
 004A9120	src/work8/lead/matched_1020/004A9120.cpp	yes	src/game/collision/collision_mgr.cpp	ALBW-494
 004A9948	src/work8/lead/matched_1020/004A9948.cpp	yes	src/game/collision/collision_mgr.cpp	ALBW-358
 004A99AC	src/work8/lead/matched_1020/004A99AC_replace_prov1.cpp	yes	src/game/common/world_start.cpp	ALBW-358
+004A9B88	src/work8/lead/matched_1020/004A9B88_replace_pragma1126.c	yes	src/game/collision/near_faces.cpp	ALBW-500
+004AACA0	src/work8/lead/matched_1020/004AACA0_replace_residue_1211.cpp	yes	src/game/collision/gathered.cpp	ALBW-500
 004AB4D0	src/work8/opus_tp3b/func_004AB4D0.cpp	yes	src/game/input/pause_menu.cpp	ALBW-273
 004AB548	src/work7/gpt28/func_004AB548.cpp	yes	src/game/input/pause_menu.cpp	ALBW-273
 004AB5F0	src/work5/templater/gen/func_004AB5F0.cpp	yes	src/game/input/pause_menu.cpp	ALBW-367
@@ -2574,6 +2576,7 @@ address	upstream_source	left_out	ours	story
 005702A0	src/work7/gpt21/func_005702A0.cpp	yes	src/game/common/message_window.h	ALBW-416
 0057049C	src/work5/templater/gen/func_0057049C.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
 005704A4	src/work8/H1/func_005704A4.cpp	yes	src/game/sound/sound_entries.cpp	ALBW-182
+005706B0	src/work5/templater/gen/func_005706B0.cpp	yes	src/game/collision/file_shape.cpp	ALBW-500
 00573BF4	src/work4/agent2/b5/func_001E536C.cpp	no	src/game/common/message_window.h	ALBW-416
 00573C0C	src/work4/agent2/b5/func_001E536C.cpp	no	src/game/common/message_window.h	ALBW-416
 00573C1C	src/work4/agent2/b5/func_001E536C.cpp	no	src/game/common/message_window.h	ALBW-416

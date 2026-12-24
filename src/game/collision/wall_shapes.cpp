@@ -6,8 +6,11 @@
 
 #include "crt/arm_arith.h"
 #include "game/collision/collision_file.h"
+#include "game/collision/file_face.h"
+#include "game/collision/file_shape.h"
 #include "game/collision/shape.h"
 #include "game/common/not_ported.h"
+#include "game/engine/mtx_math.h"
 #include "game/engine/vec_math.h"
 #include "game/sead/heap.h"
 
@@ -58,6 +61,51 @@ void WallTriangle::make(const float corners[3][3], const float normal_[3]) {
     height = albw_vfp_mla(albw_vfp_mla(sides[2][0] * side[0], sides[2][1], side[1]), sides[2][2], side[2]);
     depth = CollisionFile::sSmallest.depth;
     depthSquared = depth * depth;
+}
+
+// 0x00434F68
+void WallTriangle::take(const FileShape& shape, const ShapeTransform* transform) {
+    const FileFace f(shape);
+    file = shape.bytes;
+    face = f.face;
+    number = f.number;
+    std::memcpy(fileCorner, f.corner, sizeof fileCorner);
+    fileDepth = f.depth;
+    kind = f.half(0xE);
+    depth = fileDepth;
+    depthSquared = depth * depth;
+
+    // Where the original reads each of the four directions: to copy it, or as mtx33_transform_vector does.
+    constexpr FileFace::Way kWays[4] = {FileFace::Normal, FileFace::FirstSide, FileFace::SecondSide, FileFace::ThirdSide};
+    constexpr uint32_t kCopied[4] = {0x00435258, 0x00435280, 0x004352A8, 0x004352D0};
+    float* const out[4] = {normal, sides[0], sides[1], sides[2]};
+    if (!transform || (transform->flags & (ShapeTransform::Stretched | ShapeTransform::Turned)) == 0) {
+        vec3_add(corner, shape.position, fileCorner);
+        for (int i = 0; i < 4; ++i)
+            f.way(out[i], kWays[i], kCopied[i]);
+        height = f.height();
+        return;
+    }
+    mtx33_transform_vector(corner, transform->matrix, fileCorner);
+    vec3_add(corner, corner, shape.position);
+    for (int i = 0; i < 4; ++i) {
+        f.way(out[i], kWays[i], 0x00115CE8);
+        mtx33_transform_vector(out[i], transform->normals, out[i]);
+        vec3_normalize(out[i]);
+    }
+    if (transform->flags & ShapeTransform::Stretched) {
+        // A place on the side across from the corner, brought out as the corner was, and how far it is from there.
+        float across[3], place[3];
+        f.way(across, FileFace::ThirdSide, 0x00115D70);
+        vec3_scale(across, across, f.height());
+        vec3_add(across, across, fileCorner);
+        mtx33_transform_vector(place, transform->matrix, across);
+        vec3_add(place, place, shape.position);
+        vec3_sub(across, place, corner);
+        height = albw_vfp_mla(albw_vfp_mla(sides[2][0] * across[0], sides[2][1], across[1]), sides[2][2], across[2]);
+    } else {
+        height = transform->stretch[0] * f.height();
+    }
 }
 
 // 0x00435920

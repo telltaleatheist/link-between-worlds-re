@@ -38,8 +38,15 @@ void gatherFromCollider(Collider& collider, const BallQuery* queries, int32_t co
 // squares about `ball`. `number`'s own are passed over.
 void gatherColliders(CollisionMgr* mgr, const BallQuery* queries, int32_t count, uint32_t number, const BallShape& ball, uint32_t layers);
 
+// 0x004AA9FC: the same with the lists of one room in place of those of the rooms that are asked. `room` 0xFF: `number`'s, or the one Link is in;
+// below 0, or when he is in none: 0x004A8334.
+void gatherInRoom(CollisionMgr* mgr, const BallQuery* queries, int32_t count, uint32_t number, int16_t room, const BallShape& ball, uint32_t layers);
+
 // 0x004A8564: what Link's step asks before it moves him: the faces around one ball, from where it starts to where it goes.
 void gatherAround(CollisionMgr* mgr, const BallQuery& query, uint32_t number, uint32_t layers);
+
+// 0x004AACA0: the same in one room, as 0x004AA9FC has it: what the camera asks.
+void gatherAroundInRoom(CollisionMgr* mgr, const BallQuery& query, uint32_t number, int16_t room, uint32_t layers);
 
 }  // namespace albw
 

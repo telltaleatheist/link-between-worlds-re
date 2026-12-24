@@ -12,6 +12,7 @@
 #include "block_image.h"
 #include "boot_image.h"
 #include "collision_hits.h"
+#include "collision_near.h"
 #include "course_ops.h"
 #include "game/app/resource_root.h"
 #include "game/collision/ball.h"
@@ -83,11 +84,11 @@ void floats(const Writer& w, uint32_t at, const float (&v)[N]) {
 }
 
 void triangle(const Writer& w, const WallTriangle& t) {
-    w.u32(0, a3(t.m00));
-    w.u32(4, a3(t.m04));
-    w.u32(8, a3(t.m08));
-    floats(w, 0xC, t.m0C);
-    w.f32(0x18, t.m18);
+    w.u32(0, a3(t.file));
+    w.u32(4, a3(t.face));
+    w.u32(8, t.number);
+    floats(w, 0xC, t.fileCorner);
+    w.f32(0x18, t.fileDepth);
     floats(w, 0x1C, t.corner);
     floats(w, 0x28, t.normal);
     for (uint32_t i = 0; i < 3; ++i)
@@ -762,7 +763,7 @@ bool collisionOp(const std::string& text, std::string& answer, std::string& bloc
     sead::Heap* const heap = courseHeap();
     answer = "-";
     BlockImage img;
-    if (hitVerb(verb, w, gColliders, answer)) {
+    if (hitVerb(verb, w, gColliders, answer) || nearVerb(verb, w, gColliders, answer)) {
         return true;
     } else if (verb == "on") {
         return true;
@@ -929,10 +930,20 @@ bool collisionOp(const std::string& text, std::string& answer, std::string& bloc
             answer = askedAfter(*c.fileShape);
             shapesWhole(img, c);
         }
-    } else if (verb == "around") {
-        Balls balls(x(0), w, 3);
+    } else if (verb == "around" || verb == "inroom") {
+        Balls balls(x(0), w, verb == "around" ? 3 : 9);
         clearFlags();
-        albw::gatherAround(CollisionMgr::sInstance, balls.queries.at(0), x(2), x(1));
+        if (verb == "around") {
+            albw::gatherAround(CollisionMgr::sInstance, balls.queries.at(0), x(2), x(1));
+        } else if (x(0) & 0x10) {
+            albw::gatherAroundInRoom(CollisionMgr::sInstance, balls.queries.at(0), x(2), int16_t(uint16_t(x(3))), x(1));
+        } else {
+            albw::BallShape ball;
+            for (size_t i = 0; i < 3; ++i)
+                ball.position[i] = real(w.at(5 + i));
+            ball.half = real(w.at(8));
+            albw::gatherInRoom(CollisionMgr::sInstance, balls.queries.data(), int32_t(x(4)), x(2), int16_t(uint16_t(x(3))), ball, x(1));
+        }
         answer.clear();
         for (const albw::Collider* const c : gColliders)
             if (c->fileShape)

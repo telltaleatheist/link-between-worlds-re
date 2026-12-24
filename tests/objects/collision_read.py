@@ -86,6 +86,8 @@ The faces gathered around a ball (a ball's group of numbers as for 'push'; how: 
   gather i how count n..   0x0042E7F4 on its shape for `count` of the balls given
   fit i how x y z h count n..   0x004ED9F4 on the collider i: the same when the shape's box meets the box of the ball at x y z of half h
   around how l n n 0x004A8564 on the lists l has bits for, for the actor n
+  inroom how l n r c x y z h n..  0x004AA9FC for the actor n in the room r, with c of the balls and the ball at x y z of half h; how: 0x10 0x004AACA0 with
+                  the first of them alone
   about l c x y z   0x004A8930 for the list l with c gathered before
   whole i         its shape, every byte
   bounds i f*6    its shape's box, written as it is
@@ -94,7 +96,7 @@ How: 0x20 the balls have no start, 0x40 no end.
 Each group answers with the faces told, those gathered, a sum over the room for them, the touched from both ends, the last face and the
 list looked at by where in the file they are, the mask, and whether there are enough. The visitor is code of the test's own.
 
-Who is hit: the verbs of collision_hits.py.
+Who is hit: the verbs of collision_hits.py. The faces near a place: those of collision_near.py.
 
 Each but 'link' answers with what it leads to: a shape's file and the bytes it reads, or every list with something in it, from both ends.
 
@@ -106,6 +108,7 @@ import zlib
 import arm_original
 import block_compare
 import collision_hits
+import collision_near
 import stage_read
 
 OPS = ('col',)
@@ -158,13 +161,13 @@ MOVE_BALL, MOVE_BALL_IN_ROOM, NEW_BALL, BALL_FACES = 0x004A7620, 0x004A9F98, 0x0
 BALL_SQUARES = (0x007AF404, 0x007342CC, 0x007AF3D4, 0x0073429C)
 BALL_AT = AT + 0x800   # the question, its ends, its place, the push, the ball
 PAIR = {6: 0x0042D218, 9: 0x0042D464, 8: 0x0042BD5C}
-GATHER, FIT, NEAR_ALL, ABOUT = 0x0042E7F4, 0x004ED9F4, 0x004A8564, 0x004A8930
+GATHER, FIT, NEAR_ALL, ABOUT, IN_ROOM, NEAR_IN_ROOM = 0x0042E7F4, 0x004ED9F4, 0x004A8564, 0x004A8930, 0x004AA9FC, 0x004AACA0
 
 
 class CollisionOps:
     def __init__(self, orig):
         self.orig, self.file, self.loaded, self.colliders = orig, 0, set(), []
-        self.hits = collision_hits.HitOps(orig)
+        self.hits, self.near = collision_hits.HitOps(orig), collision_near.NearOps(orig)
         self.faces, self.asked, self.events, self.end_goes, self.hooked = [], 0, None, 0, set()   # how many answers until the listener takes a way's end away
 
     def _whole(self, pieces):
@@ -449,10 +452,19 @@ class CollisionOps:
             out = self._asked_after(shape)
             self._shape_whole(x(0))
             return out, [], False
-        if verb == 'around':
-            queries = self._balls(x(0), x(2), w[3:])
+        if verb in ('around', 'inroom'):
+            inside = verb == 'inroom'
+            queries = self._balls(x(0), x(2), w[9 if inside else 3:])
             write(QUESTION + 0x6C, bytes(4))
-            o.call(NEAR_ALL, [u(MGR), queries, x(1), 0], budget=BUDGET)
+            if inside:
+                write(queries + 0x10, struct.pack('<H', x(3)))   # the first's alone counts
+                write(AT + 0x1400, bytes(0x5C))
+                write(AT + 0x1404, struct.pack('<3I', x(5), x(6), x(7)))
+                put(AT + 0x1458, x(8))
+            if inside and not x(0) & 0x10:
+                o.call(IN_ROOM, [u(MGR), queries, x(4), AT + 0x1400, x(1), 0], budget=BUDGET)
+            else:
+                o.call(NEAR_IN_ROOM if inside else NEAR_ALL, [u(MGR), queries, x(1), 0], budget=BUDGET)
             ends = ','.join(self._near_end(self._shape(i)) for i in range(len(self.colliders)) if self._shape(i))
             flags = o.o.read(QUESTION + 0x6C, 4)
             return '%s;%s;%x%x%x%x' % (ends, self._name(u(ASKED)), flags[0], flags[1], flags[2], flags[3]), [], False
@@ -696,9 +708,10 @@ class CollisionOps:
         return None
 
     def _world_op(self, verb, w):
-        hit = self.hits.op(verb, w, self.colliders)
-        if hit is not None:
-            return hit, [], False
+        for others in (self.hits, self.near):
+            answer = others.op(verb, w, self.colliders)
+            if answer is not None:
+                return answer, [], False
         plain = self._gather_op(verb, w) or self._ball_op(verb, w) or self._plain_op(verb, w)
         if plain:
             return plain

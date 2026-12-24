@@ -116,6 +116,10 @@ public:
     // the nearest.
     static uint32_t cellOf(const float place[3], int32_t room);
 
+    // Inlined in all that asks of one room: the room of the actor `number`, or the one Link is in when it has none (below 0: none). `atMap` and
+    // `atStage`: where the original reads through null without a stage.
+    static int32_t roomOf(uint32_t number, uint32_t atMap, uint32_t atStage);
+
     // 0x004A8F40: each target there is in the room of the query's actor (Link's when that has none) and in every room, in the
     // lists `mask` has a bit for, asked whether the query's shape touches it, until one ends the asking (`stop`). Whether
     // any did; then the query's place is moved.

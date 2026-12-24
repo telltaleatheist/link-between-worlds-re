@@ -10,13 +10,16 @@
 
 namespace albw {
 
+class FileShape;
+struct ShapeTransform;
+
 // A face with its sides' planes, 0x68 bytes on the 3DS (0x004355D4): what is said of a face of a collision file too.
 struct WallTriangle {
-    void* m00 = nullptr;     // +0x00: with the next two, cleared when made; who sets them is not ported
-    void* m04 = nullptr;     // +0x04
-    void* m08 = nullptr;     // +0x08
-    float m0C[3] = {};       // +0x0C
-    float m18 = 1.0f;        // +0x18
+    const uint8_t* file = nullptr;   // +0x00: with the next four, a file's face as the file has it (FileFace); of a plain shape's, nothing
+    const uint8_t* face = nullptr;   // +0x04
+    uint32_t number = 0;             // +0x08
+    float fileCorner[3] = {};        // +0x0C
+    float fileDepth = 1.0f;          // +0x18
     float corner[3] = {};    // +0x1C: the first
     float normal[3] = {};    // +0x28
     float sides[3][3] = {};  // +0x34: across the side of the third corner, of the second, and the one between those
@@ -27,6 +30,9 @@ struct WallTriangle {
 
     // 0x00434E18: made from its three corners and its normal. Those of a shape are as deep as the thinnest of the files read so far.
     void make(const float corners[3][3], const float normal_[3]);
+    // 0x00434F68: the shape's `face`, brought out of the file's space; `transform`: how it is turned and stretched, null when it can't be. Its
+    // matrices are taken as they are, not made anew when it changed since. How deep the face is isn't stretched with it.
+    void take(const FileShape& shape, const ShapeTransform* transform);
 };
 
 // The triangles of a shape, by its type (Shape::Type).
