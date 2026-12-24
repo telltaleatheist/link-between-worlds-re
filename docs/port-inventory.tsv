@@ -14559,7 +14559,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0042E170	376	unmatched		unknown	no evidence						
 0042E2E8	484	unmatched		unknown	no evidence						
 0042E4CC	808	unmatched		unknown	no evidence	src/game/collision/ball.cpp albw::FileShape::ball	collision_ball,collision_ball_drawn,collision_ball_files_0,collision_ball_files_1,collision_ball_files_2,collision_ball_files_3				
-0042E7F4	212	unmatched		unknown	no evidence						
+0042E7F4	212	unmatched		unknown	no evidence	src/game/collision/gathered.cpp albw::gatherFaces	collision_gather,collision_gather_world,collision_gather_files_0,collision_gather_files_1,collision_gather_files_2,collision_gather_files_3				
 0042E8C8	200	unmatched		unknown	no evidence						
 0042E990	1568	unmatched		unknown	no evidence	src/game/collision/file_tree.cpp albw::visitCubeAt	collision_tree,collision_tree_drawn,collision_tree_ends,collision_tree_files_0,collision_tree_files_1,collision_tree_files_2,collision_tree_files_3				
 0042EFB0	4872	unmatched		unknown	no evidence	src/game/collision/file_tree.cpp albw::visitBox	collision_box,collision_box_drawn,collision_box_ends,collision_box_files_0,collision_box_files_1,collision_box_files_2,collision_box_files_3				
@@ -14580,7 +14580,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00432E58	104	hack	src/work8/perm_local/imported/func_00432E58.c	unknown	no evidence	src/game/player/action_stage.cpp turnPoints	link_stage_fissure_in		free		
 00432EC0	136	unmatched		unknown	no evidence	src/game/graphics/model_instance2.h albw::display::setUpThreeArrays	instance_two_leaves,startup_model_instance_two				
 00432F48	44	honest	src/work7/gpt19/func_00432F48_nw.cpp	unknown	no evidence	src/game/collision/shape.cpp albw::BallShape::updateBox	link_hit_shapes,actor_life		free		
-00432F74	164	unmatched		unknown	no evidence						
+00432F74	164	unmatched		unknown	no evidence	src/game/collision/shape.h albw::BallShape::BallShape	collision_gather_world				
 00433018	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence				free		
 00433020	384	unmatched		unknown	no evidence						
 004331A0	44	unmatched		unknown	no evidence	src/game/collision/collision_mgr.h albw::CollisionQuery	actor_life				
@@ -16813,12 +16813,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A7F00	304	unmatched		graphics-code	symbol: ModelMgr(*data_00709D28)::regist(Model*, s32)	src/game/collision/collision_mgr.cpp albw::CollisionMgr::addToRoom	actor_life				
 004A8030	724	unmatched		unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::line	collision_line_world,collision_line_water,collision_line_ice				
 004A8304	48	honest	src/work7/gpt28/func_004A8304.cpp	unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::remove	read_ahead_strip		layout		
-004A8334	560	unmatched		unknown	no evidence						
-004A8564	172	honest	src/work8/lead/matched_1020/004A8564.cpp	unknown	no evidence				layout		
+004A8334	560	unmatched		unknown	no evidence	src/game/collision/gathered.cpp albw::gatherColliders	collision_gather,collision_gather_world,collision_gather_files_0,collision_gather_files_1,collision_gather_files_2,collision_gather_files_3				
+004A8564	172	honest	src/work8/lead/matched_1020/004A8564.cpp	unknown	no evidence	src/game/collision/gathered.cpp albw::gatherAround	collision_gather,collision_gather_world,collision_gather_files_0,collision_gather_files_1,collision_gather_files_2,collision_gather_files_3		layout		
 004A8610	284	unmatched		unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::addRooms	next_room_ready,next_room_ask,next_room_maps				
 004A872C	112	honest	src/work8/lead/matched_1020/004A872C.cpp	unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::startRooms	collision_lists		layout		
 004A879C	404	unmatched		unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::add	actor_life				
-004A8930	716	unmatched		unknown	no evidence						
+004A8930	716	unmatched		unknown	no evidence	src/game/collision/gathered.cpp albw::gatherSquares	collision_gather,collision_gather_world,collision_gather_files_0,collision_gather_files_1,collision_gather_files_2,collision_gather_files_3				
 004A8BFC	388	unmatched		unknown	no evidence						
 004A8D80	308	honest	src/work8/lead/matched_1020/004A8D80.cpp	unknown	no evidence	src/game/collision/collision_file.cpp albw::CollisionFile::load	collision_load		layout		
 004A8EB4	140	unmatched		graphics-code	callers: all 2 callers are graphics-code	src/game/collision/collision_file.cpp albw::CollisionFile::load	collision_load				
@@ -17838,7 +17838,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004ED868	48	honest	src/work7/gpt20/func_004ED868.cpp	unknown	no evidence	src/game/common/play_camera.cpp albw::PlayCamera::outdoors	play_camera		layout		
 004ED898	304	unmatched		unknown	no evidence	src/game/common/play_camera.cpp albw::PlayCamera::PlayCamera	play_camera				
 004ED9C8	44	honest	src/work7/gpt28/func_004ED9C8.cpp	unknown	no evidence	src/game/collision/collider.cpp albw::Collider::update	actor_life		layout		
-004ED9F4	188	unmatched		unknown	no evidence						
+004ED9F4	188	unmatched		unknown	no evidence	src/game/collision/gathered.cpp albw::gatherFromCollider	collision_gather,collision_gather_world,collision_gather_files_0,collision_gather_files_1,collision_gather_files_2,collision_gather_files_3				
 004EDAB0	32	honest	src/work7/gpt20/func_004EDAB0.cpp	unknown	no evidence	src/game/collision/collider.cpp albw::Collider::setPlace	collision_shape		layout		
 004EDAD0	76	honest	src/work7/ds6/func_004EDAD0.cpp	unknown	no evidence	src/game/collision/collider.cpp albw::Collider::setActor	actor_life		layout		
 004EDB1C	12	honest	src/work5/templater/gen/func_004EDB1C.cpp	unknown	no evidence	src/game/collision/collider.cpp albw::Collider::setPart	collision_shape		layout		

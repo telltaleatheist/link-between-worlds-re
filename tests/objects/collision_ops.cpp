@@ -14,6 +14,7 @@
 #include "course_ops.h"
 #include "game/app/resource_root.h"
 #include "game/collision/ball.h"
+#include "game/collision/gathered.h"
 #include "game/collision/collision_mgr.h"
 #include "game/collision/file_face.h"
 #include "game/collision/file_shape.h"
@@ -573,6 +574,44 @@ std::string ballOf(albw::Collider& c, uint32_t how, const std::vector<std::strin
     return out;
 }
 
+// Balls one after the other, from the groups of numbers in `w` from `from` on, and their ends.
+struct Balls {
+    Balls(uint32_t how, const std::vector<std::string>& w, size_t from) : queries((w.size() - from) / 13), ends(queries.size() * 6) {
+        for (size_t k = 0; k < queries.size(); ++k, from += 13) {
+            albw::BallQuery& query = queries[k];
+            float* const at = &ends[6 * k];
+            for (size_t i = 0; i < 3; ++i) {
+                at[i] = real(w.at(from + 2 + i));
+                at[3 + i] = real(w.at(from + 5 + i));
+                query.offset[i] = real(w.at(from + 10 + i));
+            }
+            query.mask = uint32_t(std::stoul(w.at(from), nullptr, 16));
+            query.from = how & 0x20 ? nullptr : at;
+            query.to = how & 0x40 ? nullptr : at + 3;
+            query.length = real(w.at(from + 8));
+            query.radius = real(w.at(from + 9));
+            query.gathered = how >> 2 & 1;
+            query.steep = how >> 3 & 1;
+        }
+    }
+    std::vector<albw::BallQuery> queries;
+    std::vector<float> ends;
+};
+
+std::string nearEnd(const albw::FileShape& s) { return s.nearEnd ? hex(uint32_t(s.nearEnd - s.nearFaces)) : "-"; }
+
+// What the gathering leaves of the question.
+std::string askedAfter(const albw::FileShape& s) {
+    const albw::FileQuestion& q = albw::FileQuestion::sNow;
+    return nearEnd(s) + "," + hexOf(q.place, 3) + "," + hexOf(&q.radius, 1) + "," + hex(q.mask) + "," + hex(q.met) + hex(q.answered) + hex(q.gathering) + hex(q.enough)
+           + "," + (s.face ? hex(uint32_t(s.face - s.bytes)) : "-");
+}
+
+void clearFlags() {
+    albw::FileQuestion& q = albw::FileQuestion::sNow;
+    q.met = q.answered = q.gathering = q.enough = 0;
+}
+
 std::string lists() {
     const CollisionMgr& m = *CollisionMgr::sInstance;
     const auto* const map = albw::Object0070C8E0::sInstance;
@@ -775,6 +814,58 @@ bool collisionOp(const std::string& text, std::string& answer, std::string& bloc
         albw::Collider& c = *gColliders.at(x(0));
         answer = ballOf(c, x(1), w, 2);
         shapesWhole(img, c);
+    } else if (verb == "gather") {
+        albw::Collider& c = *gColliders.at(x(0));
+        Balls balls(x(1), w, 3);
+        c.fileShape->face = nullptr;
+        clearFlags();
+        const bool met = albw::gatherFaces(*c.fileShape, balls.queries.data(), int32_t(x(2)));
+        answer = hex(met) + "," + askedAfter(*c.fileShape);
+        shapesWhole(img, c);
+    } else if (verb == "fit") {
+        albw::Collider& c = *gColliders.at(x(0));
+        Balls balls(x(1), w, 7);
+        albw::BallShape ball;
+        for (size_t i = 0; i < 3; ++i)
+            ball.position[i] = real(w.at(2 + i));
+        ball.half = real(w.at(5));
+        if (c.fileShape)
+            c.fileShape->face = nullptr;
+        clearFlags();
+        albw::gatherFromCollider(c, balls.queries.data(), int32_t(x(6)), ball);
+        if (c.fileShape) {
+            answer = askedAfter(*c.fileShape);
+            shapesWhole(img, c);
+        }
+    } else if (verb == "around") {
+        Balls balls(x(0), w, 3);
+        clearFlags();
+        albw::gatherAround(CollisionMgr::sInstance, balls.queries.at(0), x(2), x(1));
+        answer.clear();
+        for (const albw::Collider* const c : gColliders)
+            if (c->fileShape)
+                answer += (answer.empty() ? "" : ",") + nearEnd(*c->fileShape);
+        const albw::FileQuestion& q = albw::FileQuestion::sNow;
+        answer += ";" + Listener::nameOf(CollisionMgr::sAsked) + ";" + hex(q.met) + hex(q.answered) + hex(q.gathering) + hex(q.enough);
+    } else if (verb == "about") {
+        float place[3];
+        for (size_t i = 0; i < 3; ++i)
+            place[i] = real(w.at(2 + i));
+        CollisionMgr& m = *CollisionMgr::sInstance;
+        albw::NearSquares out;
+        out.count = int32_t(x(1));
+        albw::gatherSquares(m, place, out, x(0));
+        answer = hex(uint32_t(out.count));
+        for (int32_t i = int32_t(x(1)); i < out.count; ++i)
+            answer += "." + hex(uint32_t(out.lists[i] - m.cells[0]));
+    } else if (verb == "bounds") {
+        albw::Shape& s = *gColliders.at(x(0))->fileShape;
+        for (size_t i = 0; i < 3; ++i) {
+            s.boxMin[i] = real(w.at(1 + i));
+            s.boxMax[i] = real(w.at(4 + i));
+        }
+    } else if (verb == "whole") {
+        shapesWhole(img, *gColliders.at(x(0)));
     } else if (verb == "was") {
         for (size_t i = 0; i < 3; ++i)
             gColliders.at(x(0))->fileShape->from[i] = real(w.at(1 + i));

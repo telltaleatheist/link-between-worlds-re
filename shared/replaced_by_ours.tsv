@@ -2002,6 +2002,7 @@ address	upstream_source	left_out	ours	story
 004A74D8	src/work7/ds6/func_004A74D8.cpp	yes	src/game/effect/link_read.h	ALBW-425
 004A7528	src/work7/gpt20/func_004A7528.cpp	yes	src/game/common/object_0070a500.cpp	ALBW-301
 004A8304	src/work7/gpt28/func_004A8304.cpp	yes	src/game/collision/collision_mgr.cpp	ALBW-412
+004A8564	src/work8/lead/matched_1020/004A8564.cpp	yes	src/game/collision/gathered.cpp	ALBW-468
 004A872C	src/work8/lead/matched_1020/004A872C.cpp	yes	src/game/collision/collision_mgr.cpp	ALBW-455
 004A8D80	src/work8/lead/matched_1020/004A8D80.cpp	yes	src/game/collision/collision_file.cpp	ALBW-446
 004A90B8	src/work8/audit_reloc/fix/src/004A90B8.cpp	yes	src/game/common/world_start.cpp	ALBW-358

@@ -71,6 +71,16 @@ A plain shape, and lines asked of a collider or of the world:
   touch i j a n.. 0x0042DD38 for the shapes of the colliders i and j, for each place of i, where it was before, and the same of j; a: with an answer
   squares l c n.. 0x004A97F8 for the list l with c gathered before, for each line's two ends
 
+The faces gathered around a ball (a ball's group of numbers as for 'push'; how: 8 it is a steep one):
+
+  gather i how count n..   0x0042E7F4 on its shape for `count` of the balls given
+  fit i how x y z h count n..   0x004ED9F4 on the collider i: the same when the shape's box meets the box of the ball at x y z of half h
+  around how l n n 0x004A8564 on the lists l has bits for, for the actor n
+  about l c x y z   0x004A8930 for the list l with c gathered before
+  whole i         its shape, every byte
+  bounds i f*6    its shape's box, written as it is
+How: 0x20 the balls have no start, 0x40 no end.
+
 Each group answers with the faces told, those gathered, a sum over the room for them, the touched from both ends, the last face and the
 list looked at by where in the file they are, the mask, and whether there are enough. The visitor is code of the test's own.
 
@@ -131,6 +141,7 @@ WATCH = struct.pack('<6I', 0xE5903004, 0xE591C000, 0xE483C004, 0xE4832004, 0xE58
 WORLD_LINE, SQUARES, TO_LINE, OF_LINES, TURN_ROUND, LINE_CELLS = 0x004A8030, 0x004A97F8, 0x0042D8F4, 0x0042DA98, 0x004363B4, 0x007342FC
 TOUCH = 0x0042DD38
 PAIR = {6: 0x0042D218, 9: 0x0042D464, 8: 0x0042BD5C}
+GATHER, FIT, NEAR_ALL, ABOUT = 0x0042E7F4, 0x004ED9F4, 0x004A8564, 0x004A8930
 
 
 class CollisionOps:
@@ -363,6 +374,84 @@ class CollisionOps:
             write(m + 0xBF4C, b'\0')
         return out
 
+    def _balls(self, how, number, w):
+        """The balls of the groups of numbers in `w`, one after the other."""
+        write, out = self.orig.o.write, AT + 0x1000
+        for k in range(len(w) // 13):
+            v = [int(n, 16) for n in w[13 * k:13 * k + 13]]
+            query, ends = out + 0x3C * k, AT + 0x1200 + 0x18 * k
+            write(ends, struct.pack('<6I', *v[2:8]))
+            write(query, bytes(0x3C))
+            write(query + 0xC, struct.pack('<I', number))
+            write(query + 0x14, struct.pack('<I', v[0]))
+            write(query + 0x1C, struct.pack('<3I', 0 if how & 0x40 else ends + 12, 0 if how & 0x20 else ends, v[8]))
+            write(query + 0x28, bytes([how >> 2 & 1, how >> 3 & 1]))
+            write(query + 0x2C, struct.pack('<4I', *v[9:]))
+        return out
+
+    def _near_end(self, shape):
+        end = self.orig.u32(shape + 0x488)
+        return '%x' % (((end - shape - 0x88) & 0xFFFFFFFF) // 2) if end else '-'
+
+    def _asked_after(self, shape):
+        """What the gathering leaves of the question."""
+        o = self.orig
+        words = lambda at, n: '.'.join('%x' % v for v in struct.unpack('<%dI' % n, o.o.read(at, 4 * n)))
+        face = o.u32(shape + 0x70)
+        flags = o.o.read(QUESTION + 0x6C, 4)
+        return '%s,%s,%s,%x,%x%x%x%x,%s' % (self._near_end(shape), words(QUESTION + 8, 3), words(QUESTION + 0x14, 1), o.u32(QUESTION + 0x68), flags[0], flags[1],
+                                            flags[2], flags[3], '%x' % (face - o.u32(shape + 0x5C)) if face else '-')
+
+    def _gather_op(self, verb, w):
+        o = self.orig
+        u, write, put = o.u32, o.o.write, o.put
+        x = lambda i: int(w[i], 16)
+        if verb == 'gather':
+            shape = self._shape(x(0))
+            queries = self._balls(x(1), 0, w[3:])
+            put(shape + 0x70, 0)
+            write(QUESTION + 0x6C, bytes(4))
+            met = o.call(GATHER, [shape, queries, x(2), 0], budget=BUDGET)
+            out = '%x,%s' % (met, self._asked_after(shape))
+            self._shape_whole(x(0))
+            return out, [], False
+        if verb == 'fit':
+            shape, c = self._shape(x(0)), self.colliders[x(0)]
+            if not shape:
+                self.orig.call(FIT, [c, self._balls(x(1), 0, w[7:]), x(6), AT + 0x1400, 0], budget=BUDGET)
+                return '-', [], False
+            queries = self._balls(x(1), 0, w[7:])
+            write(AT + 0x1400, bytes(0x5C))
+            write(AT + 0x1404, struct.pack('<3I', x(2), x(3), x(4)))
+            put(AT + 0x1458, x(5))
+            put(shape + 0x70, 0)
+            write(QUESTION + 0x6C, bytes(4))
+            o.call(FIT, [c, queries, x(6), AT + 0x1400, 0], budget=BUDGET)
+            out = self._asked_after(shape)
+            self._shape_whole(x(0))
+            return out, [], False
+        if verb == 'around':
+            queries = self._balls(x(0), x(2), w[3:])
+            write(QUESTION + 0x6C, bytes(4))
+            o.call(NEAR_ALL, [u(MGR), queries, x(1), 0], budget=BUDGET)
+            ends = ','.join(self._near_end(self._shape(i)) for i in range(len(self.colliders)) if self._shape(i))
+            flags = o.o.read(QUESTION + 0x6C, 4)
+            return '%s;%s;%x%x%x%x' % (ends, self._name(u(ASKED)), flags[0], flags[1], flags[2], flags[3]), [], False
+        if verb == 'about':
+            m = u(MGR)
+            write(AT + 0x40, struct.pack('<3I', x(2), x(3), x(4)))
+            write(AT + 0x60, struct.pack('<3I', x(1), 9, AT + 0x600))
+            o.call(ABOUT, [m, AT + 0x40, AT + 0x60, x(0)])
+            n = u(AT + 0x60)
+            return '%x' % n + ''.join('.%x' % ((u(AT + 0x600 + 4 * i) - m - 0x11C) // 12) for i in range(x(1), n)), [], False
+        if verb == 'bounds':
+            write(self._shape(x(0)) + 0x34, struct.pack('<6I', *(x(k) for k in range(1, 7))))
+            return '-', [], False
+        if verb == 'whole':
+            self._shape_whole(x(0))
+            return '-', [], False
+        return None
+
     def _told(self, words, named=False):
         """What the listener was told."""
         u, read, out = self.orig.u32, self.orig.o.read, ''
@@ -482,7 +571,7 @@ class CollisionOps:
         return None
 
     def _world_op(self, verb, w):
-        plain = self._plain_op(verb, w)
+        plain = self._gather_op(verb, w) or self._plain_op(verb, w)
         if plain:
             return plain
         o = self.orig
@@ -618,7 +707,7 @@ class CollisionOps:
         x = lambda i: int(w[i], 16)
         in_heap = o.course._in_heap
         if verb == 'on':
-            o.map(AT, 0x1000)
+            o.map(AT, 0x3000)
             o.map(FILE_START, FILE_END - FILE_START)
             o.map(TOLD, TOLD_ROOM)
             write(VISITOR_TABLE, struct.pack('<I', VISITOR_CODE))
