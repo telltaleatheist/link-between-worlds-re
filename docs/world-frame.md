@@ -187,7 +187,8 @@ isn't sent off: one of the class at `0x007260D0` is told instead (its slot +0x64
 **A floor left or reached** (`0x00437438`, only in the three kinds above, when Link's floor changes). Only actors that wait by their floor are asked. One stays when its room's floor is within one of Link's new floor. The two are compared without a sign, so when the new floor is the basement (-1) none stays. One kind, `MojLiftJumpStandL`, also stays on the floors 7 to 9 when its `ARG` 3 is not 0.
 An actor in no room has the upper half of the y of the second place of the stage's entrance 33 read as its floor.
 
-Not ported: the group of actors' parts told one by one (`0x0058F214`, when a group has members), and the places' flags of a floor cleared as a room empties (`0x004ACBA0`, a stop: so emptying a room off the ground floor in the dungeons of kinds 0xB, 0x11 and 0x14 stops there).
+A group of things (the class of `0x006F6314`, built on that of `0x006F64F4`) told to go tells each of its members and not its own effects (`0x0058F214`); the members' own classes are not ported, so the call of one stops. A room emptied off the ground floor
+in the dungeons of kinds 0xB, 0x11 and 0x14 has that floor's place flags cleared (`0x004ACBA0`).
 
 **The map of a dungeon** (`src/game/common/dungeon_map.cpp`, `DungeonMap`; the binary has no name for it) is told only when it is what is open on the bottom screen (`0x0043D874`). The files in `World/Layout/MapTexture` have a picture of each floor and one for each of its rooms, which
 covers that room (a name with more than three letters; its floor is below 0 when it starts with B). `0x00468030` picks **the covers of the rooms on the floor shown that Link hasn't been in**, lays them all together into one picture of 256 by 256 with 4 bits each, and shows it over the

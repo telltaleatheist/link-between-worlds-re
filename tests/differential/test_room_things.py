@@ -23,13 +23,15 @@ ME = OVER_ME + ['tests/differential/test_room_things.py', 'tests/differential/te
 # 0x0016E7AC to 0x0016E95C: the handlers of a room's states; then what makes a room's things and what sends actors off
 FUNCTIONS = [(0x0016E7AC, 104), (0x0016E820, 20), (0x0016E834, 64), (0x0016E8F8, 52), (0x0016E930, 44), (0x0016E95C, 104),
              (0x0027A3A8, 300), (0x00547AC4, 36), (0x0052FBDC, 96), (0x0027B0A8, 56), (0x00437560, 608),
-             (0x00437438, 276), (0x00547724, 12), (0x005821B4, 32)]
+             (0x00437438, 276), (0x00547724, 12), (0x005821B4, 32), (0x0058F214, 80), (0x001E536C, 8)]
 WAIVE = []
 # The guard's acquire (0x00100174) answers 0 only for a word that is not 0 (0x00100178), and it writes 1 (0x00100180) to a word
 # whose bit 0 was just seen clear: never 0. The actor asked about is not null: it was read through before (0x00437568 and
 # 0x00437444).
 GONE_WAIVE = ([(a, 'held') for a in (0x00437600, 0x00437664, 0x004376F4, 0x00437764, 0x004374E4)] +
-              [(a, 'held') for a in (0x0043761C, 0x00437680, 0x00437710, 0x00437780, 0x00437504)])
+              [(a, 'held') for a in (0x0043761C, 0x00437680, 0x00437710, 0x00437780, 0x00437504)] +
+              # the group's loop: the index is below the count as each member is read
+              [(0x0058F234, 'failed'), (0x0058F238, 'held'), (0x0058F23C, 'failed')])
 # the harness's way_in_over start, but for its empty crowd of actors: no room has anything there yet
 START = RENDER + [op for op in OVER if op not in ('ovcrowd', 'run')] + ['ovthere all 0']
 B, C = 6, 173   # two more actors; B waits by its floor, C not at all
@@ -102,8 +104,8 @@ def state_cases(case):
         case(filled(THINGS) + ['ovworld %x' % kind, 'ovto 3 2', 'qframe 4', 'ovto 3 4', 'ovstep'])
     for kind in (0xB, 0x11, 0x14):
         case(filled(THINGS) + ['ovworld %x' % kind, 'ovto 0 2', 'qframe 4', 'ovto 0 4', 'ovstep'])
-        case(filled(THINGS) + ['ovworld %x' % kind, 'ovto 2 2', 'qframe 4', 'ovto 2 4'], 'notported@4acba0')
-        case(filled(THINGS) + ['ovworld %x' % kind, 'ovto 5 2', 'qframe 4', 'ovto 5 4'], 'notported@4acba0')
+        case(filled(THINGS) + ['ovworld %x' % kind, 'ovto 2 2', 'qframe 4', 'ovto 2 4', 'ovstep'])
+        case(filled(THINGS) + ['ovworld %x' % kind, 'ovto 5 2', 'qframe 4', 'ovto 5 4', 'ovstep'])
     case(filled(THINGS) + ['ovworld b', 'ovfloors none', 'ovto 2 2', 'qframe 4', 'ovto 2 4'], 'fault@2e0030')
     case(filled(THINGS) + ['ovworld b', 'wilack map', 'ovto 2 2', 'ovto 2 4'], 'fault@27a3bc')
     case(filled(THINGS) + ['ovworld b', 'ovto 2 2', 'qframe 4', 'wilack map', 'ovto 2 4'], 'fault@2e002c')
@@ -200,7 +202,12 @@ def take_cases(case):
     case(one + ['ovhold 7 none', 'ovtake 1'], 'fault@27b0bc')
     case(one + ['wilack actors', 'ovtake 1'], 'fault@52fd88')
     case(KINDS + ['ovcrowd ' + actor('a', kind=0xFFFFFFFF), 'ovhold 7 5', 'ovtake 1'], 'fault@4376b4')
-    case(KINDS + ['ovcrowd G.%x.0.1.0.0.1' % WALL, 'ovhold 7 5', 'ovtake 1'], 'notported@58f214')
+    # a group told to go tells each of its members, and not its own effects
+    case(KINDS + ['ovcrowd ' + ' '.join(actor(cls, serial=-1, number=i + 1) for i, cls in enumerate('gGHG')), 'ovhold 7 5', 'ovtake 1'])
+    case(KINDS + ['ovcrowd ' + actor('G'), 'ovhold 7 5', 'ovtake 1'])
+    case(KINDS + ['ovcrowd ' + actor('g'), 'ovview 0'])
+    case(KINDS + ['ovcrowd ' + actor('N', serial=-1), 'ovhold 7 5', 'ovtake 1'], 'fault@58f240')
+    case(KINDS + ['ovcrowd ' + actor('D', serial=-1), 'ovhold 7 5', 'ovtake 1'], 'fault@58f23c')
 
 
 def floor_cases(case):
@@ -230,7 +237,8 @@ def floor_cases(case):
     case(KIN + ['ovcrowd ' + actor('a', kind=0xFFFFFFFF), 'ovfloorgone 5'], 'fault@43744c')
     case(KIN + ['ovcrowd ' + actor('a', kind=B, at=0x40), 'ovfloorgone 5'], 'ours@43746c')
     case(KIN + ['ovcrowd ' + actor('a', kind=B, at=-2), 'ovfloorgone 5'], 'ours@43746c')
-    case(KIN + ['ovfloor 4 7 0', 'ovcrowd G.%x.0.4.0.0.1' % B, 'ovfloorgone 1'], 'notported@58f214')
+    case(KIN + ['ovfloor 4 7 0', 'ovcrowd ' + ' '.join(actor(cls, kind=B, serial=-1, at=4, number=i + 1) for i, cls in enumerate('GHg')),
+                'ovfloorgone 1', 'ovfloorgone 7'])
 
 
 @test('room_actors_gone', sources=startup_run.SOURCES + ME)

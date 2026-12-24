@@ -41,7 +41,8 @@ unset reads 0. 0x003A16F0's frame is cleared as it starts too: it can read a pla
   'cnormal i k x y z'     the normal of the edge k of the room i's ring
 
 0x00394834 keeps the six numbers of a box on the stack without clearing them: its frame is cleared as it starts, as ours starts
-from 0 (docs/fixes.md). 0x004ACBA0 stops, as ours does.
+from 0 (docs/fixes.md). 'cflags a..'            the map's lists of place flags: each the count it says and eight places of three words, 'n' no list where
+                          one should be, 'z<count>' a list with no places; none without an argument. A visit answers their words too
 """
 import struct
 
@@ -50,7 +51,7 @@ import startup_romfs  # noqa: F401  (the dump's files, which the object's own is
 import stage_read
 
 OPS = ('cmgr', 'cagain', 'cletgo', 'cfile', 'cplace', 'careas', 'carea', 'crail', 'cmake', 'cset', 'cempty', 'cis', 'cslots', 'cuses',
-       'cnext', 'cfloor', 'cseen', 'cvisit', 'cfresh', 'cnodes', 'cnow', 'chold', 'cmove', 'cback', 'cray', 'cbare', 'cturn', 'cwalk', 'cwander',
+       'cnext', 'cfloor', 'cseen', 'cvisit', 'cflags', 'cfresh', 'cnodes', 'cnow', 'chold', 'cmove', 'cback', 'cray', 'cbare', 'cturn', 'cwalk', 'cwander',
        'cstage', 'tmid', 'cnormal')
 AT = arm_original.HEAP + 0x330000   # apart from the other modules' areas
 FILE, FILE_SIZE = AT, 0x20000
@@ -59,11 +60,12 @@ INSTANCE, DISPOSER, ROOM_PTR = 0x00708974, 0x00708978, 0x00709DF8
 CREATE, DROP, EMPTY = 0x003947D0, 0x00394B90, 0x00394794
 MAKE, MAKE_RAIL, SET = 0x00394834, 0x00394BC4, 0x0016E9D4
 RING_MAKE, PATH_MAKE = 0x003A1FB0, 0x0037E190
-FLOOR, VISIT, FORGET = 0x002E0024, 0x004AD1F4, 0x004ACBA0
+FLOOR, VISIT = 0x002E0024, 0x004AD1F4
 MAKE_FRAME = 0x60   # seven registers and 0x44 bytes (0x00394834, 0x0039483C)
 HOLD, HOLD_MOVE, FORGET_PLACE, RAY = 0x00581DF8, 0x005820C8, 0x0016E87C, 0x0042CF00
 RING_MOVE, RING_MOVE_FRAME = 0x003A16F0, 0x1D8   # 13 registers, 12 floats and 0x174 bytes
 PLACES, HIT = AT + 0x20800, AT + 0x20900
+LIST_PTRS, LISTS, FLAGS, FLAG_PLACES = AT + 0x21000, AT + 0x21100, AT + 0x21200, 8
 ALONG, OFF = (0.0, 0.25, 0.5, 1.0), (0.0, 0.0, 0.05, -0.05, 0.5, -0.5, 3.0, -3.0, 40.0, -40.0)
 MANAGER_SIZE = 0x228
 BOX, PATH, RING = 0x006E5F14, 0x006E5F34, 0x006E820C   # the classes' vtables
@@ -82,9 +84,9 @@ class CameraOps:
         from unicorn import UC_HOOK_CODE
         self.orig = orig
         self.made = []
+        self.flags = 0
         orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._clear_frame, None, MAKE, MAKE))
         orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._clear_move_frame, None, RING_MOVE, RING_MOVE))
-        orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, orig._not_ported, None, FORGET, FORGET))
 
     def _clear_frame(self, uc, pc, size, user):
         sp = uc.reg_read(self.orig.A.UC_ARM_REG_SP)
@@ -208,6 +210,8 @@ class CameraOps:
                 o.put(o.u32(at) + 0x14, FILE)
             return '-', [], False
         if kind == 'cplace':
+            self.flags = 0
+            o.o.write(OBJECT + 0x76AC, bytes(4))
             o.o.write(ROOM, bytes(0x40))
             o.put(ROOM_PTR, ROOM if w[0] != 'none' else 0)
             o.put(OBJECT_PTR, OBJECT if w[0] != 'nomap' else 0)
@@ -327,6 +331,15 @@ class CameraOps:
             o.o.write(OBJECT + 0x44 + 4, struct.pack('<2H', x(0), x(1)))
             o.put(OBJECT + 0x40, OBJECT + 0x44)
             return '%x' % o.call(FLOOR, [x(2)]), [], False
+        if kind == 'cflags':
+            self.flags = len(w)
+            for i, s in enumerate(w):
+                words = FLAGS + 12 * FLAG_PLACES * i
+                o.o.write(words, struct.pack('<%dI' % (3 * FLAG_PLACES), *[0xA0000000 + 0x100 * i + k for k in range(3 * FLAG_PLACES)]))
+                o.o.write(LISTS + 12 * i, struct.pack('<3I', 0x55, int(s.lstrip('z'), 16) if s != 'n' else 0, 0 if s[0] == 'z' else words))
+                o.put(LIST_PTRS + 4 * i, 0 if s == 'n' else LISTS + 12 * i)
+            o.o.write(OBJECT + 0x76AC, struct.pack('<3I', len(w), 0x10, LIST_PTRS))
+            return '-', [], False
         if kind == 'cseen':
             o.o.write(SEEN, bytes(0x100))
             o.o.write(RING_AT, struct.pack('<4I', SEEN, x(0), x(1), x(2)))
@@ -336,4 +349,5 @@ class CameraOps:
         # 'cvisit v n'
         o.call(VISIT, [OBJECT, x(0), x(1)])
         return ','.join('%x' % v for v in struct.unpack('<3I', o.o.read(RING_AT + 4, 12)) +
-                        struct.unpack('<8I', o.o.read(SEEN, 32))), [], False
+                        struct.unpack('<8I', o.o.read(SEEN, 32)) +
+                        struct.unpack('<%dI' % (3 * FLAG_PLACES * self.flags), o.o.read(FLAGS, 12 * FLAG_PLACES * self.flags))), [], False

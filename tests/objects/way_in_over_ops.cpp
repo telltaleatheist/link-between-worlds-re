@@ -63,6 +63,12 @@ struct HeldOne final : QuietActor<albw::Actor007260D0> {
     void roomGone() override { wayInSaid("held," + hex(place)); }
 };
 
+// A member of a group, which tells of being told.
+struct ToldMember final : albw::FlagListener {
+    uint32_t group = 0, place = 0;
+    void setEffects3A(uint8_t value) override { wayInSaid("told," + hex(group) + "," + hex(place) + "," + hex(value)); }
+};
+
 struct Crowd {
     std::string classes;   // ' ' for an empty place
     std::vector<std::unique_ptr<albw::Actor>> actors;
@@ -75,8 +81,8 @@ albw::player::Player& gPlayer = *::new albw::player::Player;   // never taken ou
 uint32_t gHeld;
 
 void makeCrowd(const std::vector<std::string>& w) {
-    static albw::FlagListener member;
-    static void* members[1] = {&member};
+    static ToldMember members[8][3];
+    static void* lists[8][3];
     gCrowd = Crowd{};
     for (size_t i = 0; i < w.size(); ++i) {
         std::unique_ptr<albw::Actor> made;
@@ -95,10 +101,14 @@ void makeCrowd(const std::vector<std::string>& w) {
                 made = std::move(held);
             } else {
                 auto group = std::make_unique<QuietActor<albw::Actor006F6314>>();
-                if (cls == 'G') {
-                    group->listeners.setBuffer(1, members);
-                    group->listeners.pushBack(&member);
+                const int32_t n = cls == 'G' || cls == 'D' ? 1 : cls == 'H' ? 3 : cls == 'N' ? 2 : 0;
+                for (int32_t k = 0; k < n; ++k) {
+                    members[i][k].group = uint32_t(i);
+                    members[i][k].place = uint32_t(k);
+                    lists[i][k] = cls == 'N' && k == 1 ? nullptr : &members[i][k];
                 }
+                group->listeners.ptrNum = group->listeners.ptrNumMax = n;
+                group->listeners.ptrs = cls == 'D' || !n ? nullptr : lists[i];
                 made = std::move(group);
             }
             made->record.profile = kind == 0xFFFFFFFF ? nullptr : albw::actorProfile(kind);
@@ -109,7 +119,7 @@ void makeCrowd(const std::vector<std::string>& w) {
             made->m2CC = number;
             made->m2D7 = w[i].back() == '*';
             if (auto* const moving = dynamic_cast<albw::Actor006F64F4*>(made.get()))
-                moving->setEffects3A(0x5A);
+                moving->effects.m3A = 0x5A;
         }
         gCrowd.classes += cls;
         gCrowd.table.push_back(made.get());
@@ -329,6 +339,9 @@ bool wayInOverOp(const std::string& text, std::string& answer, std::string& bloc
     } else if (op == "ovkind") {
         World::sInstance->room.kind = decltype(World::sInstance->room.kind)(x(0));
         World::sInstance->m61 = uint8_t(x(1));
+    } else if (op == "ovview") {
+        auto& group = dynamic_cast<albw::Actor006F6314&>(*gCrowd.actors.at(x(0)));
+        answer = hex(group.inView());
     } else if (op == "ovserial") {
         stageMap().stage->kept.at(int32_t(x(0)))->serial = int16_t(uint16_t(x(1)));
     } else if (op == "ovfind") {

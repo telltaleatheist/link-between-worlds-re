@@ -240,14 +240,28 @@ void FloorRing::popFront() {
     count -= 1;
 }
 
+// 0x004ACBA0
+void Object0070C8E0::forgetFloorPlaces(int32_t place) {
+    for (int32_t i = 0; i < placeFlags.size(); ++i) {
+        PlaceFlagList* const list = placeFlags.at(i);
+        if (!list)   // FIX (A): docs/fixes.md
+            originalFaults(0x004ACBD0, "no list of place flags where one was put");
+        PlaceFlags* flags = list->flags;
+        if (!flags)   // FIX (A): docs/fixes.md
+            originalFaults(0x004ACBE4, "a list of place flags with none: written through null");
+        if (list->count > static_cast<uint32_t>(place))   // a place past the list's, the first one's
+            flags += place;
+        *flags = PlaceFlags{};
+    }
+}
+
 // 0x004AD1F4
 void Object0070C8E0::visitFloor(int32_t floor, uint32_t left) {
     if (left != 0) {
         if (floor != 0) {
             if (!m40)   // FIX (A): docs/fixes.md
                 originalFaults(0x002E0030, "no kind of place: its floors read through null");
-            m40->floorPlace(floor);
-            notPorted(0x004ACBA0);
+            forgetFloorPlaces(m40->floorPlace(floor));
         }
         return;
     }
@@ -269,8 +283,8 @@ void Object0070C8E0::visitFloor(int32_t floor, uint32_t left) {
         visited.pushBack(two[0] == value ? two[1] : two[0]);
         visited.pushBack(two[0] == value ? two[0] : two[1]);
     } else if (!found && visited.count > 1) {
-        notPorted(0x004ACBA0);   // on visited.at(0)
-        visited.popFront();      // 0x004AD498
+        forgetFloorPlaces(visited.at(0));   // the oldest
+        visited.popFront();                 // 0x004AD498
     }
     if (visited.count >= visited.most)
         visited.popFront();

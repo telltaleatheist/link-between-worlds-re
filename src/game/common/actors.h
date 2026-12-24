@@ -51,6 +51,8 @@ public:
     virtual void secondSet();       // +0x4C
     virtual void firstCleared();    // +0x50
     virtual void secondCleared();   // +0x54
+    // +0x58: told a byte as its actor is told to go. The classes of a group's members are not ported: the call of one stops.
+    virtual void setEffects3A(uint8_t value);
 
     // The one of the four for the flag `i` (0 or 1) and its new value.
     void tell(uint32_t i, uint32_t value);
@@ -153,7 +155,7 @@ public:
     virtual void slot44(int32_t a, int32_t b);   // +0x44, 0x0014E818
     virtual const char* effectsName() const;  // +0x48, 0x00521028: its kind's name (+0x320's slot +0x24, 0x0058F274, too)
     // +0x320's slot +0x58, 0x002C42F0: the byte at its effects' +0x3A, set to 0 as it is told to go.
-    void setEffects3A(uint8_t value) { effects.m3A = value; }
+    void setEffects3A(uint8_t value) override { effects.m3A = value; }
 
     // 0x00544010, its part at +0x320's slot +0x00: the matrix of its model's joint of that name; the model's own when the model
     // has no joints that move it; null with no model or no such joint.
@@ -243,8 +245,8 @@ public:
 };
 
 // The actors of the class whose run-time type is the object at 0x006F6314: one actor for a group of things that each wait
-// on flags of their own.
-class Actor006F6314 : public Actor {
+// on flags of their own. It is built on the class of 0x006F64F4, through that of 0x006F5D5C.
+class Actor006F6314 : public Actor006F64F4 {
 public:
     // One of the group, by its place in both lists.
     struct Entry {
@@ -254,6 +256,13 @@ public:
     // 0x001E5374: each of the group that waits on flag `id` of the set `bank` told of its new value, for each of its two
     // flags. Nothing when no listener is made.
     void flagChanged(uint32_t id, uint32_t bank, uint32_t value);
+    void setEffects3A(uint8_t value) override;   // +0x320's slot +0x58, 0x0058F214: each of its members told instead
+    bool inView() override { return true; }      // +0x34, 0x001E536C
+    // Its own, none ported: +0x1C (0x0016FAB0), +0x3C (0x001E4C74), +0x40 (0x001E548C) and +0x48 (0x0052FA40).
+    void calc() override;
+    void startEffects() override;
+    void slot40() override;
+    const char* effectsName() const override;
 
     sead::PtrArray<Entry> entries{};            // +0x478
     sead::PtrArray<FlagListener> listeners{};   // +0x610

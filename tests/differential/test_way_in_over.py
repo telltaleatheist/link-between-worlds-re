@@ -136,7 +136,7 @@ def rooms_cases(case):
     case(ALL_ACTIVE + ['ovkind b 0', 'ovcrowd', 'ovlast 3', 'cnow 0 1', 'ovfloor 0 2 2', 'ovleave 1'])
     floor = ALL_ACTIVE + ['ovlast 3', 'cnow 0 1', 'ovfloor 3 1 1', 'ovfloor 0 2 2']
     case(floor + ['ovkind b 0', crowd, 'ovleave 1'])
-    case(floor + ['ovkind b 0', 'ovfloor 4 7 7', 'ovcrowd G.2.0.4.0.0.1', 'ovleave 1'], 'notported@58f214')
+    case(floor + ['ovkind b 0', 'ovfloor 4 7 7', 'ovcrowd G.2.0.4.0.0.1 H.2.0.4.0.0.2', 'ovleave 1'])
     case(floor + ['ovkind 11 0', 'wilack actors', 'ovleave 1'], 'fault@52fd88')
     case(floor + ['ovkind b 0', 'wilack actors', 'ovfloor 0 1 1', 'ovleave 1', 'ovfloor 0 0 1', 'ovleave 1'])
     # what is not there

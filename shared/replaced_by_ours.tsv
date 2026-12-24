@@ -459,6 +459,7 @@ address	upstream_source	left_out	ours	story
 001E3168	src/work4/agent4/func_001E3168.cpp	yes	src/game/common/file_select.h	ALBW-345
 001E316C	src/work4/agent4/func_001E316C.cpp	yes	src/game/common/file_select.cpp	ALBW-345
 001E3228	src/work4/agent4/func_001E3228.cpp	yes	src/game/common/file_select.cpp	ALBW-345
+001E536C	src/work4/agent2/b5/func_001E536C.cpp	no	src/game/common/actors.h	ALBW-453
 001E5810	src/work4/agent2/b5/func_001E5810.cpp	yes	src/game/common/actor_queue.cpp	ALBW-327
 001E5B00	src/work4/agent2/b5/func_001E5B00.cpp	yes	src/game/common/actors_start.cpp	ALBW-337
 001E6720	src/work4/agent5/b6/func_001E6720.cpp	yes	src/game/player/action_talk.cpp	ALBW-244
@@ -2703,6 +2704,7 @@ address	upstream_source	left_out	ours	story
 0058E960	src/work7/gpt29/func_0058E960.cpp	yes	src/game/layout/text_box.h	ALBW-369
 0058E99C	src/work8/lead/matched_1020/0058E99C.cpp	yes	src/game/sound/sound_3d.cpp	ALBW-259
 0058EDA0	src/work7/gpt21/func_0058EDA0.cpp	yes	src/game/common/object_0070b800.cpp	ALBW-369
+0058F214	src/work8/lead/matched_1020/0058F214.cpp	yes	src/game/common/stage_object.cpp	ALBW-453
 0058F274	src/work7/gpt21/func_0058F274.cpp	yes	src/game/actor/actor.cpp	ALBW-337
 0058F2E8	src/work5/templater/gen/func_0058F2E8.cpp	yes	src/game/actor/area_change_clip.h	ALBW-337
 0058F3F0	src/work5/templater/gen/func_0058F3F0.cpp	yes	src/game/actor/area_change_clip.h	ALBW-412

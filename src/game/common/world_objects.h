@@ -425,9 +425,10 @@ struct Object0070C8E0 {
     // of 448 or more reads the next rows'.
     bool serialTaken(int32_t serial) const;
 
+    // 0x004ACBA0: in each list of place flags, the place `place` cleared; the first one's when the list has none such.
+    void forgetFloorPlaces(int32_t place);
     // 0x004AD1F4: a floor of the dungeon come to (`left` 0; held to 0 to 10): it is put newest in the ring. When it is not
-    // there yet and two or more are, the oldest is dropped with what is remembered of it (0x004ACBA0, not ported: ours
-    // stops there). With `left` what is remembered of the floor goes, but for the floor 0.
+    // there yet and two or more are, the oldest is dropped with what is remembered of it. With `left` what is remembered of the floor goes, but for the floor 0.
     void visitFloor(int32_t floor, uint32_t left);
 
     // The camera held in the area of the room Link is in (StageRoom::holdCamera, holdCameraMove): false with none.

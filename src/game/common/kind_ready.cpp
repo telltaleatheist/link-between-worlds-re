@@ -344,5 +344,6 @@ void FlagListener::firstSet() { notPorted(0x004C4EFC); }
 void FlagListener::secondSet() { notPorted(0x004C4EEC); }
 void FlagListener::firstCleared() { notPorted(0x004C4F28); }
 void FlagListener::secondCleared() { notPorted(0x004C4F18); }
+void FlagListener::setEffects3A(uint8_t) { notPorted(0x0058F24C); }   // the call of a member's own
 
 }  // namespace albw

@@ -21,7 +21,8 @@ tests/objects/way_in_over_ops.cpp runs ours. The event is way_in.py's, the stage
                            test's own when there is none. 'ovhold gone': there is no Link
   'ovcrowd a..'            the actors' table, with these: class.kind.serial.room.c0.arg3.number, '-' an empty place, '*' after it:
                            gone already. class: a an actor of the base, m of 0x006F64F4, h of 0x007260D0, g of 0x006F6314
-                           with no members, G with one
+                           with no members, G with one, H with three, N with two and the second missing, D with one and no list
+  'ovview i'               0x001E536C on the group at the crowd's place i: whether it is in view
   'ovbusy q f'             the actors' queue then counts q, and their new ones f
   'ovtake r'               0x0027B0A8: the things of the room r told that it goes
   'ovfloorgone n'          0x0027B078: every actor told of the floor n
@@ -52,7 +53,7 @@ from way_in import ACTORS, EVENT, PART80, UI_PTR
 
 OPS = ('ovarrive', 'ovleave', 'ovthere', 'ovstate', 'ovexit', 'oventer', 'ovlog', 'ovlast', 'ovrooms', 'ovfloor', 'ovword', 'ovkind', 'ovmap',
        'ovpic', 'ovclips', 'ovseen', 'ovput', 'ovchanged', 'ovcover', 'ovlist', 'ovworld', 'ovfloors', 'ovhold', 'ovcrowd', 'ovbusy', 'ovtake',
-       'ovfloorgone', 'ovfill', 'ovto', 'ovstep', 'ovfind', 'ovserial')
+       'ovfloorgone', 'ovfill', 'ovto', 'ovstep', 'ovfind', 'ovserial', 'ovview')
 AT = arm_original.HEAP + 0x3EE000   # after world_step.py's
 CODE, TABLE, MAP, PICTURES, CLIPS, LIST, PANE, MATERIAL, MAPS = (AT + a for a in (0, 0x40, 0x100, 0x600, 0xE00, 0x1400, 0x1600, 0x1700, 0x1800))
 ARRIVED, LEAVE, CHANGED, COVER, SEEN = 0x002FD11C, 0x00276ED4, 0x0051B20C, 0x00468030, 0x00582178
@@ -61,11 +62,16 @@ TEXMAP, PICTURE_VT = 0x00404FBC, 0x006F00EC
 CROWD_AT, CROWD_SIZE = 0x2B800000, 0x6000
 CROWD, CROWD_TABLE, CROWD_WORLD, CROWD_LINK, CROWD_PLAYER, HELD = (CROWD_AT + a for a in (0, 0x5000, 0x5100, 0x5400, 0x5500, 0x5B00))
 CROWD_ACTOR, CROWD_MOST = 0x800, 8
+# The groups' lists of members and the members, in the same area: their vtable's slot +0x58 is what they are told by
+MEMBER_LIST, MEMBER, MEMBER_VTABLE, TOLD = (CROWD_AT + a for a in (0x5C00, 0x5D00, 0x5F00, 0x5F80))
 # The vtables of one class of each: the actor's, and that of its part at +0x320 (none for the base).
 CLASSES = {'a': (0x006ED844, 0), 'm': (0x006C7D70, 0x006C7DC4), 'h': (0x006C73C0, 0x006C7438), 'g': (0x006C8A1C, 0x006C8A90),
-           'G': (0x006C8A1C, 0x006C8A90)}
+           'G': (0x006C8A1C, 0x006C8A90),
+           'H': (0x006C8A1C, 0x006C8A90), 'N': (0x006C8A1C, 0x006C8A90), 'D': (0x006C8A1C, 0x006C8A90)}
+# A group's members, by class: how many, and which of them are there
+MEMBERS = {'G': (1,), 'H': (1, 1, 1), 'N': (1, 0), 'D': (1,)}
 TAKE, FLOOR_GONE, FILL, CHANGE_STATE, STEP_ROOMS = 0x0027B0A8, 0x0027B078, 0x0027A3A8, 0x0065888C, 0x002771F4
-HELD_GONE, EACH_MEMBER, LEFT_FLOOR = 0x001E48F4, 0x0058F214, 0x004ACBA0
+HELD_GONE, IN_VIEW = 0x001E48F4, 0x001E536C
 ACTORS_PTR, LINK_PTR = 0x00706E20, 0x0070FB60
 WORLD_PTR, MAP_PTR = 0x00709DF8, 0x0070C8E0
 OBJECT, ROOMS, ROOM_SIZE = stage_read.OBJECT, stage_read.ROOMS, stage_read.ROOM_SIZE
@@ -91,8 +97,7 @@ class WayInOverOps:
         from unicorn import UC_HOOK_CODE
         self.orig = orig
         self.pictures, self.there, self.crowd = [], False, []
-        for at, call in ((CODE, self._handler), (CODE + 4, self._handler), (HELD_GONE, self._held_gone), (EACH_MEMBER, self._members),
-                         (LEFT_FLOOR, orig._not_ported)):
+        for at, call in ((CODE, self._handler), (CODE + 4, self._handler), (HELD_GONE, self._held_gone), (TOLD, self._member)):
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, call, None, at, at))
 
     # --- what is told ---
@@ -113,9 +118,9 @@ class WayInOverOps:
         if 0 <= at < CROWD_ACTOR * CROWD_MOST:   # the slot is empty, and others' too
             self._tell('held,%x' % (at // CROWD_ACTOR))
 
-    def _members(self, uc, pc, size, user):
-        if self.orig.u32(self.orig.reg(0) + 0x2F0):   # the group has members: each is told by its own slot, which is not ported
-            self.orig._not_ported(uc, pc, size, user)
+    def _member(self, uc, pc, size, user):
+        at = (self.orig.reg(0) - MEMBER) // 0x10
+        self._tell('told,%x,%x,%x' % (at // 3, at % 3, self.orig.reg(1) & 0xFF))
 
     # --- what is compared ---
     def _state(self):
@@ -142,7 +147,7 @@ class WayInOverOps:
         for i, c in enumerate(self.crowd):
             at = CROWD + CROWD_ACTOR * i
             if c:
-                out.append('%x:%x,%s' % (i, read8(at + 0x2D7), '%x' % read8(at + 0x35E) if c in 'mh' else '-'))
+                out.append('%x:%x,%s' % (i, read8(at + 0x2D7), '%x' % read8(at + 0x35E) if c in 'mhgGHND' else '-'))
         return ';'.join(out)
 
     def _name(self, at):
@@ -266,8 +271,16 @@ class WayInOverOps:
                 if part:
                     put(at + 0x320, part)
                     write(at + 0x35E, b'\x5A')
-                if cls == 'G':
-                    put(at + 0x610, 1)
+                if cls in MEMBERS:
+                    there = MEMBERS[cls]
+                    put(at + 0x610, len(there))
+                    put(at + 0x618, 0 if cls == 'D' else MEMBER_LIST + 12 * i)
+                    write(TOLD, struct.pack('<I', 0xE12FFF1E))   # bx lr
+                    put(MEMBER_VTABLE + 0x58, TOLD)
+                    for k, one in enumerate(there):
+                        member = MEMBER + 0x10 * (3 * i + k)
+                        put(member, MEMBER_VTABLE)
+                        put(MEMBER_LIST + 12 * i + 4 * k, member if one else 0)
                 put(CROWD_TABLE + 4 * i, at)
                 self.crowd.append(cls)
             if not u(ACTORS_PTR):
@@ -276,6 +289,8 @@ class WayInOverOps:
             base = u(ACTORS_PTR)
             write(base + 0x3DBBC, struct.pack('<4I', len(w), CROWD_TABLE, 0, CROWD_TABLE + 4 * len(w)))
             return nothing
+        if kind == 'ovview':
+            return '%x' % o.call(IN_VIEW, [CROWD + CROWD_ACTOR * x(0)]), [], False
         if kind == 'ovbusy':
             put(u(ACTORS_PTR) + 0x34, x(0))
             put(u(ACTORS_PTR) + 0x3DB94, x(1))

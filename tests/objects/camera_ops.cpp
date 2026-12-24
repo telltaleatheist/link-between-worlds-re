@@ -40,6 +40,11 @@ albw::Object00709DF8 gPlace;
 albw::MapRow gRows[2];
 std::string gName;
 int32_t gSeen[64];
+constexpr uint32_t kFlagPlaces = 8;
+albw::PlaceFlags gFlags[8][kFlagPlaces];
+albw::PlaceFlagList gLists[8];
+albw::PlaceFlagList* gListPtrs[8];
+uint32_t gFlagLists;
 std::vector<CameraAreas*> gMade;
 
 std::string hex(uint32_t v) {
@@ -266,7 +271,7 @@ bool cameraOp(const std::string& text, std::string& answer, std::string& blocks,
     std::string op;
     in >> op;
     static const char* const kOps[] = {"cmgr",  "cagain", "cletgo", "cfile",  "cplace", "careas", "carea",  "crail",  "cmake", "cset",
-                                       "cempty", "cis",    "cslots", "cuses", "cnext",  "cfloor", "cseen",  "cvisit", "cfresh", "cnodes",
+                                       "cempty", "cis",    "cslots", "cuses", "cnext",  "cfloor", "cseen",  "cvisit", "cfresh", "cnodes", "cflags",
                                        "cnow",   "chold",  "cmove",  "cback", "cray",   "cbare",  "cturn",  "cwalk",
                                        "cwander", "cstage", "tmid",   "cnormal"};
     if (std::none_of(std::begin(kOps), std::end(kOps), [&](const char* o) { return op == o; }))
@@ -346,6 +351,8 @@ bool cameraOp(const std::string& text, std::string& answer, std::string& blocks,
     }
     if (op == "cplace") {
         objtest::renew(gPlace);
+        gFlagLists = 0;
+        stageMap().placeFlags.ptrNum = 0;
         albw::Object00709DF8::sInstance = w.at(0) == "none" ? nullptr : &gPlace;
         albw::Object0070C8E0::sInstance = w[0] == "nomap" ? nullptr : &stageMap();
         if (w[0] == "none" || w[0] == "nomap")
@@ -515,11 +522,30 @@ bool cameraOp(const std::string& text, std::string& answer, std::string& blocks,
             gSeen[i - 3] = int32_t(x(i));
         return true;
     }
+    if (op == "cflags") {
+        gFlagLists = uint32_t(w.size());
+        for (uint32_t i = 0; i < gFlagLists; ++i) {
+            for (uint32_t k = 0; k < kFlagPlaces; ++k)
+                for (uint32_t j = 0; j < 3; ++j)
+                    gFlags[i][k].bits[j] = 0xA0000000u + 0x100 * i + 3 * k + j;
+            gLists[i].count = w[i] == "n" ? 0 : uint32_t(std::stoul(w[i].substr(w[i][0] == 'z' ? 1 : 0), nullptr, 16));
+            gLists[i].flags = w[i][0] == 'z' ? nullptr : gFlags[i];
+            gListPtrs[i] = w[i] == "n" ? nullptr : &gLists[i];
+        }
+        stageMap().placeFlags.ptrNum = int32_t(gFlagLists);
+        stageMap().placeFlags.ptrNumMax = 0x10;
+        stageMap().placeFlags.ptrs = reinterpret_cast<void**>(gListPtrs);
+        return true;
+    }
     // 'cvisit v n'
     stageMap().visitFloor(int32_t(x(0)), x(1));
     answer = hex(uint32_t(ring.most)) + "," + hex(uint32_t(ring.first)) + "," + hex(uint32_t(ring.count));
     for (int i = 0; i < 8; ++i)
         answer += "," + hex(uint32_t(gSeen[i]));
+    for (uint32_t i = 0; i < gFlagLists; ++i)
+        for (uint32_t k = 0; k < kFlagPlaces; ++k)
+            for (uint32_t j = 0; j < 3; ++j)
+                answer += "," + hex(gFlags[i][k].bits[j]);
     return true;
 }
 

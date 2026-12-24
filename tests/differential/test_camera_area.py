@@ -457,12 +457,12 @@ def camera_hold(c):
 
 # --- the floors visited ---
 
-FLOOR_FUNCTIONS = [(0x002E0024, 60), (0x004AD1F4, 864)]
+FLOOR_FUNCTIONS = [(0x002E0024, 60), (0x004ACBA0, 92), (0x004AD1F4, 864)]
 # Dead by 0x004AD1F4's own code: 0x004AD450 compares a register with itself, so 0x004AD458 never goes round the loop, and the
 # word 0x004AD464 tests is 1 (0x004AD26C), written nowhere else.
-FLOOR_DEAD = [(0x004AD458, 'held'), (0x004AD468, 'held')]
-# After the call of 0x004ACBA0, which is not ported: both sides stop there, so the oldest floor's way out is not run.
-FLOOR_STOPPED = [(a, 'run') for a in range(0x004AD498, 0x004AD4C8, 4)]
+FLOOR_DEAD = [(0x004AD458, 'held'), (0x004AD468, 'held'),
+              # a floor is dropped only with two or more in the ring (0x004AD470), and forgetting it does not write the ring
+              (0x004AD4A0, 'held')]
 
 
 def seen(most, first, count, *values):
@@ -471,7 +471,8 @@ def seen(most, first, count, *values):
 
 @test('dungeon_floors', sources=startup_run.SOURCES + ME)
 def dungeon_floors(c):
-    """0x002E0024 and 0x004AD1F4: a floor's place, and the ring of the floors visited last."""
+    """0x002E0024, 0x004AD1F4 and 0x004ACBA0: a floor's place, the ring of the floors visited last, and what is forgotten of
+    the one that drops out of it or is left."""
     out, case = collector()
     ops = ['cplace 8 1 -']
     for a in (0, 1, -1, 3, -4, 0x7FFF, -0x8000):
@@ -504,7 +505,18 @@ def dungeon_floors(c):
         ops += [seen(*ring), 'cvisit 4 0']
     ops += [seen(3, 0, 1, 5), 'cvisit 0 1']   # what is remembered of the floor 0 stays
     case(ops)
-    case(['cplace 8 1 -', 'cfloor 1 1 0', seen(3, 0, 1, 5), 'cvisit 3 1'], 'notported@4acba0')
-    for ring in ((3, 1, 2, 0, 5, 6), (3, 3, 2, 5, 6)):
-        case(['cplace 8 1 -', seen(*ring), 'cvisit 4 0'], 'notported@4acba0')
-    startup_run.run(c, 'dungeon_floors', out, waive=FLOOR_DEAD + FLOOR_STOPPED, functions=FLOOR_FUNCTIONS)
+    # a floor left: in each list the floor's place forgotten, the first place when the list has none such, the last one and
+    # the one past it; lists of one, of none, and no list at all
+    ops = ['cplace 8 1 -']
+    for a, b in ((0, 0), (2, 3), (1, 0xFFFF), (3, 0)):
+        ops.append('cfloor %x %x 0' % (a, b))
+        for floor in (1, 2, 3, 4, 7, 8, 0xFFFFFFFF, 0x7FFFFFFF):
+            ops += ['cflags 8 3 4 1 0', 'cvisit %x 1' % floor]
+    ops += ['cflags', 'cvisit 3 1', 'cflags 8', 'cvisit 0 1']
+    # the oldest floor dropped from the ring: what is forgotten is its floor, not its place
+    for ring in ((3, 1, 2, 0, 5, 6), (3, 3, 2, 5, 6), (3, 0, 2, 1, 2), (2, 1, 2, 7, 3), (8, 6, 3, 2, 3, 0, 0, 0, 0, 0, 1)):
+        ops += ['cflags 8 6 5 1 0', seen(*ring), 'cvisit 4 0', 'cflags', seen(*ring), 'cvisit 4 0']
+    case(ops)
+    for lists, at in (('n', 0x4ACBD0), ('8 n', 0x4ACBD0), ('z0', 0x4ACBE4), ('z8', 0x4ACBE4)):
+        case(['cplace 8 1 -', 'cfloor 1 1 0', 'cflags ' + lists, 'cvisit 3 1'], 'fault@%x' % at)
+    startup_run.run(c, 'dungeon_floors', out, waive=FLOOR_DEAD, functions=FLOOR_FUNCTIONS)

@@ -5011,7 +5011,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001E510C	128	honest	src/work7/ds2/f_001E510C.cpp	enemies	sandwich: 3 unlabelled between 001E4C74 and 001E5338				layout		
 001E518C	428	unmatched		enemies	sandwich: 3 unlabelled between 001E4C74 and 001E5338						
 001E5338	52	honest	src/work4/agent2/b5/func_001E5338.cpp	enemies	vtable: 164 labelled in its table(s) agree				layout		
-001E536C	8	honest	src/work4/agent2/b5/func_001E536C.cpp	enemies	vtable: 7 labelled in its table(s) agree				free		
+001E536C	8	honest	src/work4/agent2/b5/func_001E536C.cpp	enemies	vtable: 7 labelled in its table(s) agree	src/game/common/actors.h albw::Actor006F6314::inView	room_actors_gone		free		
 001E5374	280	unmatched		enemies	sandwich: 1 unlabelled between 001E536C and 001E548C	src/game/common/kind_ready.cpp albw::Actor006F6314::flagChanged	kind_flags				
 001E548C	140	honest	src/work8/lead/matched_1020/001E548C.cpp	enemies	vtable: 64 labelled in its table(s) agree				layout		
 001E5518	96	unmatched		enemies	sandwich: 8 unlabelled between 001E548C and 001E5B2C						
@@ -16854,14 +16854,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004AC7EC	104	honest	src/work8/audit_reloc/fix/src/004AC7EC.cpp	unknown	no evidence	src/game/common/world_start.cpp albw::Object0070C8E0::createInstance	world_start		layout		
 004AC854	48	honest	src/work7/gpt20/func_004AC854.cpp	unknown	no evidence	src/game/common/file_select_camera.cpp albw::mapPart	title_tour		free		
 004AC884	796	unmatched		unknown	no evidence						
-004ACBA0	92	unmatched		unknown	no evidence						
+004ACBA0	92	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::forgetFloorPlaces	dungeon_floors				
 004ACBFC	60	honest	src/work7/ds6/func_004ACBFC.cpp	unknown	no evidence	src/game/common/file_select_camera.cpp albw::isWidePart	title_tour		free		
 004ACC38	88	honest	src/work7/ds6/func_004ACC38.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::stageRoom	startup_light_calc		casts		
 004ACC90	304	unmatched		unknown	no evidence						
 004ACDC0	52	honest	src/work7/gpt20/func_004ACDC0.cpp	unknown	no evidence	src/game/common/world_start.cpp albw::Object0070C8E0::deleteSingleton_	world_start		layout		
 004ACDF4	44	honest	src/work7/gpt28/func_004ACDF4.cpp	unknown	no evidence	src/game/common/kind_ready.cpp albw::Object0070C8E0::clearFlags11C	kind_story		layout		
 004ACE20	980	unmatched		unknown	no evidence	src/game/common/world_start.cpp albw::Object0070C8E0::readMapIcons	world_start				
-004AD1F4	864	unmatched		unknown	no evidence						
+004AD1F4	864	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::visitFloor	dungeon_floors				
 004AD554	60	honest	src/work7/ds6/func_004AD554.cpp	unknown	no evidence				layout		
 004AD590	96	unmatched		unknown	no evidence	src/game/common/actors_start.cpp albw::PlaceFlagGroup::PlaceFlagGroup (each list put in)	actor_life				
 004AD5F0	128	unmatched		unknown	no evidence						
@@ -21619,7 +21619,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0058F108	96	honest	src/work8/H10/func_0058F108.cpp	unknown	no evidence				free		
 0058F168	12	honest	src/work5/templater/gen/func_0058F168.cpp	unknown	no evidence				layout		
 0058F174	160	unmatched		unknown	no evidence						
-0058F214	80	honest	src/work8/lead/matched_1020/0058F214.cpp	actor-base	actor-base: in 29 classes' vtables, player only by vtable				layout		
+0058F214	80	honest	src/work8/lead/matched_1020/0058F214.cpp	actor-base	actor-base: in 29 classes' vtables, player only by vtable	src/game/common/stage_object.cpp albw::Actor006F6314::setEffects3A	room_actors_gone,way_in_over		layout		
 0058F264	4	honest	src/work7/ds7/hid_empty.cpp	actor-base	actor-base: in 29 classes' vtables, player only by vtable	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_6		free		
 0058F268	4	honest	src/work7/ds7/hid_empty.cpp	actor-base	actor-base: in 29 classes' vtables, player only by vtable	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_6		free		
 0058F26C	4	honest	src/work7/ds7/hid_empty.cpp	actor-base	actor-base: in 29 classes' vtables, player only by vtable	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_6		free		

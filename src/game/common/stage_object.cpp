@@ -52,14 +52,28 @@ int16_t floorOfRoom(const StageObject& stage, int32_t room, uint32_t at) {
 // effects first, when it is built on the class of 0x006F64F4.
 void sendOff(Actor& actor) {
     if (auto* const moving = dynamic_cast<Actor006F64F4*>(&actor))
-        moving->setEffects3A(0);
-    else if (const auto* const group = dynamic_cast<const Actor006F6314*>(&actor))
-        if (group->listeners.size() > 0)   // ours is not built on 0x006F64F4 as the original's is
-            notPorted(0x0058F214);         // the group's slot +0x58: each of its members told
+        moving->setEffects3A(0);   // a group tells each of its members
     actor.m2D7 = 1;
 }
 
 }  // namespace
+
+// 0x0058F214
+void Actor006F6314::setEffects3A(uint8_t value) {
+    for (int32_t i = 0; i < listeners.size(); ++i) {
+        if (!listeners.ptrs)   // FIX (A): docs/fixes.md
+            originalFaults(0x0058F23C, "a group with no list of members: read through null");
+        FlagListener* const member = listeners.at(i);
+        if (!member)   // FIX (A): docs/fixes.md
+            originalFaults(0x0058F240, "no member where one was put: its slots read through null");
+        member->setEffects3A(value);
+    }
+}
+
+void Actor006F6314::calc() { notPorted(0x0016FAB0); }
+void Actor006F6314::startEffects() { notPorted(0x001E4C74); }
+void Actor006F6314::slot40() { notPorted(0x001E548C); }
+const char* Actor006F6314::effectsName() const { notPorted(0x0052FA40); }
 
 uint32_t entryAngle(float degrees) { return uint32_t(float_bits_to_s64(albw_f32_bits(degrees * 11930465.0f))); }
 
