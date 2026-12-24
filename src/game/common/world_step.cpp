@@ -53,7 +53,11 @@ WorldStepParts gWorldStepParts = {
     stepCamera,
     sound::SoundSystem::worldFrame,
     [](StreetPassMgr*) { notPorted(0x004C6DD0); },
-    [](Object007142C8*) { notPorted(0x0051C3C8); },
+    [](Object007142C8* self) {
+        if (!self)
+            originalFaults(0x0051C3E4, "no windows' owner: read through null");
+        self->step();
+    },
     Object0070D858::step,
     [](Object00709DF8*) { notPorted(0x004EF7EC); },
 };

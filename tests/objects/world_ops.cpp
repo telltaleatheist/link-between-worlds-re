@@ -26,6 +26,7 @@
 #include "game/app/game_threads.h"
 #include "game/collision/collision_file.h"
 #include "game/collision/collision_mgr.h"
+#include "game/common/play_ui.h"
 #include "game/common/actors.h"
 #include "game/common/camera_area.h"
 #include "game/common/layout_holder.h"
@@ -101,7 +102,9 @@ albw::Object007142C8 gPlayUi;
 Race gRace;
 bool gRaceEnded;                                       // the race the world has: until then a word of it is the heap's
 uint32_t gAnswers[2];                                  // what a race's step and its over answer
-albw::Object007142C8::Part110 gHolds;
+// The mini-games' common text, of which the race reads the state alone: zeroed bytes, never constructed.
+alignas(albw::CommonText) unsigned char gHoldsAt[sizeof(albw::CommonText)];
+albw::CommonText& gHolds = *reinterpret_cast<albw::CommonText*>(gHoldsAt);
 const WorldStandIns kOwn = {&gLinks, kLinks, &gPlayUi, kPlayUi};
 WorldStandIns gWith = kOwn;
 Cleared<albw::Object70BB18> gLight;
@@ -743,8 +746,8 @@ bool worldOp(const std::string& op_, const albw::AppFramework* framework, std::s
         r.m2C0 = int64_t(uint64_t(x(2)) << 32 | x(1));
         r.m2C8 = x(3);
         r.m2B4 = x(4);
-        gHolds.mD = uint8_t(w.at(5) == "1");
-        gHolds.mE = uint8_t(w.at(5) == "2");
+        gHolds.state = int8_t(w.at(5) == "1");
+        gHolds.next = int8_t(w.at(5) == "2");
         gPlayUi.m110 = w[5] == "bare" ? nullptr : &gHolds;
         albw::Object007142C8::sInstance = w[5] == "none" ? nullptr : &gPlayUi;
         for (uint32_t i = 0; i < 9; ++i) {

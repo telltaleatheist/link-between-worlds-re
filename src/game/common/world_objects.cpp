@@ -1,5 +1,6 @@
 // The objects at the pointers 0x0070B728, 0x0070C8E0, 0x0070D858, 0x0070FB60, 0x00711010 and 0x007142C8 (world_objects.h).
 #include "game/common/world_objects.h"
+#include "game/common/play_ui.h"
 
 #include <new>
 
@@ -44,6 +45,7 @@ const uint32_t Object0070D858::kEnds[9] = {0x00171C1C, 0x001720D0, 0x001720D0, 0
 Object00711010* Object00711010::sInstance = nullptr;
 sead::SingletonDisposer<Object00711010>* Object00711010::sSingletonDisposer_ = nullptr;
 Object007142C8* Object007142C8::sInstance = nullptr;
+sead::SingletonDisposer<Object007142C8>* Object007142C8::sSingletonDisposer_ = nullptr;
 Object0070FB60* Object0070FB60::sInstance = nullptr;
 sead::SingletonDisposer<Object0070FB60>* Object0070FB60::sSingletonDisposer_ = nullptr;
 
@@ -430,7 +432,7 @@ void Object0070D858::end(int32_t how) {
 bool Object007142C8::letsRaceBegin(const Object007142C8* self) {
     if (!self)
         originalFaults(0x0058DCB8, "no object at 0x007142C8: its +0x110 is read through null");
-    return !self->m110 || (self->m110->mD == 0 && self->m110->mE == 0);
+    return !self->m110 || (self->m110->state == UiNode::kHidden && self->m110->next == UiNode::kHidden);
 }
 
 // 0x001725D0

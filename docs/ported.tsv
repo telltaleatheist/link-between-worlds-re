@@ -7564,6 +7564,25 @@ address	status	ported_where	reaching_tests	story	note
 003249B4	full	src/game/common/met_actors.cpp albw::Actor00726954::stopAsking	collision_hits_door	ALBW-517	decompiled by hand from the machine code; in the collision and not
 00519D38	full	src/game/player/player_host.h albw::player::GameHost::call519D38	play_screen_asked	ALBW-517	decompiled by hand from the machine code; with a picture and none
 002FDB08	full	src/game/player/player_host.h albw::player::GameHost::call2FDB08	way_in_asked	ALBW-517	decompiled by hand from the machine code; with the events there and not
+0051AA64	full	src/game/common/play_ui.cpp albw::Object007142C8::createInstance	play_ui_make	ALBW-523	decompiled by hand from the machine code; made once; with no room
+0051CC00	full	src/game/common/world_objects.h albw::Object007142C8::Object007142C8	play_ui_make	ALBW-523	decompiled by hand from the machine code; every byte it writes
+005191F4	full	src/game/common/play_ui.cpp albw::Object007142C8::makeWindows	play_ui_make	ALBW-523	decompiled by hand from the machine code; the makers answered, their order and the room at each; no memory at each step
+0014D78C	full	src/game/common/play_ui.h albw::DuelHolder::DuelHolder	play_ui_make	ALBW-523	decompiled by hand from the machine code
+0043B4F0	full	src/game/common/play_ui.cpp albw::DimScreen::DimScreen	play_ui_make	ALBW-523	decompiled by hand from the machine code
+00486E28	full	src/game/common/play_ui.cpp albw::DimScreenB::DimScreenB	play_ui_make	ALBW-523	decompiled by hand from the machine code
+0043B484	full	src/game/common/play_ui.cpp albw::DimScreen::startIn	play_ui_windows	ALBW-523	decompiled by hand from the machine code
+0043B4B8	full	src/game/common/play_ui.cpp albw::DimScreen::startOut	play_ui_windows	ALBW-523	decompiled by hand from the machine code
+00486DDC	full	src/game/common/play_ui.cpp albw::DimScreenB::startIn	play_ui_windows	ALBW-523	decompiled by hand from the machine code
+00486E00	full	src/game/common/play_ui.cpp albw::DimScreenB::hide	play_ui_windows	ALBW-523	decompiled by hand from the machine code
+0044F34C	full	src/game/common/play_ui.cpp albw::CommonText::CommonText	play_ui_make,play_ui_windows	ALBW-523	decompiled by hand from the machine code
+0044F2B8	full	src/game/common/play_ui.cpp albw::CommonText::shown	play_ui_windows	ALBW-523	decompiled by hand from the machine code
+0044F2BC	full	src/game/common/play_ui.cpp albw::CommonText::show	play_ui_windows	ALBW-523	decompiled by hand from the machine code
+001E38D4	full	src/game/common/play_ui.cpp albw::RupeeCount::RupeeCount	play_ui_make	ALBW-523	decompiled by hand from the machine code
+001E3294	full	src/game/common/play_ui.cpp albw::RupeeCount::tellKind	play_ui_counts	ALBW-523	decompiled by hand from the machine code
+001E3704	full	src/game/common/play_ui.cpp albw::RupeeCount::step	play_ui_counts	ALBW-523	decompiled by hand from the machine code
+001E38D0	full	src/game/common/play_ui.cpp albw::RupeeCount::stepIdle	play_ui_counts	ALBW-523	decompiled by hand from the machine code
+0051C3C8	full	src/game/common/play_ui.cpp albw::Object007142C8::step	play_ui_step	ALBW-523	decompiled by hand from the machine code
+0058DDB0	full	src/game/common/play_ui.cpp albw::Object007142C8::hidesPlayScreen	play_ui_step	ALBW-523	decompiled by hand from the machine code; each question both ways, in their order
 004EA1E4	full	src/game/sound/place_music.cpp SoundSystem::startPlaceMusic	startup_place_music	ALBW-522	decompiled by hand from the machine code; against the original in Unicorn after main: every kind of place and sound group, and the player's rooms in the game's order (docs/sound.md, "The music as a place is entered")
 00296C48	full	src/game/sound/place_music.cpp MusicMachine2::putBack	startup_place_music	ALBW-522	decompiled by hand from the machine code; against the original in Unicorn after main: every kind of place and sound group, and the player's rooms in the game's order (docs/sound.md, "The music as a place is entered")
 00538FEC	full	src/game/sound/place_music.cpp MusicMachine1::musicGoesOnHere	startup_place_music	ALBW-522	runs on into 0x00537F54, written as a call; decompiled by hand from the machine code; against the original in Unicorn after main: every kind of place and sound group, and the player's rooms in the game's order (docs/sound.md, "The music as a place is entered")

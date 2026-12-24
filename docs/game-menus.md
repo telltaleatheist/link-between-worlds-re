@@ -1,6 +1,6 @@
 # The game's own play screen, touch screen and menus
 
-Written 2026-12-23 (ALBW-434) as a survey: nothing in it is ported unless it says so. The play screen, its hearts and its keys (G1), "The touch button" and "The fissures' marks" (G5) are. It maps the original's code behind what a player sees in the main game: the hearts and
+Written 2026-12-23 (ALBW-434) as a survey: nothing in it is ported unless it says so. The owner of the windows (G3), the play screen, its hearts and its keys (G1), "The touch button" and "The fissures' marks" (G5) are. It maps the original's code behind what a player sees in the main game: the hearts and
 the rupees over the picture, the map, Items, Gear, pause, game over, and the small windows that come and go. How those pages look is in docs/touch-screen.md, docs/hud.md, docs/menu.md and docs/map.md;
 the scene around them is in docs/world-frame.md, the file select in docs/file-select.md, the message window in docs/first-scene.md.
 
@@ -31,9 +31,13 @@ branch nor a branch already accepted for it has it.
 
 **Which map there is** goes by the kind of place ([`0x00709DF8`]+0x18): the field map for kinds 0 to 5 and 0x16 to 0x1A, the dungeon map for 9 to 0x15, none for the others.
 
-**When the play screen hides** (`0x0058DDB0`, asked at every step; its cases were read, but for the bell, which did hide it): while one of four flags is on (0x107 of +0x33E), while a window of the first slot is up unless that window says otherwise (its +0x88 is 2),
-in a cutscene, at game over, while the duel's window or the one at +0x114 is up,
-and while the object at `0x0070D858` is in state 0 (+0x70), or in 5 with its +0x2E2 not above +0x2E3. docs/world-frame.md names that object after the race; its state in play was not looked at, but the play screen stayed up, so it isn't 0.
+**What of the owner is ported** (G3: `src/game/common/play_ui.h`, `Object007142C8` in `world_objects.h`): how it is made, the lasting windows made in their order, its step and the question when the play screen hides. The play screen, the two dimming screens, the mini-games' common text, the duel's holder and the rupee count are made for real. The base page (`0x0043E278`), Pause (`0x00442EAC`), Game over (`0x0046C0FC`), the wipe (`0x00462CB0`) and the rupee count's parts (`0x004B92E4`, in no story below) are a table of makers, `gPlayUiParts`, that stop at their addresses until they are ported; the rupee count's states for the item screen (`0x001E3270`, `0x001E3304`, `0x001E3338`, `0x001E3688`) stop too. `0x00518CCC` of G3's row is the stage's and is not part of this.
+
+**Making them** (`0x005191F4`): nothing is made while the engine's +0x25 is set, the duel's holder apart. Otherwise the game's layouts' archive (8) is loaded, a frame heap ("UIMgrGame") takes what is left of the current heap, the slots' shared message heap (0x11800 bytes) is made, then the windows, each put in the interface's list of nodes; at the end the frame heap is cut down to what was taken.
+
+**Each step** (`0x0051C3C8`, nothing while the engine's +0x25 is set): the rupee count's step; the play screen is asked out or back in; the first dimming screen is asked in while any of 0x238 of +0x33E is on, unless +0x118 is set; the bits 0x24 are cleared.
+
+**When the play screen hides** (`0x0058DDB0`), asked in this order, the first yes ending it: one of the bits 0x107 of +0x33E; a window of the first slot is up, unless its +0x88 is 2; the room is of kind 8 or 0x26; Game over's +0xC5; the duel's window is up; +0x114 is not null; the race on (+0x70 of the object at `0x0070D858`, docs/world-frame.md) is kind 0, or kind 5 while its signed byte +0x2E2 is not above +0x2E3 (with no race, kind 9, it stays). That last question was read, and compared with the original on made-up values; it was not seen in play.
 
 ### Three slots, one window at a time each
 
@@ -442,7 +446,7 @@ In the order that gives a player something soonest. "Ran" is how much of it ran 
 |---|---|---|---|---|---|---|
 | G1 | **Ported.** The play screen itself: hearts whole, small keys, and when it comes and goes | 13,736 | 70 | all | `0x00440404` built, then 60 steps with life, hearts, keys changed; every pane compared | nothing |
 | G2 | **Ported.** The energy gauge, and the prompt that says what the A button does | 7,240 | 34 | 5,552 | each made on the player's file, the gauge stepped through drawn energy, up and down, the prompt through its four states and each action's text; `play_screen_gauge`, `play_screen_prompt` | G1 |
-| G3 | The windows that live as long as the scene, their step, and when the HUD hides | 4,848 | 18 | 4,596 | `0x005191F4` with the windows answered, their order compared; `0x0058DDB0` for each thing it asks | G1 |
+| G3 | The windows that live as long as the scene, their step, and when the HUD hides (**ported**, but `0x00518CCC`) | 4,848 | 18 | 4,596 | `0x005191F4` with the windows answered, their order compared; `0x0058DDB0` for each thing it asks | G1 |
 | G4 | A place made ready or left: which windows it gets | 4,656 | 6 | 4,656 | the two and the end for each kind of place 0 to 0x26, the calls compared | G3 |
 | G5 | The touch button, the button turned on and off, and the fissures' marks (**ported**) | 5,388 | 40 | 4,900 | each button through its states, by touch and by button, on a made-up layout | nothing |
 | G6 | The touch screen's base page, made | 4,940 | 1 | 4,940 | `0x0043E278` on the player's file; the object compared | G5 |

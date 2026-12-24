@@ -61,6 +61,7 @@
 #include "first_ops.h"
 #include "window_ops.h"
 #include "play_screen_ops.h"
+#include "play_ui_ops.h"
 #include "item_cell_ops.h"
 #include "item_slot_ops.h"
 #include "h_ops.h"
@@ -516,7 +517,7 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
                                        "fk", "fs", "fo", "ff", "f60", "fc", "fr", "fb", "fst", "fdrop", "fhand", "fslot", "fempty", "fcl", "fpool", "fset", "ftake", "fsbusy", "fsnone", "fslist", "fsgo", "fg", "fsslot", "ficon", "fscap", "fnull", "frun", "fcall", "ftrees",
                                        "rzinit", "rzframe", "rzput", "rzslot", "rzexec", "rzto", "rzstate", "rznext", "rzask", "rzfrom", "rzsame", "rzone", "rzkind", "rzself", "rzeff", "rzfind", "rzown", "rzroot", "rzstreet", "rztext", "rzbox", "rzrel", "rzwin", "rzplace", "rzwex", "rzwto", "rzcap",
                                        "rzwslot", "rzwstep", "rzwhold", "rzwchild", "rzwtext", "rzwdraw", "rzwbase", "rzwinput", "rzwpart", "rzattach", "rzbye", "rzleft", "rzdrop", "rzcross", "rzboxgone", "rzother", "rzwgone", "rtitle",
-                                       "rpl", "rwuse", "rwinit", "rwsee", "rwf", "rwmsg", "rwdo", "rwput", "rwname", "rwuser", "rwlang", "rwplay", "rwlink",
+                                       "rpl", "rown", "rwuse", "rwinit", "rwsee", "rwf", "rwmsg", "rwdo", "rwput", "rwname", "rwuser", "rwlang", "rwplay", "rwlink",
                                        "rwdone", "rwrec", "rwgive", "rwgone", "rwhide", "rwfile", "rwall"};
     bool known = false;
     for (const char* k : kOps)
@@ -560,6 +561,8 @@ bool renderOp(const std::string& text, sead::GameFrameworkCtr* fw, std::vector<s
     if (item_cell_ops::op(op, words, gHeap, answer))
         return true;
     if (item_slot_ops::op(op, words, gHeap, answer))
+        return true;
+    if (play_ui_ops::op(op, words, gHeap, tm, answer))
         return true;
     if (window_ops::op(op, words, gHeap, tm, answer))
         return true;
@@ -3045,6 +3048,8 @@ uint32_t sceneHeapAddress(const sead::Heap* heap) { return first_ops::sceneHeapA
 bool wireStopLine(uint32_t address, bool faults, std::string& answer, std::string& blocks) {
     if (sead::TaskMgr* tm = first_ops::gStopState) {   // one of startup_first.py's: the state it was reached with
         first_ops::gStopState = nullptr;
+        if (play_ui_ops::gBefore)   // the original's side has that heap current after a stop
+            sead::HeapMgr::setCurrentHeap_(play_ui_ops::gBefore);
         answer = (faults ? "fault@" : "notported@") + hex(address) + ";" + first_ops::state(tm);
         if (first_ops::gStopText)
             answer += std::string(";") + first_ops::gStopText;

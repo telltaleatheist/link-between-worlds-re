@@ -676,7 +676,7 @@ bool stageOp(const std::string& text, std::vector<std::string>& calls, std::stri
         return true;
     }
     if (op == "tlinks") {
-        gLink = albw::Object007142C8();
+        ::new (&gLink) albw::Object007142C8;
         gLinkPart = albw::Object007142C8::Part12C();
         renew(gPlayer);
         gPlayerPart.renew();

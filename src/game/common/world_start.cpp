@@ -36,8 +36,12 @@ WorldParts gWorldParts = {
     [](sead::Heap* heap) { Object00711010::createInstance(heap); },
     Object00711010::makeLink,
     CameraValues::createInstance,
-    [](sead::Heap*) { notPorted(0x0051AA64); },
-    [](Object007142C8*) { notPorted(0x005191F4); },
+    Object007142C8::createInstance,
+    [](Object007142C8* self) {
+        if (!self)
+            originalFaults(0x00519218, "no windows' owner: written through null");
+        self->makeWindows();
+    },
     Object0070D858::createInstance,
     [](TaskCourse& task) { albw::prepareCourse(task); },
     [](TaskCourse&) { albw::enterCourse(); },

@@ -6,6 +6,7 @@
 
 #include <cstdint>
 
+#include "game/common/object_0070b800.h"
 #include "game/common/state_mgr.h"
 #include "game/sead/delegate.h"
 #include "game/sead/delegate_event.h"
@@ -22,6 +23,12 @@ struct ControllerBase;
 }
 
 namespace albw {
+
+class CommonText;
+class DimScreen;
+class DimScreenB;
+struct RupeeCount;
+struct UiNode4B9A10;
 
 class Actor;
 class ByamlIter;
@@ -684,9 +691,50 @@ struct Object00711010 {
     static sead::SingletonDisposer<Object00711010>* sSingletonDisposer_;   // 0x00711014
 };
 
-// The object at 0x007142C8, as far as a save is handed out to it and the stage loader tells it which of nine actors a
-// stage's file has (0x00279FF8 to 0x0027A178). What it is has not been traced.
+// The owner of the game's windows (the binary's "UIMgrGame", at 0x007142C8; 0x344 bytes; 0x0051CC00, vtable 0x006EF588,
+// its disposer's 0x006F8184; docs/game-menus.md, "The owner of the windows"). The members that are windows of classes not
+// ported are views of what is used of them.
 struct Object007142C8 {
+    static constexpr uint32_t k3dsSize = 0x344;
+
+    // 0x0051AA64: made once in `heap` (the current heap when null).
+    static void createInstance(sead::Heap* heap);
+    static void deleteSingleton_() { sInstance = nullptr; }   // its destructor (0x0051CD80) does nothing
+    Object007142C8() = default;                               // one the tests make outside any heap
+    Object007142C8(sead::Heap* disposerHeap, uint32_t address3ds) : singletonDisposer(disposerHeap, address3ds + 4) {}   // 0x0051CC00
+    // 0x005191F4, as the scene is made: the windows that last as long as it, in their order (play_ui.cpp).
+    void makeWindows();
+    // 0x0051C3C8, each step.
+    void step();
+    // 0x0058DDB0: whether the play screen is to be hidden.
+    bool hidesPlayScreen() const;
+
+    // A window of one of the three slots, as far as the owner reads it: none of their classes is ported.
+    struct Window : UiNode {
+        uint8_t m88 = 0;   // +0x88: 2 leaves the play screen up
+    };
+    struct SlotTable {
+        int32_t count = 0;    // +0x00: the kinds
+        uint32_t makers = 0;  // +0x04: the 3DS address of their table of makers
+    };
+    // A place for one window at a time (+0x14, +0x48 and +0x64; the slots' own code is not ported).
+    struct Slot {
+        const SlotTable* table = nullptr;   // +0x04
+        sead::Heap* heap = nullptr;         // +0x08
+        Window* window = nullptr;           // +0x0C: the one that is there
+        int16_t kind = -1;                  // +0x10
+    };
+
+    sead::SingletonDisposer<Object007142C8> singletonDisposer;   // +0x04
+    Slot slot1;                                                  // +0x14: the messages'
+    uint16_t m26 = 0, m28 = 0, m2A = 0, m2C = 0;                 // +0x26
+    uint32_t m30 = 0, m34 = 0, m38 = 0;                          // +0x30
+    int32_t m3C = -1;                                            // +0x3C
+    SlotTable table1{17, 0x007142E0};                                            // +0x40
+    Slot slot2;                                                  // +0x48: the shops', Gear's and the maps'
+    SlotTable table2{6, 0x00714368};                                            // +0x5C
+    Slot slot3;                                                  // +0x64
+    SlotTable table3{4, 0x00714398};                                            // +0x78
     // 0x0051C60C, as the world's scene ends: the archive of the play's layouts (8) let go while the engine's +0x25 is 0.
     static void leave();
 
@@ -709,6 +757,7 @@ struct Object007142C8 {
         const void* m148 = nullptr;    // +0x148: what of it is open now
         DungeonMap* m150 = nullptr;    // +0x150
         Part158* m158 = nullptr;   // +0x158
+        UiNode4B9A10* node = nullptr;   // ours: the node the page is (its class is not ported)
     };
     Part80* m80 = nullptr;   // +0x80
     // 0x0051AA0C, as Link goes through a crack: +0x80's +0x158 closed, when there is a +0x80.
@@ -716,32 +765,55 @@ struct Object007142C8 {
     // 0x0051B20C (which goes on to 0x0043D874), as Link is in another room: the map covered anew when it is open.
     void roomChanged();
 
+    // What the duel's holder keeps (+0x10 on; DuelHolder, play_ui.h).
     struct Part12C {
-        uint8_t m10 = 0;   // +0x10
-        uint8_t m11 = 0;   // +0x11
-        uint8_t m12 = 0;   // +0x12
+        uint8_t m10 = 0;            // +0x10
+        uint8_t m11 = 0;            // +0x11
+        uint8_t m12 = 0;            // +0x12
+        uint8_t m13 = 0;            // +0x13
+        uint32_t m14[5] = {};       // +0x14
+        UiNode* window = nullptr;   // +0x28: the duel's window, which the play screen hides for
+        uint32_t m2C[7] = {};       // +0x2C
     };
     static constexpr uint32_t kOrder = 20;
-    // +0x110: something that holds a race up while either is set.
-    struct Part110 {
-        uint8_t mD = 0;   // +0x0D
-        uint8_t mE = 0;   // +0x0E
+    // Game over, as far as the owner reads it (its class is not ported).
+    struct GameOver {
+        UiNode4B9A10* node = nullptr;   // ours, as Part80's
+        uint8_t mC5 = 0;                // +0xC5: it is up
     };
+    uint32_t m8C = 0;                   // +0x8C
+    uint32_t mA0 = 0, mB0 = 0;          // +0xA0, +0xB0
+    DimScreen* dimScreen = nullptr;     // +0x84 (play_ui.h)
+    DimScreenB* dimScreenB = nullptr;   // +0x88
+    uint32_t mD4[4] = {};               // +0xD4
     PlayScreen* playScreen = nullptr;   // +0xE4 (play_screen.h)
     // +0xE8: the wheel of items (0x0045F6B0), as far as a slot of the Items page writes it.
     struct ItemWheel {
         uint16_t m122 = 0;   // +0x122
     };
     ItemWheel* itemWheel = nullptr;
+    UiNode4B9A10* pause = nullptr;      // +0xEC
+    GameOver* gameOver = nullptr;       // +0xF0
+    UiNode4B9A10* wipe = nullptr;       // +0xF4
     const UiNode* itemGuide = nullptr;   // +0xF8: the item's name and text on the top screen (0x004445BC)
-    Part110* m110 = nullptr;   // +0x110
+    uint32_t mFC[5] = {};               // +0xFC
+    CommonText* m110 = nullptr;         // +0x110: the mini-games' common text (play_ui.h); a race waits while it is up
+    const void* m114 = nullptr;         // +0x114: the play screen hides while it is set
+    const void* m118 = nullptr;         // +0x118: the dimming screen is kept away while it is set
+    uint32_t m11C[4] = {};              // +0x11C
     // 0x0058DCB8. FIX (A): with no object the original reads through null.
     static bool letsRaceBegin(const Object007142C8* self);
     Part12C* m12C = nullptr;   // +0x12C
+    RupeeCount* rupeeCount = nullptr;   // +0x130 (play_ui.h)
+    int8_t m134 = -1;                   // +0x134
     // +0x136: what the save keeps of it. +0xF0 of it are 20 numbers, each of 0 to 19 once (0x00320CF8 puts them in order),
     // and +0x104 after them a number below 5.
     uint8_t m136[0x200] = {};
-    uint16_t m33E = 0;         // +0x33E: bits; 0x80 as Link goes through a crack
+    uint32_t m338 = 0;         // +0x338
+    uint8_t m33C = 0, m33D = 0;   // +0x33C
+    // +0x33E: bits; 0x80 as Link goes through a crack, 0x107 hide the play screen, 0x238 bring the dimming screen (0x24 of
+    // them for the one step).
+    uint16_t m33E = 0;
 
     // 0x0051C84C, in the main game only: the save's 0x200 bytes taken, the 20 numbers put in order when one of 0 to 19 is
     // not there, and the number after them held to 4.
@@ -750,6 +822,7 @@ struct Object007142C8 {
     uint8_t m340 = 0;          // +0x340
 
     static Object007142C8* sInstance;   // 0x007142C8
+    static sead::SingletonDisposer<Object007142C8>* sSingletonDisposer_;   // 0x007142CC
 };
 
 struct CameraSubject;
