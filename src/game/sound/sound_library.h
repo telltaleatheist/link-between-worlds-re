@@ -195,6 +195,8 @@ public:
     virtual int32_t sndOutputMode() = 0;
     // 0x004102BC with (0, mode): nw::snd's output mode.
     virtual void setOutputMode(int32_t mode) = 0;
+    // 0x004102BC: one of the 16 variables every sequence shares set to the value's low 16 bits, from the sound's next frame.
+    virtual void writeGlobalVariable(int32_t variable, int32_t value) = 0;
 
     // 0x0056A0D0 on the archive player (its +0x04) with the archive: the memory nw::snd's archive player needs.
     virtual uint32_t playerMemSize(Part10B64C& player, bool archive) = 0;
@@ -372,6 +374,7 @@ public:
     void snd003DE2D0(int32_t) override { noLibrary(0x003DE2D0, "sound library"); }
     int32_t sndOutputMode() override { noLibrary(0x003DE120, "sound library"); }
     void setOutputMode(int32_t) override { noLibrary(0x004102BC, "sound library"); }
+    void writeGlobalVariable(int32_t, int32_t) override { noLibrary(0x004102BC, "sound library"); }
     uint32_t playerMemSize(Part10B64C&, bool) override { noLibrary(0x0056A0D0, "sound library"); }
     uint32_t streamBufferSize(Part10B64C&, bool, uint32_t) override { noLibrary(0x00569F3C, "sound library"); }
     uint32_t userAreaSize(Part10B64C&, bool, uint32_t) override { noLibrary(0x0056A0A0, "sound library"); }

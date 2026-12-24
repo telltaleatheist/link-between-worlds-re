@@ -249,6 +249,10 @@ public:
     // 0x00340704, as he comes in at a door: where he is, in the room the world is in, is every one of his good places, unless he is
     // flat on a wall; and he stands still.
     void enter();
+    // 0x00341458, in link_corner.cpp: with a wall against him on one side only, his speed turned to take him past it.
+    void roundCorner();
+    // 0x003405D8: whether a line from `from` to `to` meets something that counts (`facing`: only what faces back along it).
+    bool wayBlocked(const float from[3], const float to[3], int32_t facing);
     // 0x003426E4: what he weighs taken from his speed up, to a fastest fall; none while he is flat on a wall.
     void fall();
     // 0x00342C24, his own step (player_step.cpp; docs/link.md, "His step, as ported"): his speed, his place, what he stands on and
@@ -518,7 +522,8 @@ struct PlayerParts {
     uint8_t (*placeAsked)(StateMachine& machine, float place[3]);                   // 0x0053F758: his action's slot +0x24
     void (*step)(PlayerPart604& moves, bool state2, bool m20Is8);                   // 0x00342C24
     void (*show)(Player& player);                                                   // 0x001DC9C8
-    // 0x004D891C: `to` turned back toward `way` until it is no further from it than a way may be
+    // 0x004D891C (way_math.h): `to` turned back toward `way` until it is no further from it than `b` radians, by `a` of the
+    // angle between them; `c` is the axis for opposite ways, which the one caller never gives
     void (*holdWay)(float out[3], const float way[3], const float to[3], float a, float b, int32_t c);
     bool (*nothingUnder)(Player& player, const float place[3], float reach, int32_t more);   // 0x0052E454
     int32_t (*line)(const LineQuery& query, int32_t layers);   // 0x004A8030 on the collision: 1 when the line meets something

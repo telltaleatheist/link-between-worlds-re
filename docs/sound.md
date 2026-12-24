@@ -2112,6 +2112,24 @@ missed read leaves what an earlier one stored. With an answer, and `0x004B083C` 
   (`kStreamHeaderUpdates`, FIX (A) in docs/fixes.md). gamesound_handle checks none before the sixth and the details
   after it. Not checked: a read between the fifth and sixth update, and a real cartridge's timing.
 
+### The ground under his feet
+
+Link's step ends by telling the sound what he stands on (`0x003440E4`): the kind at +0x33C, given to `0x004EAA74`
+(`sound::groundSound`). A kind of 0 is not told. Any other goes to `0x004102BC` as number 1, its low 16 bits.
+
+`0x004102BC` writes **one of the 16 variables every sequence shares**: it queues the driver's command 0x14, which the
+sound thread gives to `0x0041BAEC` (at `0x0040FE00`), the store into the variables at `0x007A3DC4` that a sequence reads
+as its variables 16 to 31 (`0x0041B9E0`). The variables start at -1 (`0x0041BD4C`). So the ground is the sequences'
+variable 17; the framework part's output mode is their variable 16 (`0x004102BC` with 0), and `0x004EAA8C` writes
+variable 20. Not checked: which of the game's sequences read them.
+
+Ours: `SoundLibrary::writeGlobalVariable` writes the sequencer's shared variable at once, where the original's command
+waits for the frame's list to be sent. The queue itself (`0x00412A3C`, `0x00412BB4`, `0x00412C68`, `0x00412C8C`,
+`0x00412D94`, `0x00412FD4`) is nw::snd's way from the game's thread to its sound thread, which the platform layer
+replaces.
+
+Compared: `link_ground_sound` (the number and value given to `0x004102BC`).
+
 ### The sound system's actors set up (ALBW-222)
 
 The root task's enter (`0x004ECA20`), the first thing it does once its prepare is done, asks for the first scene

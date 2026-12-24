@@ -1386,7 +1386,10 @@ address	upstream_source	left_out	ours	story
 0040ED7C	src/work8/lead/matched_1020/0040ED7C_replace_pragma1126.c	yes	src/platform/audio/sound_player.cpp	ALBW-178
 0040EE34	src/work8/lead/matched_1020/0040EE34.cpp	yes	src/game/sound/sound_library.h	ALBW-196
 00410260	src/work8/game_re2/float/barrier/pass/new/00410260.cpp	yes	src/game/sound/sound_library.h	ALBW-363
+004102BC	src/work8/lead/matched_1020/004102BC.cpp	yes	src/game/sound/sound_library.h	ALBW-480
 00412814	src/work7/ds5/f_00412814.cpp	yes	src/platform/audio/sound_limits.h	ALBW-218
+00412BB4	src/work8/lead/matched_1020/00412BB4.cpp	yes	src/platform/audio/sound_player.cpp	ALBW-480
+00412C68	src/work7/gpt27/func_00412C68.cpp	yes	src/platform/audio/sound_player.cpp	ALBW-480
 00412E98	src/work8/lead/matched_1020/00412E98.cpp	yes	src/game/sound/sound_library.h	ALBW-149
 004136CC	src/work8/H5/func_004136CC.cpp	yes	src/platform/audio/seq_math.cpp	ALBW-66
 004136EC	src/work8/lead/matched_1020/004136EC_replace_pragma1126.c	yes	src/platform/audio/seq_math.cpp	ALBW-66
@@ -2089,6 +2092,7 @@ address	upstream_source	left_out	ours	story
 004EA120	src/work5/templater/gen/func_004EA120.cpp	yes	src/game/sound/sound_commands.cpp	ALBW-163
 004EA15C	src/work7/gpt20/func_004EA15C.cpp	yes	src/game/sound/world_sound.cpp	ALBW-409
 004EA174	src/work5/templater/gen/func_004EA174.cpp	yes	src/game/sound/sound_frame.cpp	ALBW-363
+004EAA74	src/work7/gpt20/func_004EAA74.cpp	yes	src/game/sound/ground_sound.cpp	ALBW-480
 004EAA8C	src/work7/gpt20/func_004EAA8C.cpp	yes	src/game/player/action_stage.cpp	ALBW-254
 004EAD1C	src/work8/lead/matched_1020/004EAD1C_replace_pragma1126.c	yes	src/game/sound/world_sound.cpp	ALBW-409
 004EADBC	src/work8/lead/matched_1020/004EADBC_replace_tools4e_1127.cpp	yes	src/game/sound/world_sound.cpp	ALBW-409
@@ -2710,6 +2714,7 @@ address	upstream_source	left_out	ours	story
 00601954	src/work8/game_re2/families/src/rm/00601954_from_00601934.cpp	yes	src/game/graphics/gpu_memory.h	ALBW-165
 00601974	src/work8/game_re2/families/src/rm/00601974_from_00601994.cpp	yes	src/game/graphics/gpu_memory.h	ALBW-165
 00601994	src/work7/gpt29/func_00601994.cpp	yes	src/game/graphics/gpu_memory.h	ALBW-165
+00601AA0	src/work8/H9/func_00601AA0.cpp	yes	src/crt/arm_mathf.h	ALBW-480
 006020AC	src/work8/lead/matched_1020/006020AC_replace_prov1.cpp	yes	src/game/graphics/gpu_memory.cpp	ALBW-117
 006020F0	src/work8/lead/matched_1020/006020F0_replace_prov1.cpp	yes	src/game/graphics/gpu_memory.cpp	ALBW-117
 00602214	src/work8/lead/matched_1020/00602214_replace_prov1.cpp	yes	src/game/graphics/gpu_memory.cpp	ALBW-122

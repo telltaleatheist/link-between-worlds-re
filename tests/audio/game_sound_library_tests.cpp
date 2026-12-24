@@ -288,6 +288,15 @@ static void test_gamesound_system() {
     CHECK(o.lib.sndOutputMode() == 1, "nn::snd's output mode: stereo");
     o.lib.setOutputMode(1);
     CHECK(o.lib.outputMode() == 1, "and nw::snd's set from it");
+    CHECK(o.lib.player()->global_variable(0) == 1, "and every sequence's shared variable 0");
+    CHECK(o.lib.player()->global_variable(1) == -1, "a variable nothing has written is -1");
+    o.lib.writeGlobalVariable(1, 0x18005);
+    CHECK(o.lib.player()->global_variable(1) == int16_t(0x8005), "0x004102BC: the low 16 bits");
+    o.lib.writeGlobalVariable(16, 7);
+    o.lib.writeGlobalVariable(-1, 7);
+    CHECK(o.lib.player()->global_variable(15) == -1, "outside 0 to 15 nothing is written");
+    o.lib.openArchive(o.data, 1, o.holder, nullptr);
+    CHECK(o.lib.player()->global_variable(1) == int16_t(0x8005), "what was written is the new player's too");
     snd::Part10B64C player(0);
     CHECK(o.lib.playerMemSize(player, true) == GameSoundLibrary::kWorkSize &&
               o.lib.streamBufferSize(player, true, 0) == GameSoundLibrary::kWorkSize &&

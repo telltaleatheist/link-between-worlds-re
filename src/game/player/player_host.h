@@ -25,6 +25,7 @@
 #include "game/player/state_machine_events.h"
 #include "game/sead/heap.h"
 #include "game/sound/link_steps.h"
+#include "game/sound/sound_library.h"
 #include "game/sound/sound_system.h"
 
 namespace albw {
@@ -234,7 +235,7 @@ public:
     void call271D94() override { notJoined(0x00271D94); }
     Object70B960*object70B960() override { notJoined(0x0070B960); }
     uint8_t*byte7128A8() override { notJoined(0x007128A8); }
-    void call4102BC(int32_t, int32_t) override { notPorted(0x004102BC); }
+    void call4102BC(int32_t a, int32_t b) override { sound::soundLibrary().writeGlobalVariable(a, b); }
     int32_t call584B94(Object70B728*, uint32_t) override { notJoined(0x00584B94); }
     void call4CDF40(Object70B728*, uint32_t, uint32_t) override { notJoined(0x004CDF40); }
     SlitAnims*call504D48(const display::RenderMgr::LoadArg&) override { notJoined(0x00504D48); }

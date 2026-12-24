@@ -284,6 +284,8 @@ void GameSoundLibrary::openArchive(albw::sound::Part10CAAC&, uint8_t kind, const
         return;
     }
     player_->set_external_files(&GameSoundLibrary::giveStream, this);
+    for (int i = 0; i < 16; ++i)
+        player_->set_global_variable(i, globals_[i]);
     if (haveTables_)
         player_->set_sequence_tables(tables_);
 }
@@ -335,7 +337,18 @@ void GameSoundLibrary::snd003DE2D0(int32_t) {}
 // nn::snd's output mode: 1, stereo, the console's own default (the player's choice there is in System Settings).
 int32_t GameSoundLibrary::sndOutputMode() { return 1; }
 
-void GameSoundLibrary::setOutputMode(int32_t mode) { outputMode_ = mode; }
+void GameSoundLibrary::setOutputMode(int32_t mode) {
+    outputMode_ = mode;
+    writeGlobalVariable(0, mode);   // nw::snd's mode is the sequences' shared variable 0
+}
+
+void GameSoundLibrary::writeGlobalVariable(int32_t variable, int32_t value) {
+    if (variable < 0 || variable >= 16)   // FIX (A): 0x0041BAEC writes whatever number it is given
+        return;
+    globals_[variable] = int16_t(value);
+    if (player_)
+        player_->set_global_variable(variable, int16_t(value));
+}
 
 uint32_t GameSoundLibrary::playerMemSize(albw::sound::Part10B64C&, bool) { return kWorkSize; }
 

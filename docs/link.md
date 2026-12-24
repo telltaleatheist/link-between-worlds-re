@@ -1183,6 +1183,47 @@ Breaks: every check fails when broken but seven, whose breaks are equivalent cha
 - Whether anything outside 0x002927A0 and the actions asks for a state change (0x002D55D0's callers are not counted).
 - Which of the 178 states the game ever enters.
 
+## Round a corner
+
+`0x00341458`, with `0x003405D8` for each of its lines (`src/game/player/link_corner.cpp`, `PlayerPart604::roundCorner`
+and `wayBlocked`). His step calls it (not ported yet).
+
+It does something only when all of these hold: he has a way to go (+0x59C is not three zeros); bit 1 of +0x324 is clear;
+and one of the walls he touches (+0x348, those with their byte at +0x3C0 set) faces against that way, its product with it
+under -0.95 (about 18 degrees of straight at him).
+
+1. A line one unit long along his way, from half a unit to one side of him, 0.1 above his place.
+2. **Met nothing:** he is moved toward that side. The other side is not looked at.
+3. Met: the same from half a unit to the other side. Met too: nothing is done. Nothing there: he is moved toward it.
+
+Moved: as far as his speed across the ground is long is added to it across the way he looks, and then each of the
+speed's x and z is held to 0.08 either way, **0.02 in deep water (kind 0xC with bit 7 of +0x328) and on ice (kind 9 with
+bit 1)**. So the limit holds his whole speed of that frame, not only the part that was added.
+
+A line is asked of the whole world (`CollisionMgr::line`): the mask 0x18, his own number passed over, 0.1 at +0x2C and
+(0, 0.1, 0) at +0x30, the faces gathered before when +0x16C is set, the lists 0xFF. Its listener is his part's own at
++0x1B4 (`0x003427A0`), which with +0x16D clear counts everything; `0x00341458` always asks that way. `0x003405D8` keeps
+the line's direction at +0x1E8 and its third argument at +0x16D for that listener.
+
+## His head
+
+`Player::look` (`0x001DD1D8`) with something to look at turns the way to it back toward the way he faces, by
+`0x004D891C` (`way_held`, `src/game/common/way_math.cpp`): the angle between the two (`0x004D89B8`, 0 to pi), times the
+share asked (1), held to the most (50 degrees), and then the way that far from the first to the second (`0x004D8650`).
+
+`0x004D8650` turns the direction evenly round (a slerp) and takes the length evenly between the two. Its edges:
+
+- two ways within 0.999999 of the same direction are mixed in a straight line;
+- within that of opposite, it goes round by a quarter turn about a given axis (the length then goes by the share within
+  its half, as the direction does). **Player::look gives no axis**, and the two are mixed in a straight line: the
+  direction stays the first's until half way;
+- a share of 0 or less answers the first way, 1 or more the second.
+
+The arc cosine is the C library's (`0x00590570`, `albw_crt::acosf`), with its square root that sets errno
+(`0x00601AA0`).
+
+Compared: `link_corner` (the corner on a Link made whole, the lines' answers made up), `link_head`.
+
 ## What can hit Link
 
 `src/game/player/hit_receiver.*`: the object at the Player's +0x608 (`HitReceiver`; made by `0x003623F8`, moved each frame by `0x00361C34`, taken apart by `0x00362808`). The binary has no names for any of it; ours follow what the code does.
@@ -1976,7 +2017,7 @@ On stairs (states 0x63 to 0x66) and wherever a state says so, 3 to 5 are one lin
 | a place his action could be used on | `0x0053F758` | H9 | his action's slot +0x24, given the place to write (+0x618's +0x14); the byte it answers is kept at +0x2C |
 | something in the way there | `0x0052E454` | H9 | given a place, how near (1 round him; 0.1 before the wall, or 0.15 when he stands on kind 0xC with flag 2) and 1 |
 | his kind of state | `0x0053F5E0` | H8 (ported) | 8 lets go of "Run" |
-| a way kept within an angle of another | `0x004D891C` | L6 | given the way he looks, as long as it is to the place; the way to the place; 1.0; 50 degrees; 0. Only with +0x6BF set |
+| a way kept within an angle of another | `0x004D891C` | L6 (ported; "His head") | given the way he looks, as long as it is to the place; the way to the place; 1.0; 50 degrees; 0. Only with +0x6BF set |
 
 **What his step finds done, and what it must leave.** Three things the frame sets before his machine runs, so the machine's states can change them for his step:
 
@@ -2021,8 +2062,8 @@ what it is given, and every byte of him and of his parts, over drawn sticks, gau
 | `0x004A8030` | ported (`CollisionMgr::line`); L3 joins his listeners to it | a line from 1 over him to 20 under | whether it met something, and the height at +0x1D8, which it writes through his listener |
 | `0x00341D28` | L3 | the balls, when he is taken along: given 1 and 0 | his place, speed, ground and what he touches |
 | `0x0034097C` | L4 | the balls and the edges, when he moves by himself | the same |
-| `0x00341458` | L6 | round a corner, in states with flag 0x8000 on the ground | nothing |
-| `0x004EAA74` | L6 | the kind of ground told to the sound, last of all | nothing |
+| `0x00341458` | L6, ported | round a corner, in states with flag 0x8000 on the ground | nothing |
+| `0x004EAA74` | L6, ported | the kind of ground told to the sound, last of all | nothing |
 | `0x001EA96C` | L7, L10 to L15 | the wall before him | "The wall he can't enter yet" |
 | `0x003408B4`, `0x00341C30`, `0x001E44C4`, `0x002D3194`, `0x002D18BC`, `0x001E9098` | L8 | as a painting | his place; the way he is turned; his size on the wall; the wall ahead |
 
@@ -2239,22 +2280,22 @@ So the listeners, and all that a face leads to, were read only.
 | L5 +, ported | 005569EC | 12 | - | `0x004EBC10` |
 | L5 +, ported | 00589A74 | 24 | - | `0x005299E4` |
 | L5 +, ported | 00688F58 | 204 | - | `0x004EB78C` |
-| L6 | 00100974 | 8 | - | `0x00601AA0` |
-| L6 | 003405D8 | 224 | - | `0x00341458` |
-| L6 | 00341458 | 888 | W | `0x00342C24` |
-| L6 | 004102BC | 68 | - | `0x004EAA74` |
-| L6 | 00412A3C | 376 | - | `0x004102BC` |
-| L6 | 00412BB4 | 88 | - | `0x004102BC` |
-| L6 | 00412C68 | 36 | - | `0x004102BC` |
-| L6 | 00412C8C | 188 | - | `0x00412A3C` |
-| L6 | 00412D94 | 152 | - | `0x00412A3C` |
-| L6 | 00412FD4 | 88 | - | `0x00412BB4` |
-| L6 | 004D8650 | 716 | - | `0x004D891C` |
-| L6 | 004D891C | 156 | - | `0x001DD1D8` |
-| L6 | 004D89B8 | 208 | - | `0x004D891C` |
-| L6 | 004EAA74 | 24 | SWF | `0x00342C24` |
-| L6 | 00590570 | 300 | - | `0x004D8650` |
-| L6 | 00601AA0 | 80 | - | `0x00590570` |
+| L6, ported | 00100974 | 8 | - | `0x00601AA0` |
+| L6, ported | 003405D8 | 224 | - | `0x00341458` |
+| L6, ported | 00341458 | 888 | W | `0x00342C24` |
+| L6, the platform's | 004102BC | 68 | - | `0x004EAA74` |
+| L6, the platform's | 00412A3C | 376 | - | `0x004102BC` |
+| L6, the platform's | 00412BB4 | 88 | - | `0x004102BC` |
+| L6, the platform's | 00412C68 | 36 | - | `0x004102BC` |
+| L6, the platform's | 00412C8C | 188 | - | `0x00412A3C` |
+| L6, the platform's | 00412D94 | 152 | - | `0x00412A3C` |
+| L6, the platform's | 00412FD4 | 88 | - | `0x00412BB4` |
+| L6, ported | 004D8650 | 716 | - | `0x004D891C` |
+| L6, ported | 004D891C | 156 | - | `0x001DD1D8` |
+| L6, ported | 004D89B8 | 208 | - | `0x004D891C` |
+| L6, ported | 004EAA74 | 24 | SWF | `0x00342C24` |
+| L6, ported | 00590570 | 300 | - | `0x004D8650` |
+| L6, ported | 00601AA0 | 80 | - | `0x00590570` |
 | L8 | 00168D60 | 160 | - | `0x002D2648` |
 | L8 | 001E05E8 | 64 | - | `0x0025B824` |
 | L8 | 001E44C4 | 284 | - | `0x00342C24` |

@@ -67,6 +67,9 @@ public:
     void set_sequence_tables(const SeqTables& t) { tables_ = t; have_tables_ = true; }
     // How the pan curves fill the output channels (the game's output mode; stereo until set).
     void set_output_mode(OutputMode m) { output_ = m; }
+    // The variables every sequence shares (its variables 16 to 31; each -1 at first). Outside 0 to 15 there is none.
+    void set_global_variable(int i, int16_t v) { if (i >= 0 && i < kSeqVars) seq_globals_.vars[i] = v; }
+    int16_t global_variable(int i) const { return i >= 0 && i < kSeqVars ? seq_globals_.vars[i] : int16_t(-1); }
     // Advances every playing sequence by one audio frame (160 samples) and drops the ones that have finished.
     void run_frame();
     size_t sequences_playing() const { return seqs_.size(); }

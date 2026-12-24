@@ -82,6 +82,7 @@ public:
     void snd003DE2D0(int32_t value) override;
     int32_t sndOutputMode() override;
     void setOutputMode(int32_t mode) override;
+    void writeGlobalVariable(int32_t variable, int32_t value) override;
     uint32_t playerMemSize(albw::sound::Part10B64C& player, bool archive) override;
     uint32_t streamBufferSize(albw::sound::Part10B64C& player, bool archive, uint32_t m1C) override;
     uint32_t userAreaSize(albw::sound::Part10B64C& player, bool archive, uint32_t size) override;
@@ -206,6 +207,7 @@ private:
     std::vector<uint32_t> refused_;
     bool systemStarted_ = false;
     int32_t outputMode_ = 0;
+    int16_t globals_[16] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};   // as the player takes them
     std::string soundFolder_;   // the archive's folder in the game's paths, where its streams are
     std::unique_ptr<SoundPlayer> player_;
     SeqTables tables_;

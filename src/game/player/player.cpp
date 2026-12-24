@@ -1,4 +1,5 @@
 // Link himself (player.h), decompiled by hand: how he is made with all his parts, and how he is taken out.
+#include "game/common/way_math.h"
 #include "game/player/player.h"
 
 #include <new>
@@ -107,7 +108,7 @@ PlayerParts gPlayerParts = {
     [](StateMachine& machine, float* place) -> uint8_t { return machine.lookedAt(place); },
     [](PlayerPart604& moves, bool state2, bool) { moves.step(state2); },
     [](Player& player) { player.ready(); },
-    [](float*, const float*, const float*, float, float, int32_t) { notPorted(0x004D891C); },
+    [](float out[3], const float way[3], const float to[3], float a, float b, int32_t) { way_held(out, way, to, nullptr, a, b); },
     [](Player& player, const float* place, float reach, int32_t more) -> bool { return player.nothingUnder(place, reach, more != 0); },
     [](const LineQuery& query, int32_t layers) -> int32_t { return CollisionMgr::line(CollisionMgr::sInstance, query, uint32_t(layers)); },
 };

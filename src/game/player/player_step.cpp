@@ -21,6 +21,7 @@
 #include "game/player/player_model.h"
 #include "game/player/state_machine.h"
 #include "game/sead/mathf.h"
+#include "game/sound/ground_sound.h"
 
 namespace albw {
 namespace player {
@@ -82,8 +83,8 @@ StepParts gStepParts = {
     [](PlayerPart604::Ground& ground, const TouchContact& on, int32_t below) { ground.take(on, below != 0); },
     [](PlayerPart604&, int32_t, int32_t) { notPorted(0x00341D28); },
     [](PlayerPart604&) { notPorted(0x0034097C); },
-    [](PlayerPart604&) { notPorted(0x00341458); },
-    [](uint8_t) { notPorted(0x004EAA74); },
+    [](PlayerPart604& moves) { moves.roundCorner(); },
+    [](uint8_t kind) { sound::groundSound(kind); },
     searchStandIn,
     [](PlayerPart604&) { notPorted(0x003408B4); },
     [](PlayerPart604&) { notPorted(0x00341C30); },

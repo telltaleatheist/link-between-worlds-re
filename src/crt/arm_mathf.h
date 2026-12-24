@@ -1,7 +1,7 @@
 // The C library's float sine, cosine, tangent, power, exponential and arc tangent, as the game's code has them (armcc's mathlib,
 // docs/arm-arithmetic.md, "The float library"): USA 0x0059163C sinf, 0x005909A0 cosf, 0x00591804 tanf, 0x005919C4
 // their reduction of large arguments, 0x00590EC8 powf with its tail at 0x00591550, 0x00590B1C expf,
-// 0x0059069C atan2f.
+// 0x0059069C atan2f, 0x00590570 acosf, 0x00601AA0 the square root that sets errno.
 //
 // Every step is the VFP's, in the code's order: a multiply-add (VMLA, VMLS) is a product rounded and then a sum rounded,
 // never fused (build with -ffp-contract=off); every product goes through albw_f32_mul_fz, so a result under the
@@ -248,6 +248,51 @@ inline float cosf(float x) {
     }
     const float v = cosPoly(r);
     return (q & 2) ? -v : v;
+}
+
+// 0x00601AA0: the square root; of a number under 0, errno 1 (EDOM) and the default NaN.
+inline float sqrtf_edom(float x) {
+    const float r = albw_f32_canon(__builtin_sqrtf(x));
+    if (r != r && x == x)
+        game_errno() = 1;
+    return r;
+}
+
+// 0x00590570: the arc cosine. Up to a half a polynomial in x, past it one in the root of (1 - |x|) / 2; under 2^-25 it is pi/2.
+// Past 1 either way, errno 1 and the default NaN.
+inline float acosf(float x) {
+    using namespace mathf_detail;
+    const uint32_t a = B(x) << 1;
+    if (a - 0x66000000u > 0x19000000u) {
+        if (a < 0x66000000u)
+            return F(0x3FC90FDB);
+        if (a > 0xFF000000u)
+            return albw_f32_canon(x + x);
+        game_errno() = 1;
+        return defaultNan();
+    }
+    float z, s, whole = 0.0f, rest = 0.0f;
+    if (a <= 0x7E000000u) {
+        z = mul(x, x);
+        whole = F(0x3FC90000);   // pi/2 in two parts
+        rest = F(0x39FDAA22);
+        s = x;
+    } else {
+        z = mul(1.0f - __builtin_fabsf(x), 0.5f);
+        s = sqrtf_edom(z);
+        if (B(x) & 0x80000000u) {
+            s = -s;
+            whole = F(0x40490000);   // pi in two parts
+            rest = F(0x3A7DAA22);
+        }
+        s = mul(s, -2.0f);
+    }
+    const float tail = rest - s;
+    float p = mla(F(0x3CD88AC7), z, F(0x3D1CFE24));
+    p = mla(F(0x3D38671E), z, p);
+    p = mla(F(0x3D99931B), z, p);
+    p = mla(F(0x3E2AAAAF), z, p);
+    return mls(tail, mul(s, z), p) + whole;
 }
 
 // 0x00590EC8, with its tail at 0x00591550

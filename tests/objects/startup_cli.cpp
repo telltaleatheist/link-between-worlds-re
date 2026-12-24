@@ -97,6 +97,7 @@
 #include "link_frame_ops.h"
 #include "link_door_ops.h"
 #include "link_touch_ops.h"
+#include "link_corner_ops.h"
 #include "link_step_ops.h"
 #include "link_made_ops.h"
 #include "link_models_ops.h"
@@ -526,6 +527,7 @@ struct TestLibrary final : albw::sound::SoundLibrary {
         return mode;
     }
     void setOutputMode(int32_t m) override { gCalls.push_back("so:0," + hex(uint32_t(m))); }
+    void writeGlobalVariable(int32_t v, int32_t value) override { gCalls.push_back("so:" + hex(uint32_t(v)) + "," + hex(uint32_t(value))); }
     uint32_t playerMemSize(albw::sound::Part10B64C& p, bool a) override {
         gCalls.push_back("pm:" + hex(addr(&p) + 4) + "," + arch(a));
         return pm;
@@ -1907,6 +1909,8 @@ int main() {
             // how he comes in at a door (tests/objects/link_door_read.py)
         } else if (objtest::linkTouchOp(text, answer, blocks, heaps)) {
             // what he meets (tests/objects/link_touch_read.py)
+        } else if (objtest::linkCornerOp(text, answer, blocks, heaps)) {
+            // round a corner, his head, the ground's sound (tests/objects/link_corner_read.py)
         } else if (objtest::collisionOp(text, answer, blocks, heaps)) {
             // the collision's start and its files (tests/objects/collision_read.py)
         } else if (objtest::linkModelsOp(text, answer, blocks, heaps)) {
