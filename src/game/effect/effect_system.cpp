@@ -1,9 +1,12 @@
 // The effect system's set-up (effect_system.h), decompiled by hand.
 #include "game/effect/effect_system.h"
 
+#include <cmath>
 #include <cstring>
 #include <new>
 
+#include "crt/arm_arith.h"
+#include "crt/arm_float.h"
 #include "game/common/mem_copy.h"
 #include "game/common/not_ported.h"
 #include "game/effect/effect_frame.h"
@@ -301,6 +304,24 @@ void Slot288::runAhead(int32_t frames) {
         if (liveEmitters <= 0)
             system->unlinkDrawn(this);
     }
+}
+
+// 0x003E6DD4. `m` may be the set's own matrix: it's read again after each store, as the original does.
+void Slot288::setMatrix(const float m[12]) {
+    for (int i = 0; i < 12; ++i)
+        matrixScaled[i] = m[i];
+    for (int k = 0; k < 3; ++k)
+        axisLength[k] = std::sqrt(albw_vfp_mla(albw_vfp_mla(m[k] * m[k], m[4 + k], m[4 + k]), m[8 + k], m[8 + k]));
+    for (int k = 0; k < 3; ++k) {
+        const bool some = !arm_fcmp(axisLength[k], 0.0f).le();   // an axis with no length, or a NaN: zeros
+        const float over = some ? 1.0f / axisLength[k] : 0.0f;
+        for (int row = 0; row < 3; ++row)
+            matrix[4 * row + k] = some ? m[4 * row + k] * over : 0.0f;
+    }
+    for (int row = 0; row < 3; ++row)
+        matrix[4 * row + 3] = m[4 * row + 3];
+    for (int k = 0; k < 2; ++k)
+        m218[k] = ownScale[k] * axisLength[k];
 }
 
 // 0x003F8470

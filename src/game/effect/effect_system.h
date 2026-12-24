@@ -45,6 +45,8 @@ struct Slot288 {
     // 0x003E6F60: its emitters stepped and their particles moved for `frames` frames at once, nothing written; how an effect starts
     // part way through. With no emitter left alive it is taken off its list.
     void runAhead(int32_t frames);
+    // 0x003E6DD4: where the set is, how it is turned and how large, from here on; `m`'s columns are its axes.
+    void setMatrix(const float m[12]);
 
     static constexpr int kEmitters = 16;
     class EffectSystem* system = nullptr;   // +0x000, written by the set-up's loop
@@ -56,7 +58,9 @@ struct Slot288 {
     int32_t record;                         // +0x194: its record in that file (EffectSetRecord)
     uint32_t group;                         // +0x198: its list among the system's twelve drawn, in the low byte
     float matrixScaled[12];                 // +0x19C
-    float matrix[12];                       // +0x1CC
+    float matrix[12];                       // +0x1CC: the same with each axis made 1 long
+    float axisLength[3];                    // +0x1FC: how long matrixScaled's axes are
+    float ownScale[2];                      // +0x208: times the first two of those, its m218
     float particleScale[2];                 // +0x210
     float m218[2];                          // +0x218: kept with its particles' draw (ParticleDraw::m30)
     float shapeScale[3];                    // +0x220: times the data's +0x254

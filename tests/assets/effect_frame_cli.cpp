@@ -19,6 +19,7 @@
 //                0x003F2234 with the first place, and 0x003F2E98 or 0x003F31AC in white), their answers logged
 //                move (an emitter, arg= the handler, n= as draw's, 1 its child particles: the handlers' slots +0x18 and +0x1C)
 //                ahead (a set, arg= the frames: 0x003E6F60, the handlers' virtual tables the game's), ended (a set: 0x003F7FA0)
+//                place (a set, cmds= the matrix it is given, or n=1 its own +0x1CC: 0x003E6DD4)
 //                leave (an emitter, arg= the particle: 0x003F4E98), children (an emitter, arg= the handler, cmds= where, n= 1 held:
 //                0x003F5734, its answer logged)
 //     object     <kind>@<address>=<offset>:<bytes in hex>/..., kind one of sys, set, own, emi, dat, rate, crv, off, par,
@@ -350,6 +351,8 @@ template <class V> void visit(V& v, Slot288& s) {
     v.ptr(0x27C, s.prev);
     v.f32s(0x19C, s.matrixScaled, 12);
     v.f32s(0x1CC, s.matrix, 12);
+    v.f32s(0x1FC, s.axisLength, 3);
+    v.f32s(0x208, s.ownScale, 2);
     v.f32s(0x210, s.particleScale, 2);
     v.f32s(0x218, s.m218, 2);
     v.f32s(0x220, s.shapeScale, 3);
@@ -1195,7 +1198,13 @@ int main() {
                 static_cast<Slot288*>(t)->runAhead(int32_t(arg));
             else if (fn == "ended")
                 static_cast<Slot288*>(t)->system->endSet(*static_cast<Slot288*>(t));
-            else if (fn == "leave")
+            else if (fn == "place") {
+                Slot288& s = *static_cast<Slot288*>(t);
+                float m[12];
+                if (!number)
+                    std::memcpy(m, wordsAt(cmds), sizeof m);
+                s.setMatrix(number ? s.matrix : m);
+            } else if (fn == "leave")
                 leaveBehind(static_cast<EmitterSlot*>(t), static_cast<ParticleSlot*>(gScene.at(arg).host));
             else if (fn == "children")
                 drawChildrenOf(static_cast<EmitterSlot*>(t), *static_cast<EmitterHandler*>(gScene.at(arg).host), number & 1, cmds);

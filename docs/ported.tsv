@@ -7561,3 +7561,4 @@ address	status	ported_where	reaching_tests	story	note
 003249B4	full	src/game/common/met_actors.cpp albw::Actor00726954::stopAsking	collision_hits_door	ALBW-517	decompiled by hand from the machine code; in the collision and not
 00519D38	full	src/game/player/player_host.h albw::player::GameHost::call519D38	play_screen_asked	ALBW-517	decompiled by hand from the machine code; with a picture and none
 002FDB08	full	src/game/player/player_host.h albw::player::GameHost::call2FDB08	way_in_asked	ALBW-517	decompiled by hand from the machine code; with the events there and not
+003E6DD4	full	src/game/effect/effect_system.cpp albw::effect::Slot288::setMatrix	effect_frame_place	ALBW-516	decompiled by hand from the machine code; against the original in Unicorn on made-up matrices, every branch, and the set's own matrix given back to it

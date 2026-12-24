@@ -13284,7 +13284,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003E6CBC	148	unmatched		engine	sdk: albw-native area 'os-memory/heap'						
 003E6D50	20	honest	src/work8/lead/matched_1020/003E6D50.c	engine	sdk: albw-native area 'os-memory/heap'				free		
 003E6D64	112	honest	src/work8/lead/matched_1020/003E6D64_replace_pragma1126.c	engine	sdk: albw-native area 'os-memory/heap'				casts		
-003E6DD4	396	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
+003E6DD4	396	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_system.cpp albw::effect::Slot288::setMatrix	effect_frame_place				
 003E6F60	240	honest	src/work8/lead/matched_1020/003E6F60_replace_pragma1126.c	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_system.cpp albw::effect::Slot288::runAhead	effect_run_ahead		layout		
 003E7050	120	unmatched		graphics-code	sandwich: 1 unlabelled between 003E6F60 and 003E70C8	src/game/effect/effect_system.h albw::effect::Slot288	startup_effect_setup				
 003E70C8	452	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_tables.cpp albw::effect::makeRandomVectors	startup_effect_setup				

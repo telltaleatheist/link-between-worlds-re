@@ -290,6 +290,11 @@ not written. The emitters go first to last; a drawn frame goes last to first. On
 `0x004A2934`, is not ported; it gives the number of frames from the halfword at +0x38 of its data. The first and second handlers go through their list from the
 end when the data's flag 0x400 puts new particles there, so always from the newest to the oldest; the third from the head.
 
+**Where a set is (`0x003E6DD4`, `Slot288::setMatrix`)** is given as one matrix with its scale in it. The set keeps it whole (+0x19C), the length of each of its
+three columns (+0x1FC), and it again with each column made 1 long (+0x1CC): emitters go by the second, and what is sized with the set by the first. A
+column of no length, or with a NaN, becomes zeros. The first two lengths, times the set's own scale (+0x208), are what its particles are sized by (+0x218).
+`effect_frame_place` compares it.
+
 **The test.** `startup_effect_draw` runs the drawing after the whole start on made-up sets, emitters and pools. What draws the
 particles has tests of its own, so here each handler is answered on both sides. What each was called with is compared in the order of the calls: the slot, whose handler, the
 emitter, whether held, and where its commands go; then every command, record, counter, list end and link, the pools' order and the flags.
