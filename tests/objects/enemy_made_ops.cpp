@@ -47,7 +47,8 @@ Bare<albw::SoundLink> gSounds;
 uint32_t gTell[6];
 const char kUnset[] =
     "318-31b 31d-31f 362-363 38f-38f 3cf-3cf 4b6-4b7 4dd-4df 5ad-5af 5b9-5bb 5c5-5c7 5d1-5d3 5dd-5df 5e9-5eb 5f5-5f7 769-76b 76d-76f "
-    "781-781 78a-797 7fd-7ff 82b-82b 83a-83b 84b-84b 883-883 8b9-8bb|1a-1b 62-63||";
+    "781-781 78a-797 7fd-7ff 82b-82b 83a-83b 84b-84b 883-883 8b9-8bb|1a-1b 62-63|||"
+    "7-7 25-27 3b-3b 65-67 a4-a7 d3-d3 117-117 15a-15b 162-163 18f-18f 1a5-1a7 1b4-1bf 1c5-1c7 1e9-1eb 229-22b 256-257 267-267 2c0-2c3";
 
 std::string hex(uint32_t v) {
     char b[12];
@@ -68,6 +69,11 @@ struct Kind final : Enemy {   // it hurts `gTimes` times as much
     float attackScale(bool first) override {
         log(std::string("s") + (first ? "1" : "0"));
         return gTimes;
+    }
+    void slot60(uint32_t reaction, const Blow& blow) override { logBlow("b", reaction, blow); }
+    void slot64(uint32_t reaction, const Blow& blow) override { logBlow("f", reaction, blow); }
+    void logBlow(const char* which, uint32_t reaction, const Blow& blow) const {
+        log(which + hex(reaction) + (&blow == &reactions->blow ? ",1" : ",0"));
     }
 };
 
@@ -160,6 +166,132 @@ void more(BlockImage& img) {
         target(img, *g.target, g.listener);
         shape(img, g.shape);
     }
+}
+
+using sound_image::PmfName;
+#define ALBW_FRAMES(name, functions, startAt, runAt, endAt) {&Reactions::start##functions, startAt}, {&Reactions::run##functions, runAt},
+#define ALBW_ENDS(name, functions, startAt, runAt, endAt) {&Reactions::end##functions, endAt},
+const PmfName<void (Reactions::*)()> kFrames[] = {ALBW_REACTIONS(ALBW_FRAMES)};
+const PmfName<void (Reactions::*)(int32_t)> kEnds[] = {ALBW_REACTIONS(ALBW_ENDS)};
+#undef ALBW_FRAMES
+#undef ALBW_ENDS
+
+void counter(const Writer& w, uint32_t at, const Counter& c) {
+    w.u32(at, c.now);
+    w.u32(at + 4, c.limit);
+    w.f32(at + 8, c.step);
+}
+
+void blowImage(const Writer& w, const Blow& b) {
+    floats(w, 0x00, b.place, 3);
+    floats(w, 0x0C, b.way, 3);
+    floats(w, 0x18, b.m18, 3);
+    const uint8_t bytes[] = {b.weapon, b.element, b.list, b.m27, b.m28, b.m29, b.m2A};
+    w.bytes(0x24, bytes, 7);
+    w.f32(0x2C, b.m2C);
+    w.u32(0x30, b.number);
+    w.u32(0x34, b.m34);
+    floats(w, 0x38, b.m38, 3);
+}
+
+void reactionsImage(BlockImage& img, const Reactions& r) {
+    const Writer w = img.block(&r);
+    for (uint32_t i = 0; i < Reactions::k3dsSize; i += 4)
+        w.u32(i, 0);
+    const Writer names = img.at(a3(r.state.names));
+    for (uint32_t i = 0; i < 8 + albw::StateMgrBase::kName3dsSize * Reactions::kStates; i += 4)
+        names.u32(i, 0);
+    sound_image::stateMgr(img, w, r.state, kFrames, kEnds);
+    w.u8(0x24, r.m24);
+    counter(w, 0x28, r.m28);
+    w.u32(0x34, a3(r.enemy));
+    w.u16(0x38, r.m38);
+    w.u8(0x3A, r.m3A);
+    floats(w, 0x3C, r.m3C, 3);
+    floats(w, 0x48, r.m48, 3);
+    w.u32(0x54, r.m54);
+    floats(w, 0x58, r.m58, 3);
+    w.u8(0x64, r.m64);
+    w.u32(0x68, uint32_t(r.m68));
+    w.u32(0x6C, uint32_t(r.m6C));
+    floats(w, 0x70, r.m70, 3);
+    counter(w, 0x7C, r.m7C);
+    w.f32(0x88, r.m88);
+    w.u32(0x8C, r.m8C);
+    w.u32(0x90, r.m90);
+    floats(w, 0x94, r.m94, 3);
+    w.f32(0xA0, r.mA0);
+    w.u8(0xA4, r.mA4);
+    blowImage(w.sub(0xA8), r.blowNow);
+    blowImage(w.sub(0xEC), r.blow);
+    counter(w, 0x130, r.m130);
+    counter(w, 0x13C, r.m13C);
+    counter(w, 0x148, r.m148);
+    w.u32(0x154, r.m154);
+    w.u8(0x158, r.m158);
+    w.u8(0x159, r.m159);
+    w.u32(0x15C, uint32_t(r.m15C));
+    w.u16(0x160, r.m160);
+    w.f32(0x164, r.m164);
+    counter(w, 0x168, r.m168);
+    w.u32(0x174, uint32_t(r.m174));
+    w.f32(0x178, r.m178);
+    w.f32(0x17C, r.m17C);
+    counter(w, 0x180, r.m180);
+    w.u16(0x18C, r.m18C);
+    w.u8(0x18E, r.m18E);
+    w.f32(0x190, r.m190);
+    counter(w, 0x194, r.m194);
+    w.u16(0x1A0, r.m1A0);
+    w.u16(0x1A2, r.m1A2);
+    w.u8(0x1A4, r.m1A4);
+    w.f32(0x1A8, r.m1A8);
+    w.u32(0x1AC, uint32_t(r.m1AC));
+    w.f32(0x1B0, r.m1B0);
+    floats(w, 0x1B4, r.m1B4, 3);
+    w.f32(0x1C0, r.m1C0);
+    w.u8(0x1C4, r.m1C4);
+    counter(w, 0x1C8, r.m1C8);
+    counter(w, 0x1D4, r.m1D4);
+    w.u16(0x1E0, r.m1E0);
+    w.u16(0x1E2, r.m1E2);
+    w.f32(0x1E4, r.m1E4);
+    w.u8(0x1E8, r.m1E8);
+    w.u32(0x1EC, r.m1EC);
+    w.f32(0x1F0, r.m1F0);
+    const Writer p = w.sub(0x1F4);
+    counter(p, 0x00, r.m1F4.m00);
+    counter(p, 0x0C, r.m1F4.m0C);
+    w.f32(0x20C, r.m1F4.m18);
+    w.f32(0x210, r.m1F4.m1C);
+    w.f32(0x214, r.m1F4.m20);
+    w.u32(0x218, r.m1F4.m24);
+    counter(p, 0x28, r.m1F4.m28);
+    w.u8(0x228, r.m1F4.m34);
+    counter(p, 0x38, r.m1F4.m38);
+    floats(p, 0x44, r.m1F4.m44, 3);
+    const uint8_t from50[] = {r.m1F4.m50, r.m1F4.m51, r.m1F4.m52, r.m1F4.m53, r.m1F4.m54, r.m1F4.m55, r.m1F4.m56, r.m1F4.m57};
+    p.bytes(0x50, from50, 8);
+    p.f32(0x58, r.m1F4.m58);
+    p.f32(0x5C, r.m1F4.m5C);
+    p.u16(0x60, r.m1F4.m60);
+    floats(w, 0x258, r.m258, 3);
+    const uint8_t from264[] = {r.m264, r.m265, r.m266};
+    w.bytes(0x264, from264, 3);
+    counter(w, 0x268, r.m268);
+    w.f32(0x274, r.m274);
+    w.u32(0x278, uint32_t(r.m278));
+    w.f32(0x27C, r.m27C);
+    counter(w, 0x280, r.m280);
+    counter(w, 0x28C, r.m28C);
+    counter(w, 0x298, r.m298);
+    w.u16(0x2A4, r.m2A4);
+    w.u16(0x2A6, r.m2A6);
+    for (uint32_t i = 0; i < 3; ++i) {
+        w.u32(0x2A8 + 8 * i, r.effects[i].effect ? 1 : 0);   // null: none is started here
+        w.u32(0x2AC + 8 * i, r.effects[i].number);
+    }
+    w.u16(0x2C0, r.m2C0);
 }
 
 std::string modelText() {
@@ -329,6 +461,8 @@ void enemyImage(BlockImage& img, const Writer& w, const Enemy& e) {
             target(img, *t, t->listener == &e.onTouched ? w.address() + 0x514 : 0);
     for (const Shape* const s : {e.bodyShape, e.bodyShape2, e.hittingShape, e.hittingShape2})
         shape(img, s);
+    if (e.reactions)
+        reactionsImage(img, *e.reactions);
     if (e.sight) {
         const Writer s = img.block(e.sight);
         s.u32(0, e.sight->number);
@@ -362,7 +496,6 @@ bool enemyMadeOp(const std::string& text, std::string& answer, std::string& bloc
         gEnemy = nullptr;
         gGone.clear();
         gLog.clear();
-        gEnemyMakes.reactions = [](Enemy&) { return albw::game_new<Reactions>(); };
         gLink.clear();
         gSounds.clear();
         albw::gEffectLinkParts.play = [](albw::EffectLink*, const char* name, int32_t frame, int32_t how) {
@@ -373,10 +506,6 @@ bool enemyMadeOp(const std::string& text, std::string& answer, std::string& bloc
         };
         static const bool shown = (alsoImage(more), true);
         (void)shown;
-        return true;
-    }
-    if (verb == "real") {
-        gEnemyMakes.reactions = [](Enemy& enemy) { return albw::game_new<Reactions>(enemy); };
         return true;
     }
     if (verb == "spec") {
@@ -390,7 +519,7 @@ bool enemyMadeOp(const std::string& text, std::string& answer, std::string& bloc
         gSpec.modelName.copy(sead::SafeString(w.size() > 10 ? w[10].c_str() : ""));
         return true;
     }
-    if (verb == "filled") {   // what is not set, as enemy.h says it: of the enemy, its target, its sight and its hit
+    if (verb == "filled") {   // what is not set, as enemy.h says it: of the enemy, its target, its sight, its hit and its reactions
         new (sead::allocFromCurrentHeap(Enemy::k3dsBaseSize, sizeof(Enemy))) Enemy(lifeRecord(), gSpec);
         answer = kUnset;
         return true;
@@ -561,6 +690,43 @@ bool enemyMadeOp(const std::string& text, std::string& answer, std::string& bloc
             e->setLife(int16_t(x(1)));
         else
             std::abort();
+    } else if (verb == "reacts") {
+        Reactions& r = *e->reactions;
+        const std::string& what = w[0];
+        const auto n = [&](size_t i) { return int32_t(x(i)); };
+        if (what == "1e2")
+            r.set2AED70(uint16_t(x(1)));
+        else if (what == "18c")
+            r.set2AF604(uint16_t(x(1)), n(2));
+        else if (what == "2a4")
+            r.set2AFECC(n(1), n(2));
+        else if (what == "1f4")
+            r.set2B1448(n(1), uint16_t(x(2)), uint8_t(x(3)));
+        else if (what == "158")
+            r.set2B1FBC(n(1), uint16_t(x(2)));
+        else if (what == "159")
+            r.set2B1FFC(n(1));
+        else if (what == "share")
+            answer = hex(albw_f32_bits(Reactions::number2B04E8()));
+        else if (what == "two")
+            answer = hex(Reactions::number2B2010());
+        else
+            std::abort();
+    } else if (verb == "none") {
+        Reactions& r = *e->reactions;
+        e->m5A0 = x(1);
+        e->m89C = 7;
+        r.blow.element = 7;
+        if (w[0] == "s")
+            r.startNone();
+        else if (w[0] == "r")
+            r.runNone();
+        else
+            r.endNone(5);
+    } else if (verb == "blow") {
+        Blow& b = e->reactions->blowNow;
+        std::memset(&b, 7, sizeof b);
+        b.clear();
     } else if (verb == "scale") {
         e->scaleAttack(targetOf(x(0)));
     } else if (verb == "hit") {

@@ -2,7 +2,7 @@
 startup_run.py; tests/objects/enemy_made_ops.cpp runs ours. It is made from life_run.py's record ('lvrec') in course_read.py's 'jheap',
 after its 'lvnew', with nothing of a kind's own: what a kind gives the constructor is the test's. One op, 'en' and a verb; numbers are hex.
 
-  on               a frame of its own from here on: what the reactions' constructor (0x002B2590) does is left out, their bytes all 0
+  on               a frame of its own from here on
   real             that constructor not left out
   spec f m i n b h w c d k [name]   what is given: the flags, its model's, the file, the model in it, five shapes, what is done with it, its name
   make [s]         0x004FD464 in 0x8BC bytes from the current heap; with s it is a kind that hurts s (a float) times as much
@@ -30,6 +30,9 @@ after its 'lvnew', with nothing of a kind's own: what a kind gives the construct
   gone x           a pointer null: 'world', 'pitch', 'map', 'mgr', 'target', or its target's 'shape'
   drop             its destructor by its table
   does w v ...     one of those that only set its fields (SETS), with these
+  reacts w v ...   the same of its reactions' (REACTS), or what one of them answers
+  none e x         of its reactions' state None, the start, the frame or the end, with this in the enemy's flags
+  blow             its reactions' blow made as new, over other bytes
   list w n b       the list w ('count') has n entries, its own thing where b has a bit and none elsewhere; b its second target
   shapes b h w b h 0x004F9A2C again, with these five shapes
   rows s.t.k ...   its profile's shadows: the shape, whether it is there, the kind; 'goes i l' the list its reaction i puts a target in
@@ -51,18 +54,22 @@ import stage_read
 OPS = ('en',)
 AT = arm_original.HEAP + 0x3FB000   # apart from the other modules' areas
 SPEC, CODE, TABLE, POSE, LISTENER, LINK, SOUNDS, BLOW, OUT = (AT + a for a in (0, 0x100, 0x200, 0x300, 0x320, 0x340, 0x3A0, 0x400, 0x480))
-SCALE, POSED, TOLD = CODE, CODE + 4, CODE + 8
+SCALE, POSED, TOLD, STARTS, ENDS = (CODE + 4 * i for i in range(5))
 VTABLE, SIZE = 0x006EDB00, 0x8BC
-MAKE, REACTIONS, SHOW, SCALE_ATTACK, HIT_AS, CHANGE, START, ADD, OUT_OF, ADD_MODEL, ADD_SHADOW, GROUND, SPHERE, COLOR = (
-    0x004FD464, 0x002B2590, 0x004F5174, 0x0058A6B0, 0x004F88A0, 0x0014EE44, 0x0014EB8C, 0x004A8BFC, 0x004A9120, 0x004FC798, 0x004FC8D8, 0x001501C8,
+MAKE, SHOW, SCALE_ATTACK, HIT_AS, CHANGE, START, ADD, OUT_OF, ADD_MODEL, ADD_SHADOW, GROUND, SPHERE, COLOR = (
+    0x004FD464, 0x004F5174, 0x0058A6B0, 0x004F88A0, 0x0014EE44, 0x0014EB8C, 0x004A8BFC, 0x004A9120, 0x004FC798, 0x004FC8D8, 0x001501C8,
     0x004CFF28, 0x004FA000)
-# What the class calls that is not ported: its reactions' constructor, its model where it is, and its targets that hurt no one
-NOT_PORTED = (REACTIONS, 0x004F5BD8, 0x004FAD90)
+# What the class calls that is not ported: what the reactions' None does each frame, its model where it is, and its targets that hurt no one
+NOT_PORTED = (0x002AB3E0, 0x004F5BD8, 0x004FAD90)
 SHAPES, SHADOW_ROW, HAS_SHADOW, MODEL_NUMBER, MAKE_MODEL, INSERT = 0x004F9A2C, 0x0054DD3C, 0x0054DD54, 0x005330BC, 0x0014E428, 0x0010F1DC
 SHOW_PARTS = 0x004FCD5C, 0x004FCDF4, 0x004FD038, 0x004FD238
 # What only sets its fields, and how many of what each is given are floats
 SETS = {'near': (0x004F86FC, 1), 'faces': (0x004FA890, 0), 'wall': (0x004FAB0C, 1), 'flash': (0x004FAB30, 0), 'color': (0x004FAFA0, 0), 'times': (0x004FAFAC, 0),
         '798': (0x004FAFDC, 1), 'cc0': (0x004FB024, 0), 'cc1': (0x004FC178, 0), '657': (0x004FB064, 0), 'blend': (0x004FC5EC, 0), 'life': (0x004FC78C, 0)}
+# The same of its reactions (+0x510)
+REACTS = {'1e2': 0x002AED70, '18c': 0x002AF604, '2a4': 0x002AFECC, '1f4': 0x002B1448, '158': 0x002B1FBC, '159': 0x002B1FFC, 'share': 0x002B04E8, 'two': 0x002B2010}
+NONE_STATE = 0x002ABD44, 0x002AB3DC, 0x002AB92C   # its start, its frame, its end
+CLEAR_BLOW, STATES = 0x004F5494, 33
 PLAY, PLAY_SOUNDS = 0x0010F958, 0x0010F9AC
 WORLD, PITCH, MAP, MGR = 0x00709DF8, 0x0070ADB0, 0x0070C8E0, 0x00709D28
 MOST_FREE, TAKE = 0x0058035C, 0x0010CEE0
@@ -77,27 +84,29 @@ BX_LR = 0xE12FFF1E
 class EnemyMadeOps:
     def __init__(self, orig):
         from unicorn import UC_HOOK_CODE
-        self.orig, self.on, self.real = orig, False, False
+        self.orig, self.on = orig, False
         self.enemy, self.left, self.log, self.tell, self.times = 0, [], [], None, 0
         life_run.OWN_PARTS[VTABLE] = life_run.OWN_PARTS[TABLE] = self.parts
         life_run.SIZES[VTABLE] = life_run.SIZES[TABLE] = SIZE
-        for at in (REACTIONS, SCALE, POSED, TOLD, PLAY, PLAY_SOUNDS):
+        for at in (SCALE, POSED, TOLD, STARTS, ENDS, PLAY, PLAY_SOUNDS):
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._answer, None, at, at))
         for at in NOT_PORTED:
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._stop, None, at, at))
         orig.life.more.append(self._pieces)
 
     def _stop(self, uc, pc, size, user):
-        if self.on and (pc != REACTIONS or self.real):
+        if self.on:
             self.orig._not_ported(uc, pc, size, user)
 
     def _answer(self, uc, pc, size, user):
         o = self.orig
-        if not self.on or pc == REACTIONS and self.real or pc in (PLAY, PLAY_SOUNDS) and o.reg(0) not in (LINK, SOUNDS):
+        if not self.on or pc in (PLAY, PLAY_SOUNDS) and o.reg(0) not in (LINK, SOUNDS):
             return
         if pc == SCALE:
             self.log.append('s%x' % o.reg(1))
             uc.reg_write(o.A.UC_ARM_REG_S0, self.times)
+        elif pc in (STARTS, ENDS):
+            self.log.append('%s%x,%x' % ('b' if pc == STARTS else 'f', o.reg(1), o.reg(2) == o.u32(self.enemy + 0x510) + 0xEC))
         elif pc == POSED:
             self.log.append('p')
         elif pc == TOLD:
@@ -131,6 +140,9 @@ class EnemyMadeOps:
         for off, size in ((0x438, 0xC), (0x43C, 0x48)):
             if u(at + off):
                 pieces.append((u(at + off), bytes(read(u(at + off), size))))
+        if u(at + 0x510):   # its reactions, with the states' functions and names
+            r = u(at + 0x510)
+            pieces += [(p, bytes(read(p, size))) for p, size in ((r, 0x2C4), (u(r + 0x18), 0x10 * STATES), (u(r + 0x20), 8 * STATES), (u(r + 0xC) - 8, 8 + 0x24 * STATES))]
         if u(at + 0x41C):
             o.link_made._shadow(u(at + 0x41C), pieces)
 
@@ -190,22 +202,21 @@ class EnemyMadeOps:
         target = lambda i: u(me + (0x420, 0x428)[i]) if i < 2 else 0
         reaction = lambda i: u(me + 0x2D0) + 0xE8 + 0x38 * i if i < 4 else 0
         if verb == 'on':
-            self.on, self.real, self.enemy, self.left, self.log = True, False, 0, [], []
+            self.on, self.enemy, self.left, self.log = True, 0, [], []
             for at in STATICS:
                 o.call(at, [], budget=BUDGET)
-            write(CODE, struct.pack('<3I', BX_LR, BX_LR, BX_LR))
+            write(CODE, struct.pack('<5I', *[BX_LR] * 5))
             o.uc.ctl_flush_tb()
             write(TABLE, bytes(o.o.read(VTABLE, 0x84)))
             put(TABLE + 0x50, SCALE)
+            put(TABLE + 0x60, STARTS)
+            put(TABLE + 0x64, ENDS)
             write(POSE, struct.pack('<2I', POSE + 4, POSED))
             write(LISTENER, struct.pack('<2I', LISTENER + 4, TOLD))
             write(LINK, bytes(0xC0))
             o.links.others = LINK, SOUNDS
             write(BLOW, struct.pack('<17f', *range(1, 18)))
             o.world._clear_free(o.course.heap)   # what reading the profiles left in it
-            return nothing
-        if verb == 'real':
-            self.real = True
             return nothing
         if verb == 'spec':
             text = w[10].encode() if len(w) > 10 else b''
@@ -218,8 +229,8 @@ class EnemyMadeOps:
                 write(node + 0x10, b'\xA5' * u(node + 8))
                 node = u(node + 4)
             at = self._make()
-            return '%s|%s|%s|%s' % (self._unset(at, SIZE), self._unset(u(at + 0x420), 0x64), self._unset(u(at + 0x438), 0xC),
-                                    self._unset(u(at + 0x43C), 0x48)), [], False
+            return '%s|%s|%s|%s|%s' % (self._unset(at, SIZE), self._unset(u(at + 0x420), 0x64), self._unset(u(at + 0x438), 0xC),
+                                    self._unset(u(at + 0x43C), 0x48), self._unset(u(at + 0x510), 0x2C4)), [], False
         if verb == 'left':
             most = lambda: o.call(MOST_FREE, [o.course.heap, 4])
             if most() > x(0):
@@ -302,6 +313,20 @@ class EnemyMadeOps:
                 put(OUT, v[0])
                 v = [OUT]
             call(at, me, *v[floats:], floats=v[:floats])
+        elif verb == 'reacts':
+            v = [x(i) for i in range(1, len(w))]
+            got = o.call(REACTS[w[0]], [u(me + 0x510)] + v, budget=BUDGET)   # they make nothing; s0 is lost where the heap is put back
+            answer = '%x' % o.uc.reg_read(o.A.UC_ARM_REG_S0) if w[0] == 'share' else '%x' % got if w[0] == 'two' else '-'
+        elif verb == 'none':
+            r = u(me + 0x510)
+            put(me + 0x5A0, x(1))
+            write(me + 0x89C, b'\7')
+            write(r + 0xEC + 0x25, b'\7')
+            call(NONE_STATE['sre'.index(w[0])], r, 5)
+        elif verb == 'blow':
+            r = u(me + 0x510) + 0xA8
+            write(r, b'\7' * 0x2B + b'\0' + b'\7' * 0x18)
+            call(CLEAR_BLOW, r)
         elif verb == 'scale':
             call(SCALE_ATTACK, me, target(x(0)))
         elif verb == 'hit':

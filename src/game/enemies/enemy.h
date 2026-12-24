@@ -95,7 +95,7 @@ struct SightRecord {
 // A blow as a reaction takes it: made from a HitRecord (0x44 bytes).
 struct Blow {
     Blow();   // 0x004F5520, in reactions.cpp
-    void clear();   // 0x004F5494, in enemy_frame.cpp
+    void clear();   // 0x004F5494, in reactions.cpp: as made, but `m2A` and `number`
     // 0x004F5390, in enemy_frame.cpp: from what hit, going `way`.
     void take(float m2C, const HitRecord& hit, const float way[3], uint8_t m27, uint32_t m34);
 
@@ -162,12 +162,6 @@ struct PointSlot {
     float value = 0.5f;     // +0x00
     float place[3] = {};    // +0x04
 };
-
-// What the class needs of a part that is not ported; the tests can put their own answer in its place.
-struct EnemyMakes {
-    Reactions* (*reactions)(Enemy& enemy);   // 0x002B2590 in the current heap; null with no room
-};
-extern EnemyMakes gEnemyMakes;
 
 class Enemy : public Actor006F64F4 {
 public:

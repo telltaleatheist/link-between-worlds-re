@@ -8075,14 +8075,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002AB248	108	honest	src/work7/ds3/func_002AB248.cpp	enemies	sandwich-wide: 18 unlabelled between 002AA124 and 002AB978				free		
 002AB2B4	36	honest	src/work7/gpt25/best/func_002AB2B4.cpp	enemies	sandwich-wide: 18 unlabelled between 002AA124 and 002AB978				free		
 002AB2D8	260	honest	src/work8/lead/matched_1020/002AB2D8_replace_pragma1126.c	enemies	sandwich-wide: 18 unlabelled between 002AA124 and 002AB978				free		
-002AB3DC	4	honest	src/work8/lead/matched_1020/002AB3DC.cpp	enemies	sandwich-wide: 18 unlabelled between 002AA124 and 002AB978				free		002AB3E0
+002AB3DC	4	honest	src/work8/lead/matched_1020/002AB3DC.cpp	enemies	sandwich-wide: 18 unlabelled between 002AA124 and 002AB978	src/game/enemies/reactions.h albw::enemies::Reactions::runNone	enemy_made_ways		free		002AB3E0
 002AB3E0	572	unmatched		enemies	sandwich-wide: 18 unlabelled between 002AA124 and 002AB978						
 002AB61C	524	unmatched		enemies	sandwich-wide: 18 unlabelled between 002AA124 and 002AB978						
 002AB828	260	unmatched		enemies	sandwich-wide: 18 unlabelled between 002AA124 and 002AB978						
-002AB92C	28	honest	src/work7/gpt17/func_002AB92C.cpp	enemies	sandwich-wide: 18 unlabelled between 002AA124 and 002AB978				layout		
+002AB92C	28	honest	src/work7/gpt17/func_002AB92C.cpp	enemies	sandwich-wide: 18 unlabelled between 002AA124 and 002AB978	src/game/enemies/reactions_shared.cpp albw::enemies::Reactions::endNone	enemy_made_ways		layout		
 002AB948	48	honest	src/work7/gpt17/func_002AB948_nw.cpp	enemies	sandwich-wide: 18 unlabelled between 002AA124 and 002AB978				free		
 002AB978	972	unmatched		enemies	string: SE_EN_FALL (1)						
-002ABD44	108	unmatched		enemies	sandwich: 3 unlabelled between 002AB978 and 002ABEC8						
+002ABD44	108	unmatched		enemies	sandwich: 3 unlabelled between 002AB978 and 002ABEC8	src/game/enemies/reactions_shared.cpp albw::enemies::Reactions::startNone	enemy_made_kinds,enemy_made_ways				
 002ABDB0	56	honest	src/work7/gpt17/func_002ABDB0.cpp	enemies	sandwich: 3 unlabelled between 002AB978 and 002ABEC8				layout		
 002ABDE8	224	hack	src/work8/sol2/session4/002ABDE8.c	enemies	sandwich: 3 unlabelled between 002AB978 and 002ABEC8						
 002ABEC8	276	unmatched		enemies	string: SE_EN_DAMAGE (4)						
@@ -8092,7 +8092,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002AC3FC	36	honest	src/work7/gpt17/func_002AC3FC.cpp	enemies	sandwich: 5 unlabelled between 002ABEC8 and 002AC514				free		
 002AC420	244	unmatched		enemies	sandwich: 5 unlabelled between 002ABEC8 and 002AC514						
 002AC514	636	unmatched		enemies	string: SE_EN_DAMAGE_LAVA (2)						
-002AC790	200	unmatched		unknown	no evidence						
+002AC790	200	unmatched		unknown	no evidence	src/game/enemies/reactions.h albw::enemies::Reactions::Part1F4	enemy_made_kinds,enemy_made_ways				
 002AC858	204	unmatched		unknown	no evidence						
 002AC924	116	honest	src/work8/lead/matched_1020/002AC924.cpp	unknown	no evidence				layout		
 002AC998	108	honest	src/work8/lead/matched_1020/002AC998.cpp	unknown	no evidence				layout		
@@ -8146,7 +8146,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002AEB10	532	unmatched		unknown	no evidence						
 002AED24	68	honest	src/work8/lead/matched_1020/002AED24.c	unknown	no evidence				layout		
 002AED68	8	honest	src/work8/nm1/fh_002AED68.cpp	unknown	no evidence				layout		002AED70
-002AED70	12	honest	src/work8/nm1/r_002AED68.cpp	unknown	no evidence	src/work8/nm1/r_002AED68.cpp (upstream source, built natively)	upstream_unknown_6		free		
+002AED70	12	honest	src/work8/nm1/r_002AED68.cpp	unknown	no evidence	src/game/enemies/reactions.h albw::enemies::Reactions::set2AED70	enemy_made_ways		free		
 002AED7C	68	honest	src/work8/lead/matched_1020/002AED7C_replace_pragma1126.c	unknown	no evidence				casts		
 002AEDC0	204	unmatched		unknown	no evidence						
 002AEE8C	40	honest	src/work7/gpt25/best/func_002AEE8C.cpp	unknown	no evidence				layout		
@@ -8158,7 +8158,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002AF570	44	honest	src/work7/gpt25/best/func_002AF570.cpp	unknown	no evidence				layout		
 002AF59C	96	honest	src/work8/lead/matched_1020/002AF59C_replace_pragma1126.c	unknown	no evidence				casts		
 002AF5FC	8	honest	src/work8/nm1/fh_002AF5FC.cpp	unknown	no evidence				layout		002AF604
-002AF604	20	honest	src/work8/nm1/r_002AF5FC.cpp	unknown	no evidence	src/work8/nm1/r_002AF5FC.cpp (upstream source, built natively)	upstream_unknown_6		free		
+002AF604	20	honest	src/work8/nm1/r_002AF5FC.cpp	unknown	no evidence	src/game/enemies/reactions.cpp albw::enemies::Reactions::set2AF604	enemy_made_ways		free		
 002AF618	12	honest	src/work8/audit_reloc/fix/src/002AF618.cpp	unknown	no evidence				free		
 002AF624	24	honest	src/work7/gpt17/func_002AF624.cpp	unknown	no evidence				free		
 002AF63C	8	honest	src/work5/templater/gen/func_002AF63C.cpp	unknown	no evidence				free		
@@ -8172,9 +8172,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002AF894	476	unmatched		unknown	no evidence						
 002AFA70	1108	unmatched		unknown	no evidence						
 002AFEC4	8	honest	src/work8/nm1/fh_002AFEC4.cpp	unknown	no evidence				layout		002AFECC
-002AFECC	36	honest	src/work8/nm1/b2_AFEb.cpp	unknown	no evidence	src/work8/nm1/b2_AFEb.cpp (upstream source, built natively)	upstream_unknown_7		free		
+002AFECC	36	honest	src/work8/nm1/b2_AFEb.cpp	unknown	no evidence	src/game/enemies/reactions.cpp albw::enemies::Reactions::set2AFECC	enemy_made_ways		free		
 002AFEF0	1528	unmatched		unknown	no evidence						
-002B04E8	12	honest	src/work5/templater/gen/func_002B04E8.cpp	unknown	no evidence	src/work5/templater/gen/func_002B04E8.cpp (upstream source, built natively)	upstream_unknown_7		free		
+002B04E8	12	honest	src/work5/templater/gen/func_002B04E8.cpp	unknown	no evidence	src/game/enemies/reactions.h albw::enemies::Reactions::number2B04E8	enemy_made_ways		free		
 002B04F4	8	honest	src/work8/nm1/fh_002B04F4.cpp	unknown	no evidence				layout		002B04FC
 002B04FC	24	honest	src/work8/nm1/r_002B04F4.cpp	unknown	no evidence	src/work8/nm1/r_002B04F4.cpp (upstream source, built natively)	upstream_unknown_7		free		
 002B0514	112	honest	src/work8/game_re2/float/barrier/pass/new/002B0514.cpp	unknown	no evidence				layout		
@@ -8186,7 +8186,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002B0754	1576	unmatched		unknown	no evidence						
 002B0D7C	1732	unmatched		enemies	string: SE_EN_DAMAGE_FAINT (1)						
 002B1440	8	honest	src/work8/nm1/fh_002B1440.cpp	unknown	no evidence				layout		002B1448
-002B1448	40	honest	src/work8/nm1/x_d.cpp	unknown	no evidence	src/work8/nm1/x_d.cpp (upstream source, built natively)	upstream_unknown_7		free		
+002B1448	40	honest	src/work8/nm1/x_d.cpp	unknown	no evidence	src/game/enemies/reactions.cpp albw::enemies::Reactions::set2B1448	enemy_made_ways		free		
 002B1470	160	unmatched		unknown	no evidence						
 002B1510	4	honest	src/work8/lead/matched_1020/002B1510.cpp	enemies	callers: all 3 callers are enemies				free		002B1514
 002B1514	292	unmatched		unknown	no evidence						
@@ -8198,16 +8198,16 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002B1760	476	unmatched		unknown	no evidence						
 002B193C	1656	unmatched		unknown	no evidence						
 002B1FB4	8	honest	src/work5/templater/gen/func_002B1FB4.cpp	unknown	no evidence				layout		002B1FBC
-002B1FBC	32	honest	src/work7/gpt17/func_002B1FBC.cpp	unknown	no evidence	src/work7/gpt17/func_002B1FBC.cpp (upstream source, built natively)	upstream_unknown_7		free		
+002B1FBC	32	honest	src/work7/gpt17/func_002B1FBC.cpp	unknown	no evidence	src/game/enemies/reactions.cpp albw::enemies::Reactions::set2B1FBC	enemy_made_ways		free		
 002B1FDC	8	honest	src/work8/nm2/fwd/f_002B1FDC.cpp	enemies	callers: all 2 callers are enemies				layout		002B1FE4
 002B1FE4	16	honest	src/work8/auto/var/v_002B1FE4_from_002B1FFC.cpp	unknown	no evidence				free		
 002B1FF4	8	honest	src/work8/nm1/fh_002B1FF4.cpp	enemies	callers: all 2 callers are enemies				layout		002B1FFC
-002B1FFC	16	honest	src/work8/nm1/r_002B1FF4.cpp	unknown	no evidence	src/work8/nm1/r_002B1FF4.cpp (upstream source, built natively)	upstream_unknown_7		free		
+002B1FFC	16	honest	src/work8/nm1/r_002B1FF4.cpp	unknown	no evidence	src/game/enemies/reactions.cpp albw::enemies::Reactions::set2B1FFC	enemy_made_ways		free		
 002B200C	4	honest	src/work8/nm2/fwd/f_002B200C.cpp	enemies	callers: all 3 callers are enemies				free		002B2010
-002B2010	8	honest	src/work8/opus_tiny/f2B2010.cpp	unknown	no evidence	src/work8/opus_tiny/f2B2010.cpp (upstream source, built natively)	upstream_unknown_7		free		
+002B2010	8	honest	src/work8/opus_tiny/f2B2010.cpp	unknown	no evidence	src/game/enemies/reactions.h albw::enemies::Reactions::number2B2010	enemy_made_ways		free		
 002B2018	152	unmatched		unknown	no evidence						
 002B20B0	1248	unmatched		enemies	string: SE_EN_FALL (1)						
-002B2590	4124	unmatched		unknown	no evidence						
+002B2590	4124	unmatched		unknown	no evidence	src/game/enemies/reactions.cpp albw::enemies::Reactions::Reactions	enemy_made_kinds,enemy_made_ways				
 002B35AC	456	unmatched		unknown	no evidence						
 002B3774	188	hack	src/work8/sol1/002B3774.cpp	unknown	no evidence				free		
 002B3830	4	honest	src/work8/audit_reloc/fix/src/002B3830.cpp	unknown	no evidence				free		
@@ -17953,8 +17953,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004F5150	36	honest	src/work7/gpt20/func_004F5150.cpp	enemies	sandwich: 9 unlabelled between 004F5008 and 004F68A8	src/work7/gpt20/func_004F5150.cpp (upstream source, built natively)	upstream_enemies_6		free		
 004F5174	540	unmatched		enemies	sandwich: 9 unlabelled between 004F5008 and 004F68A8	src/game/enemies/enemy.cpp albw::enemies::Enemy::show	enemy_made_kinds,enemy_made_ways				
 004F5390	260	unmatched		enemies	sandwich: 9 unlabelled between 004F5008 and 004F68A8						
-004F5494	140	unmatched		enemies	sandwich: 9 unlabelled between 004F5008 and 004F68A8						
-004F5520	104	honest	src/work8/lead/matched_1020/004F5520_replace_pragma1126.c	enemies	sandwich: 9 unlabelled between 004F5008 and 004F68A8				layout		
+004F5494	140	unmatched		enemies	sandwich: 9 unlabelled between 004F5008 and 004F68A8	src/game/enemies/reactions.cpp albw::enemies::Blow::clear	enemy_made_kinds,enemy_made_ways				
+004F5520	104	honest	src/work8/lead/matched_1020/004F5520_replace_pragma1126.c	enemies	sandwich: 9 unlabelled between 004F5008 and 004F68A8	src/game/enemies/reactions.cpp albw::enemies::Blow::Blow	enemy_made_kinds,enemy_made_ways		layout		
 004F5588	1600	unmatched		unknown	no evidence						
 004F5BC8	16	honest	src/work7/gpt20/func_004F5BC8.cpp	enemies	sandwich: 9 unlabelled between 004F5008 and 004F68A8				free		004F5BD8
 004F5BD8	3280	unmatched		unknown	no evidence						

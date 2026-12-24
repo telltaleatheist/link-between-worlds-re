@@ -6,7 +6,6 @@ namespace albw {
 namespace enemies {
 
 void Blow::take(float, const HitRecord&, const float[3], uint8_t, uint32_t) { notPorted(0x004F5390); }
-void Blow::clear() { notPorted(0x004F5494); }
 uint32_t Enemy::beginFrame() { notPorted(0x004F70A8); }
 uint32_t Enemy::react(int32_t, uint8_t*) { notPorted(0x004F8998); }
 void Enemy::stepCounters() { notPorted(0x004F6B28); }

@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **7181 functions, 1270.81 KB of 5704 KB (22.28%); 235 functions, 28.79 KB replaced; 4404.7 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **7188 functions, 1275.40 KB of 5704 KB (22.36%); 235 functions, 28.79 KB replaced; 4400.1 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -362,6 +362,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-504 | 27 | 4.59 |
 | ALBW-506 | 4 | 0.51 |
 | ALBW-507 | 8 | 7.61 |
+| ALBW-509 | 15 | 4.77 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
 | ALBW-67 | 8 | 1.02 |
@@ -373,7 +374,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-79 | 1 | 0.41 |
 | ALBW-79, ALBW-379 | 1 | 1.57 |
 | ALBW-80 | 1 | 0.22 |
-| ALBW-88 | 2133 | 30.06 |
+| ALBW-88 | 2125 | 29.89 |
 | ALBW-88, ALBW-259 | 1 | 0.04 |
 | ALBW-88, ALBW-423 | 1 | 0.06 |
 | ALBW-93 | 6 | 0.45 |
@@ -439,6 +440,7 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `0065EC84` | src/game/common/state_mgr.h albw::StateMgr<TalkEvent>::changeState | decompiled by hand from the machine code; against the original in Unicorn after main; the talk events' copy of the shared template; only its first state is entered; its timeline (0x0010BEB4) is not run |
 | `0030C88C` | src/game/message/talk.cpp albw::Talk::leave | decompiled by hand from the machine code; against the original in Unicorn after main; stops at 0x00494194, its file given back |
 | `0030C474` | src/game/message/talk.cpp albw::Talk::eventChanged | decompiled by hand from the machine code; against the original in Unicorn after main; stops at 0x00556B94, while it waits for an event |
+| `006624F4` | src/game/common/state_mgr.h albw::StateMgr<enemies::Reactions>::changeState | decompiled by hand from the machine code; against the original in Unicorn as the reactions are made; their copy of the shared template; only its first state is entered here, and a change logged by name stops (0x0010BEB4) |
 
 **Not marked, not checked:** other game addresses appear in comments of our code (the saves and Play Coin files, the message, font, layout and region readers, the pan curve byte table 0x4140E4 inside 0x414038); they are read, tested by C++ tests or carry a FIX, and none has a differential run of the whole function or a recorded check of every path, so none is counted. **Replacements:** 235 functions (28.79 KB) are SDK or hardware code that our platform layer does differently (`docs/platform-replacements.md`): their rows in `docs/ported.tsv` say what answers each, and the headline counts them as replaced, apart from ported and from what is left.
 

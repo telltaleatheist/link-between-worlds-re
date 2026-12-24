@@ -1,4 +1,4 @@
-// An enemy's reactions to a hit (reactions.h): what they share. None of it is ported.
+// An enemy's reactions to a hit (reactions.h): what they share. Ported: the state None, decompiled by hand.
 #include "game/common/not_ported.h"
 #include "game/enemies/enemy.h"
 #include "game/enemies/reactions.h"
@@ -6,9 +6,18 @@
 namespace albw {
 namespace enemies {
 
-void Reactions::startNone() { notPorted(0x002ABD44); }
-void Reactions::runNone() { notPorted(0x002AB3DC); }
-void Reactions::endNone() { notPorted(0x002AB92C); }
+// 0x002ABD44
+void Reactions::startNone() {
+    enemy->m5A0 |= 1;
+    blow.element = 0;
+    blow.m2A = enemy->m5A0 & 0x80 ? 0 : 1;
+    enemy->m5A0 |= 0x80;
+    enemy->slot60(kNone, blow);
+    enemy->m89C = 0;
+}
+
+// 0x002AB92C
+void Reactions::endNone(int32_t) { enemy->slot64(kNone, blow); }
 
 uint32_t Reactions::call2AB248(const float[3], float*, uint32_t) { notPorted(0x002AB248); }
 uint32_t Reactions::isHeldOff(const uint16_t&, int32_t) { notPorted(0x002AB2D8); }
@@ -30,7 +39,7 @@ void Reactions::tellStart(uint32_t, uint8_t, uint8_t, uint32_t) { notPorted(0x00
 void Reactions::showHit(Enemy&, int32_t) { notPorted(0x002AE594); }
 void Reactions::showHitAt(Enemy&, uint32_t, const float*) { notPorted(0x002AE620); }
 void Reactions::showGuard(Enemy&, const float[3]) { notPorted(0x002AE72C); }
-void Reactions::step() { notPorted(0x002AE780); }
+void Reactions::begin() { notPorted(0x002AE780); }
 void Reactions::call2AED24() { notPorted(0x002AED24); }
 void Reactions::set2AED68(Enemy&, uint16_t) { notPorted(0x002AED68); }
 void Reactions::showGuarded(Enemy&, const float[3], int32_t) { notPorted(0x002AF530); }

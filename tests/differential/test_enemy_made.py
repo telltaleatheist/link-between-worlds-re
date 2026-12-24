@@ -1,4 +1,4 @@
-"""An enemy made, set up, shown and destroyed (src/game/enemies/enemy.cpp, src/game/actor/placed_actor.cpp; docs/enemies.md, "The class"),
+"""An enemy made, set up, shown and destroyed (src/game/enemies/enemy.cpp, reactions.cpp, src/game/actor/placed_actor.cpp; docs/enemies.md, "The class"),
 against the original in Unicorn: the class alone, given what each of several kinds gives it, on the player's files' profiles and models;
 every byte of it and of its parts, compared with the heap. Then what a kind may give it that those don't, no room, and what is not there."""
 import os
@@ -37,7 +37,9 @@ FUNCTIONS = [(0x004F500C, 324), (0x004F5174, 540), (0x004F7DFC, 36), (0x004F88A0
              (0x004FC8D8, 176), (0x004FCD5C, 84), (0x004FCDF4, 64), (0x004FD038, 48), (0x004FD238, 48), (0x004FC988, 12), (0x004FD414, 32), (0x004FD464, 2384), (0x004FDDB4, 24), (0x0014DF18, 268), (0x0014E428, 56), (0x0014EB8C, 116),
              (0x0014EE44, 116), (0x001501C8, 556), (0x0032493C, 32), (0x0034CAA0, 80), (0x004A8BFC, 388), (0x004A9120, 88), (0x004CFF28, 124),
              (0x005330BC, 244), (0x0054D884, 24), (0x0054D89C, 20), (0x0054DD3C, 24), (0x0054DD54, 36), (0x0054DE3C, 24), (0x0058A6B0, 148), (0x004F86FC, 32), (0x004FA890, 16), (0x004FAB0C, 32),
-             (0x004FAB30, 48), (0x004FAFA0, 12), (0x004FAFAC, 48), (0x004FAFDC, 12), (0x004FB024, 16), (0x004FC178, 16), (0x004FB064, 12), (0x004FC5EC, 12), (0x004FC78C, 12)]
+             (0x004FAB30, 48), (0x004FAFA0, 12), (0x004FAFAC, 48), (0x004FAFDC, 12), (0x004FB024, 16), (0x004FC178, 16), (0x004FB064, 12), (0x004FC5EC, 12), (0x004FC78C, 12),
+             (0x002B2590, 0x3F0), (0x002B29A8, 0x3EC), (0x002B2E84, 0x3D0), (0x002B335C, 0x1F4), (0x002ABD44, 108), (0x002AB3DC, 4), (0x002AB92C, 28), (0x002AC790, 184), (0x004F5494, 140), (0x004F5520, 104), (0x002AED70, 12),
+             (0x002AF604, 20), (0x002AFECC, 36), (0x002B1448, 40), (0x002B1FBC, 32), (0x002B1FFC, 16), (0x002B04E8, 8), (0x002B2010, 8)]
 def dead():
     """What no input can make the original do, by why."""
     return [w for why in {
@@ -46,6 +48,7 @@ def dead():
         'without a profile 0x0014DF28 or the placed actor\'s constructor (0x00150FA0) has read through null, and that (0x004ED084) without a world':
             [(0x0014DFAC, 'failed'), (0x0014DFB4, 'failed'), (0x0014DFB8, 'held'), (0x004FDC7C, 'held'), (0x004FDD74, 'held')],
         'the loop over an odd first entry goes round once': [(0x004F9E08, 'held'), (0x004F9EE4, 'held'), (0x004FC7E0, 'held'), (0x004FC920, 'held')],
+        'there are 33 states': [(0x002B285C, 'held'), (0x002B2868, 'held'), (0x002B2884, 'held'), (0x002B28C4, 'held')],
         'nothing is in the list of shadows: the constructor has just cleared it':
             [(0x004FDCD4, 'held'), (0x004FDCDC, 'failed')] + [(at, 'run') for at in range(0x004FDCE0, 0x004FDD38, 4)],
         'the shadow 0 is one of the four': [(0x004FDCB0, 'held')],
@@ -103,7 +106,6 @@ def way_cases():
         case(['lvroom %x 107' % room] + made + ['en pitch ' + f(0.5), 'en set 4f0 4 ' + f(1.25), 'en set 508 2 7'] +
              [o for mode in (0, 1, 2, 5, 0) for o in ('en set 7fc 1 %x' % mode, 'en setup x')])
     case(made + ['en setup'], 'notported@4f5bd8')
-    case(['en real'] + made, 'notported@2b2590')
     # Shown, or not: all that is asked
     for parts in (0x3000, 0x1000, 0x2000, 0):
         case(made + ['en count u 1', 'en set 5a0 4 %x' % parts] + [o for v in range(16) for o in ('en set 59c 4 %x' % v, 'en show 1')] + ['en show 0'])
@@ -160,6 +162,13 @@ def way_cases():
          ['en does wall ' + f(v) for v in (0.75, -1, 0)] +
          ['en does %s %x %x %x' % (w, *v) for w in ('flash', 'times') for v in ((0, 0, 0), (1, 2, 3), (0x100, 0x1FF, 0xFFFFFFFF), (0, 7, 0), (7, 0, 7))] +
          ['en does color 1020304', 'en does 798 ' + f(0.3), 'en does cc0', 'en does cc1', 'en does 657', 'en does blend 5', 'en does blend 1ff', 'en does life 3', 'en does life ffff'])
+    # What only sets its reactions' fields, or answers a number; their state None; and a blow made as new
+    signs = (0, 1, 0xFF, 0x12345, 0xFFFFFFFF, 0x80000000)
+    case(quiet + ['en reacts 1e2 %x' % v for v in signs] + ['en reacts 18c %x %x' % (v, w) for v in (0, 0x12345) for w in signs] +
+         ['en reacts 2a4 %x %x' % (v, w) for v in signs for w in signs] + ['en reacts 1f4 %x %x %x' % (v, 1 << i, i) for i, v in enumerate(signs)] +
+         ['en reacts 158 %x %x' % (v, 1 << i) for i, v in enumerate(signs)] + ['en reacts 159 %x' % v for v in signs] + ['en reacts share', 'en reacts two'])
+    case(quiet + ['en none %s %x' % (w, v) for v in (0, 0x80, 0x3001, 0xFFFFFFFF) for w in 'se'] + ['en blow'])
+    case(quiet + ['en none r 0'], 'notported@2ab3e0')
     # The ground under it
     looks = [(bits, water, lava, how) for bits in (0, 0x80, 0xFFFFFF7F) for water, lava in ((0, 0), (0, 1), (1, 1)) for how in range(8)]
     for met in (False, True):
@@ -200,9 +209,12 @@ def way_cases():
     case(made + ['en gone target', 'en start 0 1'], 'fault@14eba8')
     # Room for it and for fewer and fewer of what it is made with
     for flags in (7, 5):
-        for room in (0x8B0, 0x8BC, 0x930, 0x94C, 0x9A4, 0xC78):
+        for room in (0x8B0, 0x8BC, 0x930, 0x94C, 0x9A4, 0xC78, 0x1740):
             case([spec(flags, 0, MODELS), 'en left %x' % room] + made + ['en drop'])
-    case([spec(2, 0, MODELS), 'lvprof 22c 0 0 7 - - - -', 'en left c78'] + made, 'fault@566aa8')
+    # Its reactions there, and no room for their states' functions, for the ends of those, or for their names
+    for room, at in ((0xE98, 0x2B2838), (0xFB0, 0x2B287C), (0x146C, 0x10BEE4)):
+        case([spec(7, 0, MODELS), 'en left %x' % room] + made, 'fault@%x' % at)
+    case([spec(2, 0, MODELS), 'lvprof 22c 0 0 7 - - - -', 'en left 1740'] + made, 'fault@566aa8')
     case(['en filled'])
     return out
 

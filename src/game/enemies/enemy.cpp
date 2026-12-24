@@ -16,8 +16,6 @@
 namespace albw {
 namespace enemies {
 
-EnemyMakes gEnemyMakes = {[](Enemy& enemy) { return game_new<Reactions>(enemy); }};
-
 Color Enemy::sModelColor = {0xFF, 0, 0, 0};
 Color Enemy::sModelColors[2] = {{0xA0, 0xFF, 0xFF, 0xFF}, {0xA0, 0xFF, 0xFF, 0xFF}};
 Color Enemy::sFlashColor = {0xFF, 0x50, 0x46, 0x96};
@@ -110,7 +108,8 @@ Enemy::Enemy(const Placement& record_, const EnemySpec& spec) : Actor006F64F4(re
     body = newTarget();
     sight = game_new<SightRecord>();
     hit = game_new<HitRecord>();
-    reactions = gEnemyMakes.reactions(*this);
+    reactions = game_new<Reactions>(*this);
+    m5A0 = 0x3000;   // over what the reactions' first state set
     flashColor = sFlashColor;
     m884.offset = 0x28;
     m851 = modelColor(0).a;
