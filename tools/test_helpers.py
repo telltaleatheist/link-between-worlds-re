@@ -138,15 +138,132 @@ def _pure(v):
                    (n.func.id if isinstance(n.func, ast.Name) else getattr(n.func, 'attr', None)) not in AT_IMPORT for n in ast.walk(v))
 
 
-Part = collections.namedtuple('Part', 'inside when what dump names watch form who')
+Part = collections.namedtuple('Part', 'inside when what dump names watch form who hook', defaults=[None])
 # A part of a file that counts or not by itself: inside another (its index, or None), when = 'always', 'named' (one of the names
 # `what` is read by something counted) or 'kind' (one of the ops `what` is given); watch: (class, function) for a function.
 # form = 'function', 'test' (a function @test registers), 'class' (its members are parts), 'whole' (a class that is one part), 'import'
-# or 'code'; who: a function's or a class's name, as __qualname__ has it.
+# or 'code'; who: a function's or a class's name, as __qualname__ has it. hook: (addresses, dump, names) of a statement that does nothing
+# but put code hooks on (Hooks), else None.
 
 # Code that may read names it does not spell out: such a file is not taken apart. startup_run.py's own use of them (the snapshots,
 # which keep whatever there is) is known.
 UNFOLLOWED = re.compile(rb'__doc__|__dict__|\b(?:globals|locals|vars|dir|eval|exec)\(')
+
+
+BY = 2   # the rule `followed` names what counts by; a row of the ledger without a number is from before it had one
+
+
+class Hooks:
+    """The statements at the top level of an op module's constructor that do nothing but put code hooks on:
+
+        orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._answer, None, A, B))
+        for at in LIST:
+            orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._answer, None, at, at))
+
+    A hook changes nothing for a run that never came to its addresses, so for a known run such a statement counts as the hooks it
+    came to. The addresses must be numbers, constants of the file or sums of those; every other statement counts as it is written."""
+
+    Put = collections.namedtuple('Put', 'at names')   # [(begin, end)], the constants they are worked out from
+
+    def __init__(self, tree, init, properties):
+        self.properties = properties
+        self.init = init
+        nodes = list(ast.walk(init))
+        self.args = {a.arg for a in init.args.args}
+        self.local = collections.Counter([n.id for n in nodes if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)] +
+                                         [a.arg for n in nodes if isinstance(n, ast.arguments) for a in ast.walk(n) if isinstance(a, ast.arg)] +
+                                         [n.name for n in nodes if isinstance(n, (ast.FunctionDef, ast.ClassDef, ast.ExceptHandler)) and n is not init])
+        imported = collections.Counter((a.asname or a.name, isinstance(n, ast.ImportFrom) and n.module in ('unicorn', 'arm_original') and a.asname in (None, a.name))
+                                       for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names)
+        self.imported = {n for n, _ in imported}
+        # the names the file gives once, outside its functions, and that nothing in it gives again
+        top, every = {}, collections.Counter()
+        for n in ast.walk(tree):
+            if isinstance(n, (ast.Global, ast.Nonlocal)):
+                every.update(n.names)
+            elif isinstance(n, (ast.FunctionDef, ast.ClassDef, ast.ExceptHandler)):
+                every[n.name] += 1
+        todo = list(tree.body)
+        while todo:
+            n = todo.pop()
+            if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load):
+                every[n.id] += 1
+            if not isinstance(n, (ast.FunctionDef, ast.ClassDef, ast.Lambda)):
+                todo += ast.iter_child_nodes(n)
+        for n in tree.body:
+            if isinstance(n, ast.Assign) and len(n.targets) == 1:
+                t = n.targets[0]
+                pairs = zip(t.elts, n.value.elts) if isinstance(t, ast.Tuple) and isinstance(n.value, ast.Tuple) and len(t.elts) == len(n.value.elts) else [(t, n.value)]
+                top.update({a.id: v for a, v in pairs if isinstance(a, ast.Name)})
+        self.top = {x: v for x, v in top.items() if every[x] == 1 and x not in self.imported}
+        self.code = 'UC_HOOK_CODE' in self.imported and '*' not in self.imported and not imported['UC_HOOK_CODE', False] and not every['UC_HOOK_CODE'] and not self.local['UC_HOOK_CODE']
+
+    def _value(self, n, used, own=None):
+        """A number or a tuple of what the file gives, or None. own: {the loop's variable: its value}."""
+        if isinstance(n, ast.Constant):
+            return n.value if type(n.value) is int else None
+        if isinstance(n, ast.Name):
+            if own and n.id in own:
+                return own[n.id]
+            if n.id in self.local or n.id not in self.top or n.id in used and used[n.id] is None:
+                return None
+            used[n.id] = None   # while it is worked out: a name given by itself has no value
+            v = self._value(self.top[n.id], used)
+            used[n.id] = v
+            return v
+        if isinstance(n, ast.Tuple):
+            vs = [self._value(x, used, own) for x in n.elts]
+            return None if any(v is None for v in vs) else tuple(vs)
+        if isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Add, ast.Sub)):
+            a, b = self._value(n.left, used, own), self._value(n.right, used, own)
+            if type(a) is type(b) is int:
+                return a + b if isinstance(n.op, ast.Add) else a - b
+            return a + b if type(a) is type(b) is tuple and isinstance(n.op, ast.Add) else None
+        return None
+
+    def of(self, n):
+        """(Put, the statement's call without the addresses) of such a statement, else None."""
+        var, values, used = None, [None], {}
+        if isinstance(n, ast.For):
+            if n.orelse or len(n.body) != 1 or not isinstance(n.target, ast.Name) or self._outlives(n.target.id):
+                return None
+            var, values, n = n.target.id, self._value(n.iter, used), n.body[0]
+            if type(values) is not tuple or any(type(v) is not int for v in values):
+                return None
+        c = self._put(n)
+        if not c:
+            return None
+        at = []
+        for v in values:
+            a, b = (self._value(x, used, var and {var: v}) for x in c.args[3:])
+            if type(a) is not int or type(b) is not int or not 0 <= a <= b < 1 << 32:
+                return None
+            at.append((a, b))
+        call = copy.copy(n.value)
+        call.args = [copy.copy(c)]
+        call.args[0].args = c.args[:3]
+        return self.Put(at, frozenset(used)), call
+
+    def _put(self, n):
+        """The `hook_add` of `orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, <a method of self or orig>, None, A, B))`."""
+        append = n.value if isinstance(n, ast.Expr) and isinstance(n.value, ast.Call) else None
+        c = append.args[0] if append and len(append.args) == 1 and not append.keywords else None
+        if not (isinstance(c, ast.Call) and len(c.args) == 5 and not c.keywords and self.code):
+            return None
+        orig = append.func.value.value.id if ast.unparse(append.func).endswith('.hooks.append') and isinstance(append.func.value.value, ast.Name) else None
+        call = c.args[1]
+        if orig == 'self' or orig not in self.args or ast.unparse(c.func) != orig + '.uc.hook_add' or ast.unparse(c.args[0]) != 'UC_HOOK_CODE' or \
+                not (isinstance(c.args[2], ast.Constant) and c.args[2].value is None) or _of_module(call) not in ('self', orig):
+            return None
+        # neither is something else by then, and reading what is named runs no code
+        return None if self.local[orig] != 1 or self.local['self'] != 1 or {orig, 'self'} & self.imported or {call.attr, 'hooks', 'uc'} & self.properties else c
+
+    def _outlives(self, var):
+        """Whether a loop's variable is read in the constructor where no loop over it has just given it."""
+        inside = {id(x) for n in ast.walk(self.init) if isinstance(n, ast.For) and isinstance(n.target, ast.Name) and n.target.id == var
+                  for y in n.body for x in ast.walk(y)}
+        return any(isinstance(x, ast.Name) and x.id == var and isinstance(x.ctx, ast.Load) and id(x) not in inside for x in ast.walk(self.init)) or \
+            var in self.args or any(isinstance(x, (ast.Global, ast.Nonlocal)) and var in x.names for x in ast.walk(self.init))
 
 
 def in_harness(f):
@@ -211,6 +328,7 @@ class Helpers:
         self.whole = {}
         self.givers = {}
         self.others = {}   # for `followed`: the parts of the other Python files
+        self.reached = {}   # file -> what it does to others' names and hooks (_reaches)
 
     def tree(self, f):
         if f not in self.trees:
@@ -440,9 +558,10 @@ class Helpers:
                 me = add(inside, 'always', (), head, **is_it)
             else:
                 me = add(inside, 'named', own([fn.name], cls), head, watch=(cls, fn.name), **is_it)
-            statements(fn.body, me, is_op, cls)
+            hooks = m and cls and fn.name == '__init__' and not UNFOLLOWED.search(self.read(f))
+            statements(fn.body, me, is_op, cls, Hooks(self.tree(f), fn, self.properties) if hooks else None)
 
-        def statements(body, inside, is_op, cls):
+        def statements(body, inside, is_op, cls, hooks=None):
             for n in body:
                 kinds = self._kinds(n.test, m, f) if is_op and isinstance(n, ast.If) else None
                 if kinds is not None:
@@ -455,6 +574,10 @@ class Helpers:
                     add(inside, 'named', own([n.targets[0].attr], cls), n, cls=cls)
                 else:
                     add(inside, 'always', (), n, cls=cls)
+                    put = hooks and hooks.of(n)
+                    if put:
+                        at, call = put
+                        parts[-1] = parts[-1]._replace(hook=(at, ast.dump(call), _names(call, f)))
 
         def one_by_one(body):   # `a, b = 1, 2` as two values
             for n in body:
@@ -569,6 +692,37 @@ class Helpers:
             self.givers[f] = _gives_ops(self.tree(f))
         return self.givers[f]
 
+    def _reaches(self, f):
+        """What a file may do from outside to what a hook statement stands for (Hooks): (the members it sets, whether it may set one it does
+        not spell out, or uses the original's list of hooks otherwise than to append to it, go through it or ask whether it is empty)."""
+        if f not in self.reached:
+            sets, odd, known = set(), False, set()
+            for n in ast.walk(self.tree(f)):   # what holds a use comes before the use
+                if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == 'append':
+                    known.add(id(n.func.value))
+                elif isinstance(n, ast.Call):
+                    known.add(id(n.func))   # a method of that name
+                    if f == START and getattr(n.func, 'id', getattr(n.func, 'attr', None)) in ('set', 'put_back'):   # its snapshots
+                        known |= {id(x) for x in n.args}
+                elif isinstance(n, ast.For):
+                    known.add(id(n.iter))
+                elif isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.Not):
+                    known.add(id(n.operand))
+                if isinstance(n, ast.Attribute):
+                    odd = odd or n.attr == 'hooks' and id(n) not in known and (ast.unparse(n.value) != 'self' or f == START and isinstance(n.ctx, ast.Load)) or \
+                        n.attr == '__dict__' and f != START and ast.unparse(n.value) != 'self'
+                    if not isinstance(n.ctx, ast.Load):
+                        sets.add(n.attr)
+                elif isinstance(n, ast.Call):
+                    name = getattr(n.func, 'id', getattr(n.func, 'attr', None))
+                    if name == 'setattr' and len(n.args) == 3 and isinstance(n.args[1], ast.Constant):
+                        sets.add(n.args[1].value)
+                    elif f != START:   # its snapshots put back what was there
+                        odd = odd or name == 'vars' or name == 'setattr' and ast.unparse(n.args[0]) != 'self'
+                    odd = odd or name in ('getattr', 'setattr') and ast.unparse(n.args[0]) != 'self' and getattr(n.args[1], 'value', None) == 'hooks'
+            self.reached[f] = sets, odd
+        return self.reached[f]
+
     @staticmethod
     def _that_ran(parts, names):
         """The parts that are, or hold, the functions of these names, or None when one is made in a way this does not follow."""
@@ -582,7 +736,7 @@ class Helpers:
             out |= hit
         return out
 
-    def followed(self, files, words, ran, whole):
+    def followed(self, files, words, ran, whole, by=BY):
         """What counts for a test whose last run is known: (as text, its op modules), or None when it cannot be told. files: all
         its Python; ran: {'functions': {file: [name]}, 'ops': [...], 'passed': ranges}, as Follow, the recorder and Passed
         noted them; whole(file): a whole file's hash.
@@ -591,8 +745,11 @@ class Helpers:
         there (and by its decorators and defaults, when they do something), once something that counts names it: the run came by
         without it, so what is in it changes nothing. All else counts as in `counted`: a value or an import when it is named,
         any other statement outside the functions always. A module whose constructor puts hooks on counts once the run came to one
-        of their addresses ('passed')."""
-        passed = unpack_ranges(ran['passed']) if self.hooks else []
+        of their addresses ('passed'), and a statement there that does nothing but put them on for the addresses the run came to (Hooks).
+
+        by: the rule a result was named by; the first had no such statements."""
+        by = by if 'passed' in ran else 1
+        passed = unpack_ranges(ran['passed']) if self.hooks or by > 1 else []
         hooked = {m for m, at in self.hooks.items() if any(came_to(passed, *x) for x in at)}
         functions = collections.defaultdict(set, {f: set(n) for f, n in ran['functions'].items()})
         if any(self.read(f) is None for f in functions):
@@ -613,6 +770,13 @@ class Helpers:
         gives = self.gives | {f for f, ps in parts.items() if ps is not None and f not in self.parts and self._gives(f)}
         busy = {(f, p.inside) for f, ps in parts.items() for p in ps or () if p.when == 'always' and p.form == 'code' and
                 p.inside is not None and ps[p.inside].form == 'class'}   # the classes that do something as they are made
+        reached = [self._reaches(f) for f in parts] if by > 1 else []
+        apart = {}   # (file, part) -> the text and the names of a hook statement, for the addresses the run came to
+        for f, ps in parts.items() if reached and not any(odd for _, odd in reached) else ():
+            for i, p in enumerate(ps or ()):
+                if p.hook and not any(p.hook[0].names & sets for sets, _ in reached):
+                    came = [x for x in p.hook[0].at if came_to(passed, *x)]
+                    apart[f, i] = ('hooks %s %s' % (came, p.hook[1]), p.hook[2]) if came else None
         got, live, there = set(), {f: set() for f in parts}, {f: set() for f in parts}
         more = True
         while more:
@@ -630,7 +794,7 @@ class Helpers:
                     continue
                 known = {'@' + Path(f).stem, '"' + Path(f).stem} & names   # what a module holds is only reached through it, or in it
                 for i, p in enumerate(ps):
-                    if i in live[f] or p.inside is not None and p.inside not in live[f]:
+                    if i in live[f] or p.inside is not None and p.inside not in live[f] or apart.get((f, i), p) is None:
                         continue
                     read = p.what & names if known or p.inside is not None else {x for x in p.what & names if x[0] != '.'}
                     counts = p.when == 'always' or p.when == 'named' and read or p.when == 'kind' and p.what & kinds or i in did[f]
@@ -648,6 +812,8 @@ class Helpers:
                         continue
                     live[f].add(i)
                     more = True
+                    if (f, i) in apart:
+                        p = p._replace(names=apart[f, i][1])
                     names |= p.names
                     kinds |= _texts(p.names) & self.every_kind
                     if f in gives:
@@ -663,7 +829,8 @@ class Helpers:
             if ps is None or in_harness(f):
                 out.append([f, whole(f)])
             elif not m or m in got:
-                text = [ps[i].dump if i in live[f] or self._does(ps[i]) else 'there: ' + ps[i].who for i in sorted(live[f] | there[f])]
+                text = [apart[f, i][0] if (f, i) in apart else ps[i].dump if i in live[f] or self._does(ps[i]) else 'there: ' + ps[i].who
+                        for i in sorted(live[f] | there[f])]
                 out.append([f, sha(json.dumps([text, [sorted(self.ops[m] & kinds), [[g, d] for g, d, _ in self.lines[m]]] if m else []]))])
         nothing = sha(json.dumps([[], []]))   # a file of which nothing counts might as well not be there
         return json.dumps([x for x in out if x[1] != nothing] + [['order', [o for o in self.order if o[1] in got]]]), got

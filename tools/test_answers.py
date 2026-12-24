@@ -39,7 +39,7 @@ except ImportError:
 import cxx_standard
 from filled_memory import FILLED
 import source_closure
-from test_helpers import C_FILES, OBJECTS, RUNNERS, START, Helpers, came_to, in_harness, loud_helpers, pack_ranges, sha, unpack_ranges, without_docs  # noqa: F401 (test_ledger.py asks for two here)
+from test_helpers import BY, C_FILES, OBJECTS, RUNNERS, START, Helpers, came_to, in_harness, loud_helpers, pack_ranges, sha, unpack_ranges, without_docs  # noqa: F401 (test_ledger.py asks for two here)
 
 BUILDERS = ('tests/objects/build_cache.py', 'tests/differential/native.py')   # with the runner's own file: every flag
 # Tests that ask through the runners and still count by their files: recording each would find that out by itself (or could
@@ -111,7 +111,7 @@ class Theirs:
                 out.append((f, self._whole(f)))
         return sha(json.dumps(sorted(out)))
 
-    def followed(self, files, rec, ran):
+    def followed(self, files, rec, ran, by):
         """The same, of the functions one run of it ran (Helpers.followed), or None."""
         if not self.helpers:
             return None
@@ -119,7 +119,7 @@ class Theirs:
         hooks = 'passed' in ran   # a list from before runs noted what they passed: a constructor's hooks count
         if hooks not in self.followers:
             self.followers[hooks] = Helpers(self.read, self.record['ops'], follow=True, hooks=self.record['hooks'] if hooks else None)
-        found = self.followers[hooks].followed(python, set(rec['words']), ran, self._whole)
+        found = self.followers[hooks].followed(python, set(rec['words']), ran, self._whole, by)
         if not found:
             return None
         text, got = found
@@ -251,12 +251,12 @@ class Rule:
         """{test: the original's side}, of this checkout, or with the files as `read` gives them (a commit's)."""
         return self._sides(read) if read else self.theirs_now
 
-    def followed(self, t, ran):
-        """The original's side of a test, of what one run of it ran, or None when that cannot be told."""
+    def followed(self, t, ran, by):
+        """The original's side of a test, of what one run of it ran, or None when that cannot be told. by: the rule's number (test_helpers.BY)."""
         if not self.side:
             self.side = Theirs(self._read, self.record, self.programs)
         rec = self.recorded[t]
-        text = self.side.followed(self.files_of(t, self._read), rec, ran)
+        text = self.side.followed(self.files_of(t, self._read), rec, ran, by)
         return text and sha(json.dumps([FORMAT, counted_env(), self._dump() if any(k == 'startup' for k, _ in rec['inputs']) else '', text]))[:20]
 
     def ran(self, t):

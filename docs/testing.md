@@ -487,13 +487,26 @@ These no longer send other tests back: a new operation, an entry in a list of so
 test in a module, a function changed that few tests run.
 
 **Which of the original's code ran** is in the list too (`Passed`): a block hook in C (`tools/blocks_passed.c`) notes every block the emulator
-enters, whole. Two more things then count only for the tests whose original came to the address:
+enters, whole. Three more things then count only for the tests whose original came to the address:
 
 - **a stop**, put into `NOT_PORTED` or taken out of it. A test that stops at a stop came to it: its block was entered.
 - **a hook that a helper's constructor puts on.** One on a range counts for a test that came to any address in it. Recording a checkout's
   inputs makes one object of each such helper, with a stand-in for the emulator, to see where its hooks go. That is only done for a
   constructor that does nothing but set its own members up and put code hooks on, with no `if` or comparison; when an
   address comes from the emulator's side, or the constructor or the module does anything else, the helper counts for every start-up test.
+- **a stop or an answer put on by the helper a test does use.** Its constructor ran, so it counts, but these two statements in it (`Hooks` in
+  `tools/test_helpers.py`) count as the hooks the run came to, and not at all when it came to none:
+
+      orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._answer, None, A, B))
+      for at in STOPS:
+          orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._answer, None, at, at))
+
+  So an address added to `STOPS` sends back only the tests whose original goes there. The statement stands at the constructor's top level; what is
+  called is a method of the helper or of `orig`; and the addresses are numbers, constants the file gives once outside its functions, and sums of
+  those: `STOPS + (LINE, SOUND)` is known if `STOPS` is a tuple of the same file. All else counts as it is written: a hook on every address, on
+  blocks or on memory, a callback that is a call or a lambda, a pair or a dict to loop over, `arm_original.HEAP + 4`, a second statement in the loop,
+  its variable read later, a file that sets the constant from outside. So does every such statement once a file reads the original's list of hooks
+  in any way but `.append(...)`, `for h in x.hooks` and `not x.hooks`.
 
 A test that would come to a new stop only because our program answers otherwise needs no rule of its own. The original is given the test's
 inputs, which are recorded, and nothing our program says; a test that looks at an answer before it goes on has no recorded inputs. And where
@@ -555,6 +568,10 @@ stay, since what they compared is as it was, and the next run of any start-up te
 under the new name: the same code, the same list of what the test ran, the same answers. One whose answers are others when the new tool asks
 (it may fill new memory otherwise) is not carried. What changed since that commit is then for `status` to find,
 as for any pass. Only the lead runs it; `--dry-run` counts.
+
+A change that can keep the old way of naming beside the new one needs no carrying. `BY` in `tools/test_helpers.py` is the rule's number, and a row
+keeps the one it was named by (`by`; none is 1). Each pass is judged by its own rule, so an old one stands until something changes that the old rule
+counted, and a run or `carry-rule` names it by the new one.
 
 ## Drawing: what our renderer is told, against the 3DS's own words
 

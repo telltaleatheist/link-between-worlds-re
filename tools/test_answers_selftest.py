@@ -8,6 +8,8 @@ import sys
 import time
 from pathlib import Path
 
+import test_helpers
+
 HERE = Path(__file__).resolve().parent
 COPIED = ('tools/test_ledger.py', 'tools/test_answers.py', 'tools/test_helpers.py', 'tools/filled_memory.py', 'tools/blocks_passed.c', 'tools/cxx_standard.py', 'tools/source_closure.py', 'tools/test_jobs.py',
           'tests/differential/run_capped.py', 'tests/differential/run_tests.py', 'tests/differential/check.py',
@@ -87,6 +89,7 @@ import startup_far
 import startup_hook
 import startup_code
 import startup_loops
+import startup_stops
 _exe = []
 LITS = ['']
 CLI_SOURCES = ['tests/objects/cli.cpp', 'src/game/near.cpp', 'src/game/far.cpp']
@@ -111,6 +114,7 @@ class _Original:
         self.hook = startup_hook.HookOps(self)
         self.code = startup_code.CodeOps(self)
         self.loops = startup_loops.LoopsOps(self, 4)
+        self.stops = startup_stops.StopsOps(self)
 
     def begin(self):
         self.start += 0
@@ -128,6 +132,8 @@ class _Original:
             return self.code.op(kind, rest)
         if kind in startup_loops.OPS:
             return self.loops.op(kind, rest)
+        if kind in startup_stops.OPS:
+            return self.stops.op(kind, rest)
         return 0
 
 
@@ -281,6 +287,30 @@ class CodeOps:
     def op(self, kind, rest):
         return self.seen
 ''',
+    # one that stops, and answers, what no test comes to: its test runs four words from 0x00440000 on
+    'tests/objects/startup_stops.py': '''OPS = {'stops'}
+STOPS = (0x00100010, 0x00100020)
+ONE = 0x00100030
+
+
+class StopsOps:
+    def __init__(self, orig):
+        from arm_original import UC_HOOK_CODE
+        self.orig, self.seen = orig, 0
+        for at in STOPS:
+            orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._stop, None, at, at))
+        orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._answer, None, ONE, ONE))
+
+    def _stop(self, uc, pc, size, user):
+        self.seen += 1
+
+    def _answer(self, uc, pc, size, user):
+        self.seen += 2
+
+    def op(self, kind, rest):
+        self.orig.uc.run(0x00440000, 16)
+        return rest
+''',
     # one that works out its tables as it is imported and sets itself up in more than one way, all its own
     'tests/objects/names.txt': '1 2\n',
     'tests/objects/watch.py': '''class Watch:
@@ -346,7 +376,7 @@ int main() {
         else if (!strcmp(word, "far")) printf("%d\\n", far_(n));
         else if (!strcmp(word, "shape")) { printf("%d\\n", (int)sizeof(Shape)); }
         else if (!strcmp(word, "stop")) { printf("%d\\n", 0x00100000); fflush(stdout); fprintf(stderr, "0x%08X is not ported yet", 0x00100000); return 90; }
-        else if (!strcmp(word, "hook")) printf("%d\\n", n);
+        else if (!strcmp(word, "hook") || !strcmp(word, "stops")) printf("%d\\n", n);
         else if (!strcmp(word, "loops")) printf("%d\\n", n + 8);
         SPARE
     }
@@ -426,6 +456,7 @@ BODIES = {
     't_ten': "startup_run.run(c, 'a run', [((), ['far 3'])])",
     't_hook': "startup_run.run(c, 'a run', [((), ['hook 5'])])",
     't_loops': "startup_run.run(c, 'a run', [((), ['loops 5'])])",
+    't_stops': "startup_run.run(c, 'a run', [((), ['stops 5'])])",
     't_stopped': "startup_run.run(c, 'a run', [((), ['near 1', 'stop 0', 'near 5'])])",
     't_leaf': "leaf_run.run(c, 0, 'far', [], [1, 2], theirs=lambda x: x * 10)",
     't_leaf2': "leaf_run.run(c, 0, 'far', [], [2, 3], theirs=lambda x: x * 10)",
@@ -440,7 +471,111 @@ BODIES = {
 }
 
 
+def hooks_selftest(check):
+    """Which hook statements of a constructor count, by the names Helpers gives a run that passed 0x00440000 to 0x0044000F."""
+    stops, text = 'tests/objects/startup_stops.py', FILES['tests/objects/startup_stops.py']
+    start = 'tests/objects/startup_run.py'
+    ran = {'functions': {start: ['_Original.__init__', '_Original.op', 'run'], stops: ['StopsOps.__init__', 'StopsOps.op']}, 'ops': ['stops'],
+           'passed': test_helpers.pack_ranges([0x00440000 >> 2, 0x00440010 >> 2])}
+
+    def name(new, by=test_helpers.BY, ran=ran, more={}):
+        files = dict(FILES, **{stops: new}, **more)
+        ops = {m: [m[8:]] for m in ('startup_near', 'startup_far', 'startup_hook', 'startup_code', 'startup_loops', 'startup_stops')}
+        read = lambda f: files[f].encode() if f in files else None
+        helpers = test_helpers.Helpers(read, ops, follow=True, hooks={'startup_stops': [], 'startup_code': []} if 'passed' in ran else None)
+        found = helpers.followed({f for f in files if f.startswith('tests/objects/') and f.endswith('.py')} | set(more), {'stops'}, ran,
+                                 lambda f: test_helpers.sha(files[f]), by)
+        return found and found[0]
+
+    def put(a, b, source=text):
+        assert a in source, a
+        return source.replace(a, b)
+    loop = '        for at in STOPS:\n            orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._stop, None, at, at))\n'
+    one = '        orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._answer, None, ONE, ONE))\n'
+    assert loop in text and one in text
+    is_ = name(text)
+    none = name(put(loop, '', put(one, '')))
+    check('hooks: those no run came to count as if they were not there', is_ == none and is_)
+    for what, new in (
+            ('an address in the list, added', put('0x00100020)', '0x00100020, 0x00100040)')), ('one taken out', put(', 0x00100020)', ',)')),
+            ('the whole statement taken out', put(one, '')), ('another address', put('ONE = 0x00100030', 'ONE = 0x00100034')),
+            ('a list put together', put('in STOPS', 'in STOPS + (ONE, 0x00100050)')),
+            ('constants made from others', put('ONE = 0x00100030', 'TWO = 0x00100000\nONE = TWO + 0x34')),
+            ('two given at once', put('ONE = 0x00100030', 'ONE, TWO = 0x00100034, 0x00100038')),
+            ('a method of the runner', put('self._stop, None', 'orig._not_ported, None')),
+            ('a second loop with the same variable', put(loop, loop + loop.replace('STOPS', '(ONE, 0x00100060)'))),
+            # the edges of the block it passed
+            ('the word before the block', put('ONE = 0x00100030', 'ONE = 0x0043FFFC')), ('the word after it', put('ONE = 0x00100030', 'ONE = 0x00440010')),
+            ('a range that ends just before it', put('None, ONE, ONE', 'None, ONE, 0x0043FFFF')), ('one that begins just after it', put('None, ONE, ONE', 'None, 0x00440010, 0x00450000'))):
+        check('hooks: not come to: ' + what, name(new) == is_)
+    came = {what: name(new) for what, new in (
+        ('the block\'s first word', put('ONE = 0x00100030', 'ONE = 0x00440000')), ('its last', put('ONE = 0x00100030', 'ONE = 0x0044000C')),
+        ('its last byte', put('ONE = 0x00100030', 'ONE = 0x0044000F')),
+        ('a range that ends in its first word', put('None, ONE, ONE', 'None, ONE, 0x00440000')),
+        ('one that begins in its last', put('None, ONE, ONE', 'None, 0x0044000C, 0x00450000')), ('one all round it', put('None, ONE, ONE', 'None, ONE, 0x00450000')),
+        ('an address in the list', put('0x00100020)', '0x00100020, 0x00440004)')))}
+    for what, n in came.items():
+        check('hooks: come to: ' + what, n != is_)
+    check('hooks: each address come to has a name of its own', len(set(came.values())) == len(came))
+    there = put('ONE = 0x00100030', 'ONE = 0x00440000')
+    check('hooks: one come to counts with what it calls', name(there) != name(put('self._answer, None', 'self._stop, None', there)))
+    beside = put('0x00100020)', '0x00440004)')
+    check('hooks: the others of a list with one come to do not count', name(beside) == name(put('0x00100010, ', '0x00100010, 0x00100040, ', beside)) == name(put('0x00100010, ', '', beside).replace('4)', '4,)', 1)))
+    # every shape that goes on counting as it is written: a change that comes nowhere near the run gives another name
+    for what, new, a, b in (
+            ('a hook on every address', put('None, ONE, ONE', 'None, 1, 0'), 'None, 1, 0', 'None, 2, 0'),
+            ('one that begins past its end', put('None, ONE, ONE', 'None, 0x00500004, 0x00500000'), '0x00500004', '0x00500008'),
+            ('one on blocks', put('from arm_original import UC_HOOK_CODE', 'from arm_original import UC_HOOK_CODE, UC_HOOK_BLOCK', put('UC_HOOK_CODE, self._answer', 'UC_HOOK_BLOCK, self._answer')), 'ONE = 0x00100030', 'ONE = 0x00100034'),
+            ('a call for what it calls', put('self._answer, None', 'self._made(1), None'), 'ONE = 0x00100030', 'ONE = 0x00100034'),
+            ('a method of something else', put('self._answer, None', 'orig.loops.op, None'), 'ONE = 0x00100030', 'ONE = 0x00100034'),
+            ('a function without a name', put('self._answer, None', 'lambda *a: 0, None'), 'ONE = 0x00100030', 'ONE = 0x00100034'),
+            ('something handed to it', put('self._answer, None', 'self._answer, self'), 'ONE = 0x00100030', 'ONE = 0x00100034'),
+            ('a constant given twice', put('ONE = 0x00100030', 'ONE = 0x00100030\nif OPS:\n    ONE = 0x00440000'), 'ONE = 0x00100030', 'ONE = 0x00100034'),
+            ('one a function gives again', text + '\n\ndef other():\n    global ONE\n    ONE = 0x00440000\n', 'ONE = 0x00100030', 'ONE = 0x00100034'),
+            ('one added to', put('ONE = 0x00100030', 'ONE = 0x00100030\nONE += 4'), 'ONE = 0x00100030', 'ONE = 0x00100034'),
+            ('one that a name of the constructor hides', put('        self.orig, self.seen = orig, 0\n', '        self.orig, self.seen = orig, 0\n        ONE = orig.start\n'), 'ONE = 0x00100030', 'ONE = 0x00100034'),
+            ('one that is imported', put('ONE = 0x00100030', 'import startup_side as ONE\nTWO = 1'), 'None, ONE, ONE', 'None, ONE, ONE + 4'),
+            ('one an import gives again', put('ONE = 0x00100030', 'ONE = 0x00100030\nfrom startup_side import ONE'), 'ONE = 0x00100030', 'ONE = 0x00100034'),
+            ('one of another module', put('None, ONE, ONE', 'None, startup_side.ONE, startup_side.ONE'), 'startup_side.ONE, startup_side.ONE', 'startup_side.TWO, startup_side.TWO'),
+            ('a list that can change', put('STOPS = (0x00100010, 0x00100020)', 'STOPS = [0x00100010, 0x00100020]'), '0x00100020]', '0x00100024]'),
+            ('a list worked out by a call', put('in STOPS', 'in sorted(STOPS)'), '0x00100020)', '0x00100024)'),
+            ('a loop that does more', put(loop, loop + '            self.seen += 0\n'), '0x00100020)', '0x00100024)'),
+            ('a loop with an else', put(loop, loop + '        else:\n            self.seen = 0\n'), '0x00100020)', '0x00100024)'),
+            ('a loop whose variable is read later', put(loop, loop + '        self.last = at\n'), '0x00100020)', '0x00100024)'),
+            ('one read in the next loop\'s list', put(loop, loop + '        for at in (at, 0):\n            self.seen = at\n'), '0x00100020)', '0x00100024)'),
+            ('a statement under an if', put(one, '        if orig:\n    ' + one), 'ONE = 0x00100030', 'ONE = 0x00100034'),
+            ('one whose handle is kept', put(one, '        self.h = orig.uc.hook_add(UC_HOOK_CODE, self._answer, None, ONE, ONE)\n'), 'ONE = 0x00100030', 'ONE = 0x00100034'),
+            ('one put on another\'s emulator', put(one, one.replace('orig.uc.hook_add', 'self.uc.hook_add')), 'ONE = 0x00100030', 'ONE = 0x00100034'),
+            ('a runner that is something else by then', put('        self.orig, self.seen = orig, 0\n', '        self.orig, self.seen = orig, 0\n        orig = self.orig\n'), 'ONE = 0x00100030', 'ONE = 0x00100034'),
+            ('a UC_HOOK_CODE of its own', put('        from arm_original import UC_HOOK_CODE\n', '        UC_HOOK_CODE = 4\n'), 'ONE = 0x00100030', 'ONE = 0x00100034'),
+            ('a method that is a property', put('    def _answer(', '    @property\n    def _answer('), 'ONE = 0x00100030', 'ONE = 0x00100034'),
+            ('a file that takes names it does not spell out', text + '\n\ndef other():\n    return globals()\n', 'ONE = 0x00100030', 'ONE = 0x00100034')):
+        check('hooks: counts as it is written: ' + what, name(new) != name(put(a, b, new)) and name(new))
+    # what another file does to it
+    def with_side(line):
+        return lambda new: name(new, more={'tests/objects/startup_side.py': FILES['tests/objects/startup_side.py'] + '\n\ndef reach(x, o):\n    ' + line + '\n'})
+    moved = put('ONE = 0x00100030', 'ONE = 0x00100034')
+    check('hooks: and so does it when nothing else is done there', with_side('return x')(text) == with_side('return x')(moved))
+    for what, line in (('goes through the hooks', 'for h in o.hooks: x(h)'), ('asks whether there are any', 'return not o.hooks'), ('adds one', 'o.hooks.append(x)'),
+                       ('has a list of its own', 'self = x; self.hooks = []; return self.hooks[0]'), ('calls something of that name', 'return x.hooks(o)')):
+        check('hooks: counts by its addresses when a file ' + what, with_side(line)(text) == with_side(line)(moved))
+    for what, line in (('sets the constant', 'x.ONE = 0x00440000'), ('sets it by its name', "setattr(x, 'ONE', 0x00440000)"), ('sets a member by a name worked out', 'setattr(x, o, 1)'),
+                       ('takes a hook by its position', 'return o.hooks[-1]'), ('counts the hooks', 'return len(o.hooks)'), ('takes one off the list', 'o.hooks.pop()'),
+                       ('gives the list another name', 'h = o.hooks; return h[0]'), ('hands the list back', 'return o.hooks'), ('puts the list in a tuple', 'return (x, o.hooks)'),
+                       ('gives the list by its name', "return getattr(o, 'hooks')"), ('makes a list of the hooks', 'return [h for h in o.hooks]'), ('puts another list there', 'o.hooks = x'),
+                       ('changes a module\'s names', 'x.__dict__.update(ONE=0x00440000)')):
+        check('hooks: counts as it is written when a file ' + what, with_side(line)(text) != with_side(line)(moved))
+    for what, line, same in (('keeps the hooks and puts them back', 'x.put_back(self.hooks); return set(self.hooks)', True), ('takes one of its hooks', 'return self.hooks[0]', False)):
+        runner = {start: FILES[start] + '\n\ndef snapshot(self, x):\n    ' + line + '\n'}
+        check('hooks: the runner itself %s' % what, (name(text, more=runner) == name(moved, more=runner)) == same)
+    # what a run passed is not known, or the row is from before
+    unknown = {k: v for k, v in ran.items() if k != 'passed'}
+    check('hooks: all count when what the run passed is not known', name(text, ran=unknown) != name(moved, ran=unknown))
+    check('hooks: and for a pass named by the first rule', name(text, by=1) != name(moved, by=1))
+
+
 def selftest(tmp, check):
+    hooks_selftest(check)
     if not shutil.which(os.environ.get('CXX') or 'c++'):
         print('     (no C++ compiler: the answers rule is not checked)')
         return
@@ -519,7 +654,7 @@ def selftest(tmp, check):
     back()
     check('answers: the code put back is passed again, without building', names() == set() and 'building' not in said[0], said[0])
     near, far = {'t_near', 't_stopped', 't_draws', 't_again'}, {'t_far', 't_ten'}
-    started = near | far | {'t_hook', 't_loops'}
+    started = near | far | {'t_hook', 't_loops', 't_stops'}
     for what, f, a, b, want in (
             ('function', 'src/game/near.cpp', 'n + step()', 'n + step() + 1', near),
             ('inline function', 'src/game/near.h', 'return 1', 'return 2', near),
@@ -680,13 +815,13 @@ class DummyOps:
                          capture_output=True, text=True, env=dict(env, **was)).stdout
     new_answers.write_text(text)
     check('carry-rule: a pass whose answers are others when the new rule asks is not carried', 't_loops: not carried: our program answers otherwise' in dry and
-          dry.count('answers otherwise') == 1 + dry.count('1 our program answers otherwise') and '%d carried' % len(far | {'t_hook', 't_leaf'}) in dry, dry)
+          dry.count('answers otherwise') == 1 + dry.count('1 our program answers otherwise') and '%d carried' % len(far | {'t_hook', 't_stops', 't_leaf'}) in dry, dry)
     carried = subprocess.run([sys.executable, str(tmp / 'answers-new/tools/test_ledger.py'), 'carry-rule', '--at', str(root), '--reason', 'the rule'],
                              capture_output=True, text=True, env=dict(env, **was)).stdout
     stale()
     old_rule()
     check('carry-rule: a pass by another rule\'s name for what counts is one by this rule\'s, and only a pass', names(**was) & (started | {'t_leaf'}) == near and
-          '%d carried' % len(far | {'t_hook', 't_loops', 't_leaf'}) in carried and '%d no pass there' % (len(near) + 1) in carried, carried + said[0])
+          '%d carried' % len(far | {'t_hook', 't_loops', 't_stops', 't_leaf'}) in carried and '%d no pass there' % (len(near) + 1) in carried, carried + said[0])
     back = edit(loops, 'self.seen = 0', 'self.seen = 0 * 1')
     check('carry-rule: and a change since then makes the tests that use it due', names(**was) & (started | {'t_leaf'}) == near | {'t_loops'}, said[0])
     back()
@@ -737,6 +872,38 @@ class DummyOps:
         why = due()
         check('answers: ' + what, set(why) - files == want and all(why_ in why[t] for t in want), said[0])
         back()
+    # the stops and the hooks of a helper that the test uses
+    helper = 'tests/objects/startup_stops.py'
+    changes = (
+        ('a stop added where its run did not come leaves a test passed', '0x00100020)', '0x00100020, 0x00100040)', set()),
+        ('one taken out there, too', ', 0x00100020)', ',)', set()),
+        ('a stop added where its run came reruns it', '0x00100020)', '0x00100020, 0x00440008)', {'t_stops'}))
+    for what, a, b, want in changes:
+        back = edit(helper, a, b)
+        check('answers: ' + what, names() - files == want, said[0])
+        back()
+    first = edit(helper, 'STOPS = (0x00100010, 0x00100020)', 'STOPS = (0x00100010, 0x0044000C)')
+    with_it = {'ALBW_TEST_LEDGER': str(tmp / 'answers-with-it.jsonl')}   # the passes made without it would stand again
+    tool('run', '--tests', 't_stops', '--reason', 'with a hook it comes to', **with_it)
+    check('answers: and is then passed with it', 't_stops' not in names(**with_it), said[0])
+    also = edit(helper, '(0x00100010, 0x0044000C)', '(0x00100010,)')
+    check('answers: a stop taken out where its run came reruns it', 't_stops' in names(**with_it), said[0])
+    also()
+    also = edit(helper, '(0x00100010, 0x0044000C)', '(0x0044000C,)')
+    check('answers: and one taken out beside it, where it did not come, leaves it passed', 't_stops' not in names(**with_it), said[0])
+    also()
+    first()
+    # passes named by the first rule: they stand by it, and what it counted still makes them due
+    from_before = {'ALBW_TEST_LEDGER': str(tmp / 'answers-before.jsonl')}
+    back = edit('tools/test_helpers.py', 'BY = 2 ', 'BY = 1 ')
+    tool('run', '--tests', ','.join(sorted(started)), '--reason', 'by the first rule', **from_before)
+    back()
+    before = Path(from_before['ALBW_TEST_LEDGER'])
+    before.write_text(''.join(json.dumps({k: v for k, v in json.loads(l).items() if k != 'by'}) + '\n' for l in before.read_text().splitlines()))
+    check('answers: a pass from before the rule had a number stands', names(**from_before) & started == set(), said[0])
+    back = edit(helper, *changes[0][1:3])
+    check('answers: and is judged by the rule of then', names(**from_before) & started == {'t_stops'}, said[0])
+    back()
     # a list from before runs noted what they passed
     old = edit('tools/test_answers.py', ', passed=pack_ranges(passed.ranges())', '')
     without = {'ALBW_TEST_LEDGER': str(tmp / 'answers-without.jsonl')}
@@ -818,7 +985,7 @@ class DummyOps:
         subprocess.run(['git', '-C', str(root)] + c, check=True, capture_output=True)
     n = len(old.read_text().splitlines())
     r = tool('carry-answers', '--reason', 'the rule', '--dry-run', ALBW_TEST_LEDGER=str(old))
-    check('carry-answers: a dry run counts and writes nothing', '6 carried' in r.stdout and '2 its numbers depended' in r.stdout and len(old.read_text().splitlines()) == n, said[0])
+    check('carry-answers: a dry run counts and writes nothing', '7 carried' in r.stdout and '2 its numbers depended' in r.stdout and len(old.read_text().splitlines()) == n, said[0])
     r = tool('carry-answers', ALBW_TEST_LEDGER=str(old))
     check('carry-answers: needs a reason', r.returncode == 2, said[0])
     other = tmp / 'answers-tool'

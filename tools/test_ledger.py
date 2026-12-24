@@ -321,7 +321,7 @@ class Judge:
         for t in rule.recorded:
             if not same[t]:
                 self.why[t] = 'no pass yet that counts by answers' if not passed[t] else 'the original\'s side changed' + (
-                    ', in what it ran' if self.told.get((t, passed[t][-1].get('ran'))) else ' (its last pass has no list of what it ran, so its files count)')
+                    ', in what it ran' if self.told.get((t, passed[t][-1].get('ran'), passed[t][-1].get('by', 1))) else ' (its last pass has no list of what it ran, so its files count)')
             if not answered.get(t):   # not asked (it is due whatever our program says), or our program did not build
                 self._give(t, None)
                 if t in answered:
@@ -358,10 +358,11 @@ class Judge:
         self.extra[t] = {'theirs': theirs, 'ours': ours, 'stops': self.stops_id,
                          'programs': {k: self.rule.keys[k] for k in sorted({k for k, _ in self.rule.recorded[t]['inputs']})}}
 
-    def followed(self, t, ran):
-        """The original's side with only what a run of the test ran (`ran`, or the name of a kept list), or None."""
+    def followed(self, t, ran, by=test_answers.BY):
+        """The original's side with only what a run of the test ran (`ran`, or the name of a kept list), or None. by: the number of
+        the rule that names it: a row keeps its own (none: 1), so a pass from before a change of the rule is judged as it was."""
         ran = self.rule.kept_ran(ran) if isinstance(ran, str) else ran
-        side = ran and self.rule.followed(t, ran)
+        side = ran and self.rule.followed(t, ran, by)
         return side and test_answers.sha(self.common + side)[:20]
 
     def same_theirs(self, t, r):
@@ -370,16 +371,16 @@ class Judge:
             return True
         if not r.get('ran') or not r.get('followed'):
             return False
-        key = t, r['ran']
+        key = t, r['ran'], r.get('by', 1)
         if key not in self.told:
-            self.told[key] = self.followed(t, r['ran'])
+            self.told[key] = self.followed(*key)
         return self.told[key] == r['followed']
 
     def ran_row(self, t):
         """What a result's row says of what the run ran."""
         ran = self.rule.ran(t) if t in self.extra else None
         side = ran and self.followed(t, ran)
-        return {'ran': self.rule.keep_ran(ran), 'followed': side} if side else {}
+        return {'ran': self.rule.keep_ran(ran), 'followed': side, 'by': test_answers.BY} if side else {}
 
     def last(self, t, theirs=None):
         """The last result on this code, or None; with `theirs`, on code with that original's side and our answers here."""
@@ -744,7 +745,7 @@ def carry(root, base, reason, repo, dry_run=False, allow=()):
             continue
         out.append({'test': name, 'repo': repo, 'fingerprint': new_fps[name], 'result': 'ok', 'time': now, 'commit': commit,
                     'carried': True, 'from': base, 'from_fingerprint': r['fingerprint'], 'reason': reason, 'allowed': differ,
-                    **judge.extra.get(name, {}), **({'ran': r['ran'], 'followed': judge.followed(name, r['ran'])} if name in judge.extra and r.get('ran') else {})})
+                    **judge.extra.get(name, {}), **({'ran': r['ran'], 'followed': judge.followed(name, r['ran']), 'by': test_answers.BY} if name in judge.extra and r.get('ran') else {})})
         counts['carried'] += 1
     old_tree.close()
     if not dry_run:
@@ -829,7 +830,7 @@ def carry_rule(root, reason, repo, dry_run=False):
             continue
         out.append({'test': t, 'repo': repo, 'fingerprint': judge.fps[t], 'result': 'ok', 'time': now, 'commit': commit, 'carried': True,
                     'from': r.get('commit'), 'from_fingerprint': r['fingerprint'], 'reason': reason, **judge.extra[t],
-                    **({'ran': r['ran'], 'followed': side} if side else {})})
+                    **({'ran': r['ran'], 'followed': side, 'by': test_answers.BY} if side else {})})
     if not dry_run:
         append_ledger(ledger_path(root), judge.stops_row(rows) + out)
     print('test_ledger: carry-rule at %s%s: %s' % (commit, ' (dry run: nothing written)' if dry_run else '',
