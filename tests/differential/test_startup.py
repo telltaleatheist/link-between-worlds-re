@@ -1860,9 +1860,14 @@ POPEN = 'popen 1 1 %x 0 0 0 0 0'   # the library's answers (startup_soundprep.py
 PLACED_FUNCTIONS = [(0x0014E670, 252), (0x0014F0F8, 1012), (0x00150A84, 508), (0x0019A014, 12), (0x0019A020, 540),
                     (0x0019A6DC, 156), (0x001DF624, 84), (0x001E02B4, 72), (0x00527794, 136), (0x00569834, 80),
                     (0x005881C8, 92)]
-PLACED_DATA = (_runs(0x0014E768, 0x0014E768) + _runs(0x0014F4D8, 0x0014F4E8) + _runs(0x00150C74, 0x00150C7C) +
-               _runs(0x0019A18C, 0x0019A198) + _runs(0x0019A238, 0x0019A238) + _runs(0x001DF674, 0x001DF674) + _runs(0x001E02F8, 0x001E02F8) +
-               _runs(0x00527818, 0x00527818))
+
+
+def _placed_data():   # a function: only the test that calls it counts it
+    return (_runs(0x0014E768, 0x0014E768) + _runs(0x0014F4D8, 0x0014F4E8) + _runs(0x00150C74, 0x00150C7C) +
+            _runs(0x0019A18C, 0x0019A198) + _runs(0x0019A238, 0x0019A238) + _runs(0x001DF674, 0x001DF674) + _runs(0x001E02F8, 0x001E02F8) +
+            _runs(0x00527818, 0x00527818))
+
+
 # The object's virtual setPosition writes nothing of the actor's, so the pointer read again after it is the one the
 # test before it saw (0x0014E6CC, 0x00150BD8). The entry 0x0019A020 took is not null where it asks again (0x0019A0EC,
 # 0x0019A114), and a value that is not above 0x15 is at most 0x15 (0x0019A188). A scan that found a string's end has
@@ -1974,7 +1979,7 @@ def placed_sounds(c):
     cases.append(w(o, 'pspoke count 0 1', plays('x'), stop(5, 0), 'pspoke count 0 0', 'psup 5 2',
                    'pspoke actor 0 1', ready('x'), 'pspoke actor 0 0'))
     startup_run.run(c, 'startup_placed_sounds', cases, waive=PLACED_WAIVE, functions=PLACED_FUNCTIONS,
-                    dead=PLACED_DATA)
+                    dead=_placed_data())
 
 
 @test('startup_sound_commands', sources=startup_run.SOURCES + ME)
