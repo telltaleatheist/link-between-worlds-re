@@ -12,7 +12,7 @@ others, so once the base is there many can be ported at once.
 <!-- actor_map: enemies -->
 | Of the enemies | Functions | Bytes | Matched upstream | Ported | Left | Labeled unknown |
 |---|---:|---:|---:|---:|---:|---:|
-| The base (stories B1 to B16) | 316 | 74,896 | 15,072 | 24,344 | 50,552 | 50,236 |
+| The base (stories B1 to B16) | 313 | 74,540 | 14,860 | 24,344 | 50,196 | 49,880 |
 | Shared by some enemies only | 484 | 109,888 | 34,656 | 1,312 | 108,576 | 20,368 |
 | One enemy maker's own | 3,765 | 923,488 | 272,520 | 8,152 | 915,336 | 279,816 |
 <!-- end -->
@@ -42,14 +42,14 @@ blasts enemies fire (part 4).
 | The enemies' base class | 145 | 34,512 | 6,400 | 17,776 | 14,236 | 20,276 |
 | The enemies' reactions to being hit | 134 | 34,300 | 4,840 | 4,796 | 9,664 | 24,636 |
 | The class of every actor | 13 | 1,100 | 564 | 740 | 164 | 936 |
-| The class of everything placed in a room | 79 | 14,400 | 7,656 | 10,296 | 1,324 | 12,668 |
+| The class of everything placed in a room | 79 | 14,400 | 7,656 | 10,376 | 1,324 | 12,668 |
 | One maker's own | 9,933 | 2,321,384 | 833,744 | 77,348 | 872,308 | 1,015,192 |
 | Shared by two makers or more | 2,602 | 552,476 | 217,464 | 30,960 | 183,036 | 245,580 |
-| The game's: used without any actor too | 10,432 | 2,373,314 | 597,164 | 1,158,886 | 45,892 | 1,352,818 |
+| The game's: used without any actor too | 10,432 | 2,373,314 | 597,164 | 1,169,426 | 45,892 | 1,352,818 |
 | Static initializers of the kinds' files | 388 | 228,376 | 133,232 | 0 | 15,128 | 175,000 |
 | The other static initializers | 842 | 213,384 | 107,896 | 57,976 | 0 | 163,688 |
 | Reached by nothing found: unknown | 1,509 | 67,926 | 44,916 | 17,248 | 3,636 | 54,804 |
-| **All** | 26,077 | 5,841,172 | 1,953,876 | 1,376,026 | 1,145,388 | 3,065,598 |
+| **All** | 26,077 | 5,841,172 | 1,953,876 | 1,386,646 | 1,145,388 | 3,065,598 |
 <!-- end -->
 
 The label "enemies" of docs/inventory.md is not the same set: part of it belongs to other actors, and much of the enemies'
@@ -314,13 +314,13 @@ for 16 frames, 2 when he stands or walks, 3 whatever he does but in his states 2
 | B8 | Which reaction a hit gives, and which way | 8 | 4,384 | 68 | 0 | 31 |
 | B9 | It dies and leaves something | 7 | 1,340 | 156 | 1,340 | 4 |
 | B10 | The object of the reactions is made | 5 | 4,768 | 444 | 4,428 | 92 |
-| B11 | Knocked back | 35 | 6,204 | 1,992 | 0 | 78 |
+| B11 | Knocked back | 33 | 5,992 | 1,780 | 0 | 78 |
 | B12 | Frozen, stunned, flattened and broken | 36 | 7,728 | 1,604 | 0 | 37 |
 | B13 | Falling and sinking | 7 | 4,128 | 112 | 0 | 0 |
 | B14 | Thrown up and coming back | 11 | 7,328 | 180 | 0 | 0 |
 | B15 | What the kinds ask of the base | 102 | 8,036 | 5,076 | 984 | 97 |
-| B16 | What the reactions share | 59 | 6,528 | 1,984 | 472 | 78 |
-|  | **Together** | 316 | 74,896 | 15,072 | 24,344 | 97 |
+| B16 | What the reactions share | 58 | 6,384 | 1,984 | 472 | 78 |
+|  | **Together** | 313 | 74,540 | 14,860 | 24,344 | 97 |
 <!-- end -->
 
 The bytes hold what each part needs from outside the class and isn't ported; a function is counted in the first story that
@@ -524,7 +524,7 @@ another actor or an event makes it. A kind on the base that isn't called Enemy h
 | Salamander | `0060692C` | 0x98C | 11 | 44 | 10,468 | 3,564 | 4 |  | 384 | 1 |  |
 | SandBoss | `00604A5C` | 0xB04 |  | 86 | 16,376 | 5,156 | 132 |  | 3,404 | 1 |  |
 | SandBossChild | `00608AC4` | 0x96C |  | 20 | 5,020 | 1,120 | 32 |  | 424 |  |  |
-| ShadowLink | `00606958` | 0x14EC |  | 793 | 162,124 | 54,388 | 2,880 |  | 10,600 | 5 |  |
+| ShadowLink | `00606958` | 0x14EC |  | 793 | 162,124 | 54,388 | 2,880 |  | 9,956 | 5 |  |
 | ShooterArrow, ShooterSpear, MoriblinShooterSpear, ShooterGreat | `00603A18` | 0x9E4 |  | 57 | 14,784 | 3,964 | 256 | 12,116 | 5,440 | 23 | K6 |
 | SoldierBomb | `00607594` | 0xA30 | 6 | 21 | 5,708 | 1,468 | 164 |  | 2,604 | 3 | K7 |
 | SoldierGreen, SoldierBlue, SoldierDagger, SoldierGreenSpear, SoldierRedSpear, MoriblinSword, MoriblinSpear, TarosBlue, TarosRed, SoldierGreat | `00603A44` | 0xA38 |  | 40 | 13,636 | 3,300 | 0 | 12,116 | 5,440 | 42 | K6 |
@@ -634,12 +634,12 @@ begin with actor/ in `src/game/`.
 | B8 | Which reaction a hit gives, and which way | 4,384 | 8 | 68 | enemy_react.cpp | every weapon and way of being hit | B1 | Opus |
 | B9 | It dies and leaves something | 0 | 0 | 0 | enemy_die.cpp | what it leaves for each table and each random number | B2 | Sonnet |
 | B10 | The object of the reactions is made | 340 | 2 | 340 | reactions.h, reactions.cpp | its bytes and its 33 states' names and functions | B1 | Opus |
-| B11 | Knocked back | 6,204 | 35 | 1,992 | reactions_blow.cpp | each function against the original's on made-up enemies | B10 | Opus |
+| B11 | Knocked back | 5,992 | 33 | 1,780 | reactions_blow.cpp | each function against the original's on made-up enemies | B10 | Opus |
 | B12 | Frozen, stunned, flattened and broken | 7,728 | 36 | 1,604 | reactions_held.cpp | each function against the original's on made-up enemies | B10 | Sonnet |
 | B13 | Falling and sinking | 4,128 | 7 | 112 | reactions_fall.cpp | holes, water, lava and sand from real rooms | B10 | Opus |
 | B14 | Thrown up and coming back | 7,328 | 11 | 180 | reactions_thrown.cpp | each function against the original's on made-up enemies | B10 | Opus |
 | B15 | What the kinds ask of the base | 7,052 | 70 | 4,268 | enemy_ask.cpp | each function against the original's on made-up enemies | B1 | Sonnet |
-| B16 | What the reactions share | 6,056 | 43 | 1,620 | reactions_shared.cpp | each function against the original's on made-up enemies | B10 | Sonnet |
+| B16 | What the reactions share | 5,912 | 42 | 1,620 | reactions_shared.cpp | each function against the original's on made-up enemies | B10 | Sonnet |
 | K1 | The snakes under the Sanctuary | 5,836 | 27 | 1,860 | rope | its states one by one, then a whole life in a room | B1, B3, B4, B7 | Opus |
 | K2 | The slimes under the Sanctuary | 4,856 | 20 | 1,972 | gooze | its states one by one, then a whole life in a room | as K1 | Opus |
 | K3 | The ghosts under the Sanctuary, with the other four (two stories) | 12,460 | 50 | 2,820 | poe | its states one by one, then a whole life in a room | as K1 | Opus |

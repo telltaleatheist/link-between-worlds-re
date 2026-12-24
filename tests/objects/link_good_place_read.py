@@ -33,6 +33,7 @@ INPUT, TELLER, CONTACTS, ROOM = AT, AT + 0x20, AT + 0x100, 60
 EDGE, KEEP, FITS, NONE, STAYS = 0x0034097C, 0x00341A34, 0x003418E0, 0x0053FC7C, 0x0053FF58
 CALLS = {0x00341D28: 'balls', 0x004A8030: 'line', 0x004A7620: 'ball'}
 MAP, STATES, WORLD, CONTACT_TABLE = 0x0070C8E0, 0x007111A8, 0x00709D28, 0x006F0F80
+MAKE_SWORD = 0x006542BC   # the machine's builder of the sword's action
 BASE, VTABLES = 0x002D5C70, {2: 0x006E0754, 6: 0x006E3038}   # what every action begins as, and the two kinds that are asked
 FIELDS = {'frames': (0x614, 0x44, 4), 'keeps': (0x614, 0xD0, 1), 'a160': ('action', 0x160, 4), 'a144': ('action', 0x144, 4)}
 FIELDS.update({'last' + c: (0, 0x368 + 4 * i, 4) for i, c in enumerate('xyz')})
@@ -130,9 +131,15 @@ class LinkGoodPlaceOps:
         elif verb == 'was':
             m = self._part(0x614)
             write(m + 0x42, struct.pack('<H', x(0)))
-            write(self._part('action'), bytes(0x1CC))
-            o.call(BASE, [self._part('action'), m + 0x4C])
-            put(self._part('action'), VTABLES[o.u8(STATES + 16 * x(0))])
+            kind, action = o.u8(STATES + 16 * x(0)), self._part('action')
+            if kind == 2:   # the sword's, made whole, and once: its target joins the heap
+                if u(action) != VTABLES[2]:
+                    write(action, bytes(0x1CC))
+                    o.course._in_heap(lambda: o.call(MAKE_SWORD, [m]))
+            else:
+                write(action, bytes(0x1CC))
+                o.call(BASE, [action, m + 0x4C])
+                put(action, VTABLES[kind])
         elif verb == 'number':
             stage = u(u(MAP) + 0x38)
             put(stage + 0x183C + 0x50C * struct.unpack('<H', o.o.read(stage + 0x15B40, 2))[0] + 0x3C0, x(0))

@@ -37,9 +37,6 @@ T& there(T* object, uint32_t at) {
 
 Queued* eventOf(sead::ListNode* node) { return static_cast<sead::TListNode<Queued>*>(node)->data; }
 
-// 0x002E3608: whether the effects of the group `i` go on.
-void letEffectsGoOn(effect::EffectHolder* effects, uint32_t i, bool on) { there(effects, 0x002E3614).uses[i].flag = on; }
-
 void stepCamera(PlayCamera* camera) {
     if (!camera) {   // the original looks at Link first
         CameraSubject subject;
@@ -135,12 +132,12 @@ void Object0070B728::step(Object0070B728* self) {
     // While one runs, the effects of the groups 0 and 2 stand still; those of 9 and 10 go on when Link has part in it.
     const bool none = o.m44 == nullptr;
     effect::EffectHolder* const effects = effect::EffectHolder::sInstance;
-    letEffectsGoOn(effects, 0, none);
-    letEffectsGoOn(effects, 2, none);
+    effect::EffectHolder::letGoOn(effects, 0, none);
+    effect::EffectHolder::letGoOn(effects, 2, none);
     const bool withLink =
         none || o.holds(Object00706E20::find(Object00706E20::sInstance, Object0070FB60::actorNumber(Object0070FB60::sInstance)), 0x004CDD48);
-    letEffectsGoOn(effects, 9, withLink);
-    letEffectsGoOn(effects, 10, withLink);
+    effect::EffectHolder::letGoOn(effects, 9, withLink);
+    effect::EffectHolder::letGoOn(effects, 10, withLink);
     if (o.m44)
         there(display::RenderSingleton::sInstance, 0x004CDDD4).m2C18[3] = 0;
 }

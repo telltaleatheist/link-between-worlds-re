@@ -227,11 +227,18 @@ struct EffectPlace {
 
 // An effect a link has started: its entry, and the number it had then; once the entry has another, the effect is over (8 bytes,
 // by value).
+struct EffectLink;
 struct EffectPlayed {
     PoolEntry40* entry = nullptr;
     uint32_t id = 0;
+    bool own() const;   // inlined: its entry is still its own
     void end() const;   // inlined: 0x00110848 with its entry while that is still its own
     void fadeOut() const;   // 0x004A3788: the same, but its emitters fade out though the effect is not an endless one
+    bool goes() const;  // 0x005811E8: it goes on: by its two flags, or by its set of emitters, still its own and with one alive
+    void place(const float matrix[12]) const;   // inlined: PoolEntry40::place while its entry is its own
+    void drop() const;  // inlined: it is over at once, and its emitters gone, while its entry is its own
+    // 0x00352128: an effect of that name now, in place of what it was, which is told to end; with no link, nothing.
+    void startIn(EffectLink* link, const char* name);
 };
 
 // A value a link has asked its owner for, and what goes on for it (0x10 bytes).

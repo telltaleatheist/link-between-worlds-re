@@ -71,7 +71,7 @@ bool StateMachine::staysPut() {
             return false;
         break;
     case 2:
-        if (const auto* const own = std::get_if<StandInAction<2>>(&there(slot, 0x0053FFA4)); own && own->m160 != 0)
+        if (const auto* const own = std::get_if<SwordAction>(&there(slot, 0x0053FFA4)); own && own->m160 != 0)
             return false;
         break;
     case 6:

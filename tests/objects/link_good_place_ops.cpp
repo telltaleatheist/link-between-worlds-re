@@ -60,7 +60,7 @@ void put(const std::string& name, uint32_t v) {
     else if (name == "keeps")
         p.m614->mBC[0xD0 - 0xBC] = uint8_t(v);
     else if (name == "a160")
-        std::get<StandInAction<2>>(*p.m614->slot).m160 = int32_t(v);
+        std::get<SwordAction>(*p.m614->slot).m160 = int32_t(v);
     else if (name == "a144")
         std::get<StandInAction<6>>(*p.m614->slot).m144 = int32_t(v);
     else if (name[0] == 'm' && name != "mcd" && name != "most" && linkMovePut(*p.m604, number(name.substr(1)), v))
@@ -154,8 +154,10 @@ bool linkGoodPlaceOp(const std::string& text, std::string& answer, std::string& 
             put(w[i], x(i + 1));
     } else if (verb == "was") {
         p.m614->current = int16_t(x(0));
-        new (p.m614->slot) ActionSlot;   // the one there goes without a word
-        p.m614->buildAction(kStates[x(0)].kind);
+        if (kStates[x(0)].kind != 2 || !std::holds_alternative<SwordAction>(*p.m614->slot)) {   // the sword's only once: its target joins the heap
+            new (p.m614->slot) ActionSlot;   // the one there goes without a word
+            p.m614->buildAction(kStates[x(0)].kind);
+        }
     } else if (verb == "number") {
         albw::StageObject& stage = *albw::Object0070C8E0::sInstance->stage;
         stage.rooms[stage.room].number = int32_t(x(0));

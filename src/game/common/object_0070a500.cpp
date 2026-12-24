@@ -90,9 +90,11 @@ void Object70A500::leave(Object70A500* self) {
 // 0x004A3734
 PoolEntry40::PoolEntry40() : set(nullptr), m28{0.0f, 0.0f, 0.0f, 1.0f}, m38(0), m3C(0) {}
 
+bool PoolEntry40::emits() const { return set && id == set->generation && set->liveEmitters > 0; }
+
 // 0x004A3700
 void PoolEntry40::letSetGo() {
-    if (set && id == set->generation && set->liveEmitters > 0)
+    if (emits())
         gEffectLinkParts.endSet(*set);
 }
 

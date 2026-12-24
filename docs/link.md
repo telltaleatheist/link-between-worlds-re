@@ -2366,9 +2366,8 @@ him by the stick and the buttons, and every call of a function that isn't ported
 | | walking, turning, stopping, slow steps, standing for long; along a wall, against it, in a corner | nothing more | | |
 | 2 | something before him that can be used (a pot) | `0x00361FA4` | 352 | at every step: his receiver's note of it. Then the thing's own slot +0x4C, `0x0052F888` for a pot's class, and +0x50, `0x001E4694`, once he does it |
 | 3 | the action button | kind 16, Grab | 3,444 | with nothing before him too: `0x002DCA80` (96), `0x002DBC50` (2,092), `0x002DC598` (1,256); then `0x004D80EC` (340), the way to what he takes |
-| 4 | the sword | kind 2 | 7,656 | `0x0032079C` (544), `0x0031E54C` (816), `0x0031F000` (6,044), `0x003209BC` (252) |
-| 5 | he falls off | kind 1, DamageFall | 8,200 | `0x00363A0C` (3,512), `0x00364A34` (4,688) |
-| 6 | he goes into deep water | kind 8 | 2,508 | `0x002DD468` (44), `0x002DD494` (28), `0x002DCAE4` (344), `0x002DCC3C` (2,092): the states of swimming |
+| 4 | he falls off | kind 1, DamageFall | 8,200 | `0x00363A0C` (3,512), `0x00364A34` (4,688) |
+| 5 | he goes into deep water | kind 8 | 2,508 | `0x002DD468` (44), `0x002DD494` (28), `0x002DCAE4` (344), `0x002DCC3C` (2,092): the states of swimming |
 
 **His items**, each on the first button:
 
@@ -2385,7 +2384,7 @@ him by the stick and the buttons, and every call of a function that isn't ported
 | 2, 0xC to 0xE, 0x11 to 0x16 | kind 23: `0x0038B670` (2,244), `0x0038C3F8` (6,808) |
 
 **The states of the ported kinds**, asked for with nothing told: 0x63 and 0x64 (stairs) stop at `0x004D80EC`.
-The kinds that aren't ported are 1, 2, 6, 7, 8, 9, 11, 15, 16, 17, 19, 22, 23 and 24 ("The 25 kinds" has their sizes). Of kind 20 the frame, `0x002D8484` (7,968), stops.
+The kinds that aren't ported are 1, 6, 7, 8, 9, 11, 15, 16, 17, 19, 22, 23 and 24 ("The 25 kinds" has their sizes). Of kind 20 the frame, `0x002D8484` (7,968), stops.
 
 **All that `gameHost` still stops at**, with its size:
 
@@ -2450,6 +2449,37 @@ What each does that its name doesn't say:
 - **The sounds stopped as the world scrolls** (`0x002DEFD8`): over 30 frames, all of those the pool's second list holds but the ones of the sound players 2, 3, 5, 6, 7 and 10.
 - **A picture filter that waits** (`0x002706E0`, the holder's +0x20) becomes the one that shows (+0x1C). Its color comes in over the frames given, 30 for a number below 0, but not under the holder's own filter while that covers the screen.
 - **One track of an animation** (`0x00568068`) is read with no slots, so nothing is kept from one frame to the next: the slit's own path (`0x0013346C`).
+
+### The sword
+
+Kind 2 (`src/game/player/action_sword.cpp`), 7,656 bytes with what it asks for besides. Its button is held or pressed as the pad's bit 1 says. How good his sword is goes
+from 0 to 3 here (`0x00537B48`), for the levels 2 to 5 of the item 0, and is 4 for any other.
+
+| state | what he does | ends |
+|---|---|---|
+| 0x2A, CutRF | a swing: his motion's 12 frames | as the motion is over, or two frames before it with the stick pushed; then SwordBrace with the button held, else standing or walking. The button pressed again starts the next from any frame past the first |
+| 0x2B, SwordBrace | draws the sword back, 8 frames | in SwordWalk |
+| 0x2C, SwordWalk | holds it before him and walks, turned to the nearest eighth of a turn | as the button is let go of: a spin when it was held for 45 frames, else standing or walking |
+| 0x2D, SwordCompete | what he holds has met something | with its motion, in SwordWalk; or in a swing, the button pressed |
+| 0x2E, SwordRolling | a spin, 49 frames | as a swing does, from 24 frames before its end |
+| 0x2F, SwordSpecialRolling | the great spin, 66 frames, when his things' +0x4E4 is 3 | the same, from 34 frames before its end |
+| 0x30, SwordDrinkPurple | drinks the purple potion; at frame 45 its blast goes off | with its motion |
+
+- **What it cuts with** is a cylinder, put anew at each step it cuts: for a swing and for the sword held, a little before his hand toward the sword's point (0.4 ahead with a sword that is 1 to 3 good, 0.275 with any other) and a quarter lower; for a
+  spin round the sword's point, 3 wide; for the great spin round himself, and it grows from step to step. A swing cuts from its first frame to 65 hundredths of it and 12 frames on, a spin from a tenth to seven tenths and 6 frames on.
+- **How hard it hits** is 4 times one more than how good the sword is. A spin hits twice as hard, the great spin four times; in rooms of the kinds 7 and 0x25 everything hits half as hard.
+- **At a wall** the sword shrinks: a line is drawn 1 ahead of his head, and while something hard stands there the model's scale goes, three tenths of the way a step, toward three tenths of its own. What it cuts with and the effect of the
+  swing shrink with it. The kinds of ground 0x11 and 0x13 don't count, nor what has bit 7 of the answer's +0x24.
+- **The beam** (`0x001DB784`) is asked for in a swing's first frame while his hearts are full: an actor of the kind 0x34, told how good the sword is, when that is not 0 and 31 steps are gone since the last.
+- **The blast** (`0x004CD1D8`) tells every enemy how strong it is and how far it reaches (40), and what they do about it is theirs (`0x004FAF00`, not ported). It is four times what a swing of his sword is, the item's level taken from 2 to 5;
+  half in those two kinds of room. Another caller, `0x00397D48`, gives it a strength and someone it is of: then Link within 40 of that one is hurt (`0x002920E8`), but while he is flat, or in a state nothing hurts him in. The great
+  spin is such a state for anything else, and not for this.
+- **What others do to him while it is out**, not ported: an enemy can push him back for 20 steps (`0x0031EDC4`, 512 bytes, through `0x002917AC` and `0x002917DC`; asked at 46 places). It gives him a speed (+0x180), and lets him fall
+  from an edge until the action is over (+0x155); in a spin he goes on turning if it says so (+0x158). `0x0031EFC4` (44, through `0x00291918`) asks for SwordCompete while the sword is held, and `0x0031EFF0` (16, through `0x00291F28`) sets
+  +0x157, which no state reads. The states here do all of their own part of it.
+
+How it was compared: `link_sword` runs each state from its start to its end on Link's own machine, in his house, with his effects made from a made-up file that has their names; `link_sword_blast` and `link_sword_told` run the blast. Not
+checked: how it looks and sounds.
 
 ### What stands elsewhere
 

@@ -21,9 +21,12 @@
 #include "game/enemies/reactions.h"
 #include "game/graphics/model_instance.h"
 #include "game/graphics/bch_model.h"
+#include "game/player/blast.h"
+#include "game/player/player_host.h"
 #include "life_ops.h"
 #include "link_made_ops.h"
 #include "made_player.h"
+#include "quiet_actor.h"
 #include "sound_image.h"
 
 namespace objtest {
@@ -572,6 +575,8 @@ bool enemyMadeOp(const std::string& text, std::string& answer, std::string& bloc
         const uint32_t v = x(2);
         switch (x(0)) {
         case 0x2D0: e->profile = nullptr; break;
+        case 0x2D7: e->m2D7 = uint8_t(v); break;
+        case 0x3D0: e->m3D0[0] = real(v); break;
         case 0x34C: e->effects.model = nullptr; break;
         case 0x38C: std::memcpy(e->m38C, &v, 4); break;
         case 0x390: std::memcpy(e->m390, &v, 4); break;
@@ -646,6 +651,17 @@ bool enemyMadeOp(const std::string& text, std::string& answer, std::string& bloc
         albw::Object00706E20::sInstance->begin[1] = e;
         e->m2CC = e->body->number = 0x00400001;
         e->record.room = int16_t(x(0));
+        return true;
+    }
+    if (verb == "blast") {   // so strong, of nobody (n), its own (m) or another's (o)
+        static albw::Actor& other = *::new QuietActor<>;
+        other.m3D0[0] = 1000.0f;
+        other.profile = albw::actorProfile(1);
+        albw::Object00706E20& actors = *albw::Object00706E20::sInstance;
+        actors.end = actors.begin + 2;   // up to where 'there' puts it, and first one that is no enemy
+        actors.begin[0] = &other;
+        albw::player::blast(albw::player::gameHost(), w[1] == "n" ? nullptr : w[1] == "m" ? e : &other, int32_t(x(0)));
+        actors.begin[0] = nullptr;
         return true;
     }
     if (verb == "list") {   // a list with so many entries, one of them its own and the others none

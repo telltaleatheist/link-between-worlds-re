@@ -19,12 +19,16 @@ from test_collision import ONE as TURN, words  # noqa: E402
 from test_collision_shapes import WIDE  # noqa: E402
 from test_link_frame import INF, NAN, NEG_INF, ONE, b, number  # noqa: E402
 from test_link_made import DRAWN, FILES, ME as MADE, NORMAL, WORLD, start  # noqa: E402
+from test_link_models import ITEMS  # noqa: E402
 
 ME = ['tests/differential/test_link_good_place.py', 'tests/differential/test_link_frame.py', 'tests/differential/test_startup.py',
       'tests/differential/test_collision.py', 'tests/differential/test_collision_shapes.py'] + MADE
 NEG, NEG_NAN, SNAN = 0x80000000, 0xFFC00000, 0x7F800001
 FIELD, HERE = 0x15B, 0x400001   # MapField, and the number of the one he stands on: the table's place 1
-READY = start() + DRAWN + FILES + ['lm on', 'lm make', 'mbb18 3 5'] + WORLD + ['lk make', 'lt on', 'lf on', 'lgp on', 'lt actor 1 %x 0 %x 0' % (HERE, FIELD)]
+MADE_UP, ON = start() + DRAWN + FILES + ['lm on', 'lm make', 'mbb18 3 5'], ['lt on', 'lf on', 'lgp on', 'lt actor 1 %x 0 %x 0' % (HERE, FIELD)]
+READY = MADE_UP + WORLD + ['lk make'] + ON
+# With his things made too, which the action of the sword asks for
+ARMED = MADE_UP + ['lm scene'] + ['lm level %x 1' % i for i in ITEMS] + ['lm items'] + WORLD + ['lk make', 'lh on'] + ON
 
 
 def bits(v):
@@ -88,15 +92,19 @@ def put_back(r):
     return ops
 
 
+def acting(states):
+    """Whether what his action counts in a state keeps him where he is: the sword's action, or the hammer's."""
+    return [op for state in states for v in (0, 1, 0x100, 0x80000000)
+            for op in ['lgp was %x' % state, put(**{('a160' if state < 0x37 else 'a144'): v}), 'lgp stays'] + edge(ALL, state=state, pairx=0, pairz=0)]
+
+
 def states(r):
     """What his machine says in each state."""
     ops = []
     for state in range(0xB2):
         ops += [put(**{**PLAIN, 'state': state})] + ['lgp none'] if state != 0x62 else []
         ops += [put(**{**PLAIN, 'state': state, 'groundis': 0x80, 'groundkind': 0xC}), 'lgp none', 'lgp stays']
-    for state in (0x2A, 0x2B, 0x30, 0x37, 0x39):
-        for v in (0, 1, 0x100, 0x80000000):
-            ops += ['lgp was %x' % state, put(**{('a160' if state < 0x37 else 'a144'): v}), 'lgp stays'] + edge(ALL, state=state, pairx=0, pairz=0)
+    ops += acting((0x37, 0x39))
     ways = [dict(mcd=v) for v in (0, 1, 0x80)] + [dict(request=v) for v in (0xFFFE, 0xFFFF, 0, 0x7FFE)] + [dict(frames=v) for v in (0, 1, 2, 3, 0x80000000, 0xFFFFFFFF)]
     ways += [dict(groundis=a, groundkind=k) for a in (0x80, 0x7F, 0xFFFFFFFF) for k in (0xC, 0xB, 0x4C)]
     for how in ways:
@@ -269,13 +277,14 @@ def group(name):
     return [(NORMAL, READY + GROUPS[name](random.Random(482)), None)]
 
 
-def run(c, name, names, more=(), **how):
-    startup_run.run(c, name, [x for n in names for x in group(n)] + list(more), start=READY, **{'functions': (), **how})
+def run(c, name, names, more=(), start=READY, **how):
+    startup_run.run(c, name, [x for n in names for x in group(n)] + list(more), start=start, **{'functions': (), **how})
 
 
 @test('link_good_place', sources=startup_run.SOURCES + ME)
 def link_good_place(c):
-    run(c, 'link_good_place', ('put_back', 'states', 'whether', 'around'), functions=SEEN, dead=DEAD)
+    run(c, 'link_good_place', ('put_back', 'states', 'whether', 'around'), [(NORMAL, ARMED + acting((0x2A, 0x2B, 0x30)), None)], [READY, ARMED],
+        functions=SEEN, dead=DEAD)
 
 
 @test('link_good_place_kept', sources=startup_run.SOURCES + ME)

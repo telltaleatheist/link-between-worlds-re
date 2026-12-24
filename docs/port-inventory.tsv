@@ -1958,7 +1958,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00120A64	224	unmatched		unknown	no evidence						
 00120B44	20	honest	src/work7/gpt15/func_00120B44.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::flagBit	startup_sound_commands		free		
 00120B58	208	honest	src/work8/lead/matched_1020/00120B58.cpp	unknown	no evidence				layout		
-00120C28	216	honest	src/work8/lead/matched_1020/00120C28.cpp	unknown	no evidence				layout		
+00120C28	216	honest	src/work8/lead/matched_1020/00120C28.cpp	unknown	no evidence	src/game/player/blast.cpp albw::player::tell	link_sword_told		layout		
 00120D00	336	honest	src/work8/fam_rtti2/func_00120D00.cpp	unknown	no evidence				layout		
 00120E50	236	honest	src/work8/lead/matched_1020/00120E50_replace_audit_1210.cpp	unknown	no evidence				layout		
 00120F3C	128	unmatched		unknown	no evidence						
@@ -2693,7 +2693,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001509A4	124	unmatched		unknown	no evidence						
 00150A20	100	honest	src/work8/lead/matched_1020/00150A20.cpp	unknown	no evidence				layout		
 00150A84	508	honest	src/work8/lead/matched_1020/00150A84_replace_drafter_1211.cpp	unknown	no evidence	src/game/actor/placed_sound.cpp albw::Actor006F64F4::playSound	startup_placed_sounds		layout		
-00150C80	80	no_source		unknown	no evidence						
+00150C80	80	no_source		unknown	no evidence	src/game/actor/placed_sound.cpp albw::Actor006F64F4::playNumberedSound	link_sword				
 00150CD0	284	unmatched		unknown	no evidence						
 00150DEC	84	honest	src/work7/ds2/f_00150DEC.cpp	enemies	callers: all 2 callers are enemies				free		
 00150E40	608	unmatched		unknown	no evidence	src/game/actor/actor.cpp albw::Actor006F64F4::Actor006F64F4	actor_life,link_made				
@@ -4802,7 +4802,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001DB520	36	honest	src/work8/lead/matched_1020/001DB520_replace_prov1.cpp	unknown	no evidence	src/game/common/world_kind.cpp albw::Object00711010::dropKind	world_kind		layout		
 001DB544	112	honest	src/work5/agent6/func_001DB544.cpp	player	vtable: 1 labelled in its table(s) agree				layout		
 001DB5B4	464	honest	src/work5/agent6/func_001DB5B4.cpp	player	sandwich-wide: 15 unlabelled between 001DB544 and 001DBEE4	src/game/player/action_items.cpp albw::player::throwBoomerang	link_items_boomerang		layout		
-001DB784	208	honest	src/work5/agent6/func_001DB784.cpp	player	sandwich-wide: 15 unlabelled between 001DB544 and 001DBEE4				layout		
+001DB784	208	honest	src/work5/agent6/func_001DB784.cpp	player	sandwich-wide: 15 unlabelled between 001DB544 and 001DBEE4	src/game/player/action_sword.cpp albw::player::sendBeam	link_sword		layout		
 001DB854	40	unmatched		player	sandwich-wide: 15 unlabelled between 001DB544 and 001DBEE4						
 001DB87C	92	honest	src/work5/agent6/func_001DB87C.cpp	player	sandwich-wide: 15 unlabelled between 001DB544 and 001DBEE4				layout		
 001DB8D8	8	honest	src/work8/lead/matched_1020/001DB8D8.cpp	player	sandwich-wide: 15 unlabelled between 001DB544 and 001DBEE4	src/game/player/player_door.cpp albw::Object00711010::putLink	link_door,link_door_places,link_door_missing		layout		001DB8E0
@@ -7623,8 +7623,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00292064	32	honest	src/work7/gpt25/func_00292064.cpp	unknown	no evidence				layout		
 00292084	8	honest	src/work8/lead/matched_1020/00292084.cpp	unknown	no evidence				layout		0029208C
 0029208C	84	honest	src/work7/ds3/func_0029208C.cpp	unknown	no evidence				layout		
-002920E0	8	honest	src/work8/lead/matched_1020/002920E0.cpp	unknown	no evidence				layout		002920E8
-002920E8	156	honest	src/work8/lead/matched_1020/002920E8_replace_pragma1126.c	unknown	no evidence				layout		
+002920E0	8	honest	src/work8/lead/matched_1020/002920E0.cpp	unknown	no evidence	src/game/player/blast.cpp albw::player::blast	link_sword_blast		layout		002920E8
+002920E8	156	honest	src/work8/lead/matched_1020/002920E8_replace_pragma1126.c	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::hurt	link_sword_blast		layout		
 00292184	8	honest	src/work5/templater/gen/func_00292184.cpp	unknown	no evidence	src/work5/templater/gen/func_00292184.cpp (upstream source, built natively)	upstream_unknown_6		free		
 0029218C	496	unmatched		unknown	no evidence						
 0029237C	8	honest	src/work8/lead/matched_1020/0029237C.cpp	unknown	no evidence				layout		00292384
@@ -8770,7 +8770,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002D4388	4	honest	src/work7/ds7/hid_empty.cpp	actor-base	sandwich: 2 unlabelled between 002D433C and 002D4390	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2		free		
 002D438C	4	honest	src/work7/ds7/hid_empty.cpp	actor-base	sandwich: 2 unlabelled between 002D433C and 002D4390	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2		free		
 002D4390	12	honest	src/work5/templater/gen/func_002D4390.cpp	actor-base	actor-base: in 24 classes' vtables, player only by sandwich-wide	src/work5/templater/gen/func_002D4390.cpp (upstream source, built natively)	upstream_player_2		free		
-002D439C	44	honest	src/work7/gpt25/best/func_002D439C.cpp	actor-base	sandwich-wide: 25 unlabelled between 002D4390 and 002D57F8				layout		
+002D439C	44	honest	src/work7/gpt25/best/func_002D439C.cpp	actor-base	sandwich-wide: 25 unlabelled between 002D4390 and 002D57F8	src/game/player/action_sword.cpp albw::player::scaleModel	link_sword		layout		
 002D43C8	60	honest	src/work7/ds3/func_002D43C8.cpp	actor-base	sandwich-wide: 25 unlabelled between 002D4390 and 002D57F8	src/game/player/effect_slots.cpp albw::player::EffectSlot::EffectSlot	link_slots_joint,link_slots_levels,link_slots_arrow,link_slots_anim,link_slots_hook,link_slots_two_sets		layout		
 002D4404	48	honest	src/work7/gpt25/best/func_002D4404.cpp	actor-base	sandwich-wide: 25 unlabelled between 002D4390 and 002D57F8	src/game/player/player.cpp albw::player::ButtonSlot::setUp	link_made		free		
 002D4434	44	honest	src/work7/gpt17/func_002D4434.cpp	actor-base	sandwich-wide: 25 unlabelled between 002D4390 and 002D57F8	src/game/player/player_door.cpp albw::player::ButtonSlot::check	link_door_places		layout		
@@ -8976,7 +8976,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002E2F78	868	unmatched		unknown	no evidence	src/game/effect/effect_holder.cpp EffectHolder::setUp	startup_effect_holder				
 002E32DC	440	unmatched		unknown	no evidence	src/game/effect/effect_holder.cpp EffectHolder::start	startup_render_setup				
 002E3494	372	unmatched		unknown	no evidence	src/game/effect/effect_holder.cpp albw::effect::EffectHolder::prepareKind	world_kind				
-002E3608	20	honest	src/work7/gpt17/func_002E3608.cpp	unknown	no evidence	src/work7/gpt17/func_002E3608.cpp (upstream source, built natively)	upstream_unknown_8		free		
+002E3608	20	honest	src/work7/gpt17/func_002E3608.cpp	unknown	no evidence	src/game/effect/effect_holder.cpp albw::effect::EffectHolder::letGoOn	link_sword		free		
 002E361C	708	unmatched		unknown	no evidence	src/game/effect/effect_holder.cpp albw::effect::wrapRoundScreen	startup_effect_draw				
 002E38E0	176	honest	src/work8/lead/matched_1020/002E38E0.cpp	unknown	no evidence	src/game/effect/effect_holder.cpp EffectHolder::createInstance	startup_effect_holder		layout		
 002E3990	36	honest	src/work7/ds7/hid/f3cmp_b.cpp	unknown	no evidence	src/game/effect/effect_holder.cpp albw::effect::compareDepth (inlined)	startup_calc_input,startup_effect_draw		free		
@@ -9769,17 +9769,17 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0031E324	440	unmatched		unknown	no evidence	src/game/player/player_frame.cpp albw::player::PlayerPart5FC::step	link_frame_stick,link_frame				
 0031E4DC	108	unmatched		unknown	no evidence	src/game/player/player_parts.cpp albw::player::PlayerPart5FC::PlayerPart5FC	link_player_parts				
 0031E548	4	honest	src/work8/audit_reloc/fix/src/0031E548.cpp	unknown	no evidence				free		
-0031E54C	816	unmatched		player	string: SE_PL_Sword_SWING_360 (2)						
-0031E87C	92	honest	src/work8/lead/matched_1020/0031E87C_replace_tools3d_1127.cpp	player	sandwich: 7 unlabelled between 0031E54C and 0031F000				layout		
-0031E8D8	208	unmatched		player	sandwich: 7 unlabelled between 0031E54C and 0031F000						
-0031E9A8	504	unmatched		player	sandwich: 7 unlabelled between 0031E54C and 0031F000						
+0031E54C	816	unmatched		player	string: SE_PL_Sword_SWING_360 (2)	src/game/player/action_sword.cpp albw::player::SwordAction::enter	link_sword				
+0031E87C	92	honest	src/work8/lead/matched_1020/0031E87C_replace_tools3d_1127.cpp	player	sandwich: 7 unlabelled between 0031E54C and 0031F000	src/game/player/action_sword.cpp albw::player::SwordAction::cut	link_sword		layout		
+0031E8D8	208	unmatched		player	sandwich: 7 unlabelled between 0031E54C and 0031F000	src/game/player/action_sword.cpp albw::player::SwordAction::placeCharge	link_sword				
+0031E9A8	504	unmatched		player	sandwich: 7 unlabelled between 0031E54C and 0031F000	src/game/player/action_sword.cpp albw::player::SwordAction::placeSwing	link_sword				
 0031EBA0	548	unmatched		player	sandwich: 7 unlabelled between 0031E54C and 0031F000	src/game/player/sword_hit.cpp albw::player::SwordAction::touches	sword_hit				
 0031EDC4	512	unmatched		player	sandwich: 7 unlabelled between 0031E54C and 0031F000						
 0031EFC4	44	honest	src/work7/gpt25/best/func_0031EFC4.cpp	player	sandwich: 7 unlabelled between 0031E54C and 0031F000				layout		
 0031EFF0	16	honest	src/work7/gpt17/func_0031EFF0.cpp	player	sandwich: 7 unlabelled between 0031E54C and 0031F000	src/work7/gpt17/func_0031EFF0.cpp (upstream source, built natively)	upstream_player_2		free		
-0031F000	6044	unmatched		player	string: SE_PL_Sword_POWER_CHARGE_FIN_Lv2 (3)						
-0032079C	544	unmatched		unknown	no evidence						
-003209BC	252	honest	src/work8/lead/matched_1020/003209BC_replace_pragma1126.c	unknown	no evidence				casts		
+0031F000	6044	unmatched		player	string: SE_PL_Sword_POWER_CHARGE_FIN_Lv2 (3)	src/game/player/action_sword.cpp albw::player::SwordAction::frame	link_sword				
+0032079C	544	unmatched		unknown	no evidence	src/game/player/action_sword.cpp albw::player::SwordAction::SwordAction	link_sword				
+003209BC	252	honest	src/work8/lead/matched_1020/003209BC_replace_pragma1126.c	unknown	no evidence	src/game/player/action_sword.cpp albw::player::SwordAction::~SwordAction	link_sword		casts		
 00320AB8	132	honest	src/work8/lead/matched_1020/00320AB8.cpp	unknown	no evidence				layout		
 00320B3C	56	honest	src/work7/ds7/hid/auto_00320b3c_0.cpp	unknown	no evidence	src/work7/ds7/hid/auto_00320b3c_0.cpp (upstream source, built natively); src/game/app/save_data.cpp albw::SaveEntry40::init	upstream_unknown_8,startup_save_data		free		
 00320B74	388	unmatched		unknown	no evidence	src/game/app/save_handout.cpp albw::SaveSlot::checkPlace	title_places				
@@ -10436,7 +10436,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00351FBC	4	honest	src/work8/audit_reloc/fix/src/00351FBC.cpp	unknown	no evidence				free		
 00351FC0	116	honest	src/work8/lead/matched_1020/00351FC0.c	unknown	no evidence				layout		
 00352034	244	unmatched		unknown	no evidence						
-00352128	112	honest	src/work8/sol2/variants/00352128_2.cpp	unknown	no evidence				layout		
+00352128	112	honest	src/work8/sol2/variants/00352128_2.cpp	unknown	no evidence	src/game/effect/effect_played.cpp albw::EffectPlayed::startIn	link_sword		layout		
 00352198	16	honest	src/work7/gpt18/func_00352198.cpp	unknown	no evidence	src/game/player/link_walk.cpp albw::player::groundState (inline)	link_walk_ground		free		
 003521A8	16	honest	src/work7/gpt18/func_003521A8.cpp	unknown	no evidence	src/game/player/link_models.cpp albw::player::Player::prepareKind (inlined)	link_kind		layout		
 003521B8	56	honest	src/work7/gpt18/func_003521B8.cpp	enemies	vtable: 7 labelled in its table(s) agree				free		003521F0
@@ -16705,7 +16705,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A27A4	132	unmatched		unknown	no evidence	src/game/effect/effect_links.cpp albw::EffectUser::EffectUser	effect_links				
 004A2828	268	unmatched		unknown	no evidence	src/game/effect/effect_played.cpp albw::PoolEntry40::giveColor	effect_entry				
 004A2934	1000	unmatched		unknown	no evidence	src/game/effect/effect_played.cpp albw::PoolEntry40::step	effect_entry				
-004A2D1C	144	unmatched		unknown	no evidence						
+004A2D1C	144	unmatched		unknown	no evidence	src/game/effect/effect_played.cpp albw::PoolEntry40::place	link_sword				
 004A2DAC	212	unmatched		unknown	no evidence						
 004A2E80	184	unmatched		unknown	no evidence						
 004A2F38	224	unmatched		unknown	no evidence	src/game/effect/effect_played.cpp albw::PoolEntry40::putAt	effect_put_at,sword_hit				
@@ -17315,7 +17315,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004CCFF0	16	honest	src/work5/templater/gen/func_004CCFF0.cpp	player	sandwich-wide: 16 unlabelled between 004CB9E8 and 004CD1D8	src/work5/templater/gen/func_004CCFF0.cpp (upstream source, built natively)	upstream_player_5		free		
 004CD000	148	unmatched		player	sandwich-wide: 16 unlabelled between 004CB9E8 and 004CD1D8	src/game/common/world_start.cpp albw::Object0070ADB0::createInstance	world_start				
 004CD094	324	unmatched		player	sandwich-wide: 16 unlabelled between 004CB9E8 and 004CD1D8						
-004CD1D8	564	unmatched		player	callers: all 2 callers are player						
+004CD1D8	564	unmatched		player	callers: all 2 callers are player	src/game/player/blast.cpp albw::player::blast	link_sword_blast,link_sword_told				
 004CD40C	80	honest	src/work8/nm3/f_004CD40C.cpp	unknown	no evidence	src/game/common/world_start.cpp albw::Object0070ADB0::deleteSingleton_	world_start		layout		
 004CD45C	112	honest	src/work8/lead/matched_1020/004CD45C.cpp	unknown	no evidence	src/game/common/world_start.cpp albw::Object0070ADB0::step	world_start		layout		
 004CD4CC	4	honest	src/work8/audit_reloc/fix/src/004CD4CC.cpp	unknown	no evidence	src/game/common/world_start.cpp albw::Object0070ADB0::deleteSingleton_	world_start		free		
@@ -17769,7 +17769,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004EBA20	12	honest	src/work5/templater/gen/func_004EBA20.cpp	player	sandwich: 7 unlabelled between 004EB78C and 004EBA34	src/work5/templater/gen/func_004EBA20.cpp (upstream source, built natively); src/game/player/action_wait.cpp albw::player::setSound7C	upstream_player_5, link_wait_act_button		free		
 004EBA2C	8	honest	src/work5/templater/gen/func_004EBA2C.cpp	player	sandwich: 7 unlabelled between 004EB78C and 004EBA34				layout		
 004EBA34	100	unmatched		player	string: SE_PL_SWORD_PUT_IN (1)	src/game/sound/link_sounds.cpp albw::sound::swordPutAway	link_steps_voice				
-004EBA98	144	unmatched		player	string: SE_PL_Sword_SWING (1)						
+004EBA98	144	unmatched		player	string: SE_PL_Sword_SWING (1)	src/game/sound/link_sounds.cpp albw::sound::swordSwung	link_sword				
 004EBB28	48	honest	src/work7/gpt28/func_004EBB28.cpp	player	sandwich: 1 unlabelled between 004EBA98 and 004EBB58	src/game/sound/sound_commands.cpp SoundSystem::playMusicRow	startup_sound_commands		layout		
 004EBB58	176	unmatched		player	string: SE_PL_LANDING (1)						
 004EBC08	8	honest	src/work5/templater/gen/func_004EBC08.cpp	player	sandwich: 2 unlabelled between 004EBB58 and 004EBD0C				layout		
@@ -19379,7 +19379,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0053E9BC	340	honest	src/work7/ds7/chain4base.cpp	unknown	no evidence				layout		
 0053EB10	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence				layout		
 0053ECB4	28	honest	src/work7/gpt20/func_0053ECB4.cpp	unknown	no evidence	src/game/player/hit_receiver.cpp albw::player::jointPlace (the matrix)	link_hit_shapes		layout		
-0053ECD0	28	honest	src/work7/gpt28/func_0053ECD0.cpp	unknown	no evidence				layout		
+0053ECD0	28	honest	src/work7/gpt28/func_0053ECD0.cpp	unknown	no evidence	src/game/player/action_sword.cpp albw::player::jointOf	link_sword		layout		
 0053ECEC	12	honest	src/work5/templater/gen/func_0053ECEC.cpp	unknown	no evidence	src/game/player/player_step.cpp albw::player::PlayerPart604::lookFree	link_step		layout		
 0053ECF8	28	honest	src/work7/gpt28/func_0053ECF8.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::jointPosition (the matrix)	startup_layout_wipe		layout		
 0053ED14	28	honest	src/work7/gpt20/func_0053ED14.cpp	unknown	no evidence	src/game/player/player_host.cpp albw::player::GameSlotHost	link_shown		layout		
@@ -19387,7 +19387,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0053ED3C	28	honest	src/work7/gpt28/func_0053ED3C.cpp	unknown	no evidence	src/game/player/player_host.cpp albw::player::GameSlotHost	link_shown		layout		
 0053ED58	28	honest	src/work7/gpt28/func_0053ED58.cpp	unknown	no evidence	src/game/player/player_host.cpp albw::player::GameSlotHost	link_shown		layout		
 0053ED74	28	honest	src/work7/gpt20/func_0053ED74.cpp	graphics-code	symbol: Mtx34* Model::getJointMtx() (m10->m24->m14 + m94*48)	src/game/player/player_host.cpp albw::player::GameSlotHost	link_shown		layout		
-0053ED90	28	honest	src/work7/gpt20/template_0053ED90_0.cpp	unknown	no evidence				layout		
+0053ED90	28	honest	src/work7/gpt20/template_0053ED90_0.cpp	unknown	no evidence	src/game/player/action_sword.cpp albw::player::jointOf	link_sword		layout		
 0053EDAC	16	honest	src/work5/templater/gen/func_0053EDAC.cpp	player	callers: all 9 callers are player	src/game/player/link_motion.cpp albw::player::LinkModel::Motion::lastFrame	link_asks_each		layout		
 0053EDBC	100	honest	src/work8/opus_tp2/func_0053EDBC.cpp	unknown	no evidence	src/game/player/link_motion.cpp LinkModel::Motion::ended	link_motion_choice		layout		
 0053EE20	16	honest	src/work5/templater/gen/func_0053EE20.cpp	player	callers: all 4 callers are player	src/game/player/link_walk.cpp albw::player::rateOf	link_scene_through_0,link_scene_through_1,link_scene_through_2,link_scene_through_3,link_scene_through_4,link_scene_through_5,link_scene_asked		layout		
@@ -19619,15 +19619,15 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005463EC	32	honest	src/work7/gpt21/func_005463EC.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item3Ready	link_buttons_gauge		free		
 0054640C	32	honest	src/work7/gpt21/func_0054640C.cpp	unknown	no evidence	src/game/player/player_buttons.cpp albw::player::item5Ready	link_buttons_gauge		free		
 0054642C	92	honest	src/work8/lead/matched_1020/0054642C.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlot::isType	link_slots_joint,link_slots_levels,link_slots_arrow,link_slots_anim,link_slots_hook,link_slots_two_sets		free		
-00546488	12	honest	src/work5/templater/gen/func_00546488.cpp	unknown	no evidence				layout		
+00546488	12	honest	src/work5/templater/gen/func_00546488.cpp	unknown	no evidence	src/game/player/action_sword.cpp albw::player::SwordAction::SwordAction	link_sword		layout		
 00546494	72	honest	src/work8/lead/matched_1020/00546494_replace_pragma1126.c	unknown	no evidence				layout		
-005464DC	244	unmatched		unknown	no evidence						
+005464DC	244	unmatched		unknown	no evidence	src/game/player/action_sword.cpp albw::player::SwordAction::atWall	link_sword				
 005465D0	188	unmatched		unknown	no evidence	src/game/player/link_leap.cpp albw::player::leapMeets	link_leap_field,link_leap_pool,link_walks_field				
 0054668C	92	honest	src/work8/F3/var_54668C.cpp	unknown	no evidence				layout		
 005466E8	72	honest	src/work8/lead/matched_1020/005466E8_replace_prov1.cpp	unknown	no evidence	src/game/player/link_walk.cpp albw::player::swordAsked	link_walk_sword,link_walk_kind0		layout		
 00546730	144	honest	src/work8/lead/matched_1020/00546730_replace_w2_1126.cpp	player	vtable: 3 labelled in its table(s) agree				layout		005467C0
 005467C0	36	honest	src/work7/gpt21/func_005467C0.cpp	actor-base	actor-base: in 7 classes' vtables, player only by vtable	src/game/player/player_door.cpp albw::player::StateMachine::lookedAt	link_door_parts		layout		
-005467E4	72	honest	src/work8/lead/matched_1020/005467E4_replace_pragma1126.c	unknown	no evidence				layout		
+005467E4	72	honest	src/work8/lead/matched_1020/005467E4_replace_pragma1126.c	unknown	no evidence	src/game/player/action_sword.cpp albw::player::SwordAction::atWall	link_sword		layout		
 0054682C	100	honest	src/work8/sol1/0054682C.cpp	player	callers: all 2 callers are player	src/game/player/link_walk.cpp albw::player::heldLook	link_walk_look		layout		
 00546890	92	honest	src/work8/lead/matched_1020/00546890.cpp	unknown	no evidence				free		
 005468EC	92	honest	src/work8/H10/func_005468EC.cpp	unknown	no evidence	src/game/player/action_wait.cpp albw::player::canLeap	link_wait_jump		layout		
@@ -21133,7 +21133,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00581010	56	honest	src/work7/gpt21/func_00581010.cpp	unknown	no evidence				layout		
 00581048	92	honest	src/work8/H10/func_00581048.cpp	unknown	no evidence	src/game/common/object_0070a500.cpp albw::NameList::find	effect_links		layout		
 005810A4	324	unmatched		unknown	no evidence	src/game/effect/effect_links.cpp albw::LinkFiles::findEffects	effect_links				
-005811E8	100	honest	src/work8/sol1/005811E8.cpp	unknown	no evidence				layout		
+005811E8	100	honest	src/work8/sol1/005811E8.cpp	unknown	no evidence	src/game/effect/effect_played.cpp albw::EffectPlayed::goes	link_sword		layout		
 0058124C	20	honest	src/work5/templater/gen/func_0058124C.cpp	unknown	no evidence	src/work5/templater/gen/func_0058124C.cpp (upstream source, built natively)	upstream_unknown_17		free		
 00581260	180	honest	src/work7/ds7/chain2base.cpp	unknown	no evidence				layout		
 00581314	16	honest	src/work8/audit_reloc/fix/src/00581314.cpp	game-ui	vtable: 13 labelled in its table(s) agree	src/game/sound/sound_commands.cpp albw::sound::SoundSystem::heartFills	play_screen_row		layout		

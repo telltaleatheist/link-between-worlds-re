@@ -46,10 +46,14 @@ EVENT_SIZES = (0x108, 0xB0, 0x334, 0x10C, 0x84, 0x28C, 0x2F8)
 SLOTS = {0x630: 0x2C, 0x644: 0x30, 0x64C: 0x20, 0x650: 0x20, 0x654: 0x20, 0x658: 0x2C, 0x65C: 0x60, 0x664: 0x20, 0x670: 0x20, 0x674: 0x20,
          0x67C: 0x20, 0x678: 0x20, 0x684: 0x2C, 0x688: 0x2C}   # the others 0x1C
 SHADOW_SIZES = {0x006DBB28: 0xA8, 0x006E6310: 0xAC}
-# What an action has of its own, by its table: kind 0's, kind 14's, kind 20's (but +0xFE, which its constructor leaves)
+# What an action has of its own, by its table: kind 0's, kind 14's, kind 20's (but +0xFE, which its constructor leaves), kind 2's (but the
+# numbers of its effects and how large it cuts, which are there once there is an effect and once it has cut: `_action`)
 ACTION_OWN = {0x006E3098: ((0x70, 0x72), (0x74, 0x75), (0x78, 0x8C)),
               0x006E8964: ((0x70, 0x8D), (0x90, 0x98), (0xA0, 0xB5), (0xB8, 0xE3), (0xE4, 0xE5), (0xE8, 0xED), (0xEE, 0xF4), (0xF6, 0xF8)),
-              0x006DD720: ((0x70, 0x79), (0x7C, 0xFE), (0x100, 0x126), (0x128, 0x12D))}
+              0x006DD720: ((0x70, 0x79), (0x7C, 0xFE), (0x100, 0x126), (0x128, 0x12D)),
+              0x006E0754: ((0x70, 0x75), (0x78, 0xA2), (0xA4, 0xA9), (0xAC, 0xCE), (0xD0, 0xFE), (0x100, 0x146), (0x148, 0x159), (0x15C, 0x190), (0x194, 0x198),
+                           (0x19C, 0x1A0), (0x1A4, 0x1A8), (0x1AC, 0x1CC))}
+SWORD = 0x006E0754
 BUDGET = 2_000_000_000
 
 
@@ -82,6 +86,9 @@ class LinkMadeOps:
         u, read = o.u32, o.o.read
         w = lambda buf, off, v: struct.pack_into('<I', buf, off, v)
         w(data, 0x34C, u(at + 0x34C) != 0)
+        for off in (0x6D4, 0x6DC):   # the number of an effect that isn't there is what the stack had
+            if not u(at + off):
+                w(data, off + 4, 0)
         for off, size in PARTS.items():
             part = u(at + off)
             if not part:
@@ -112,6 +119,11 @@ class LinkMadeOps:
         out = bytearray(len(b))
         for at, end in ((0, 6), (8, 0x64)) + ACTION_OWN.get(struct.unpack_from('<I', b)[0], ()):
             out[at:end] = b[at:end]
+        if struct.unpack_from('<I', b)[0] == SWORD:
+            for at in (0x18C, 0x194, 0x19C, 0x1A4):
+                out[at + 4:at + 8] = b[at + 4:at + 8] if any(b[at:at + 4]) else bytes(4)
+            if not b[0xA8]:   # its shape has not been placed: its size is what the room had
+                out[0xD0:0xDC] = bytes(12)
         return bytes(out)
 
     def _shadow(self, at, pieces):

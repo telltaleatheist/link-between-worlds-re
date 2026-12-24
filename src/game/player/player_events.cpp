@@ -10,17 +10,6 @@
 
 namespace albw::player {
 
-namespace {
-
-// 0x002E3608 for the group 8. FIX (A): with no effects' holder the original writes through null.
-void letGroup8GoOn(bool on) {
-    if (!effect::EffectHolder::sInstance)
-        originalFaults(0x002E3614, "no effects' holder to stop or start a group of");
-    effect::EffectHolder::sInstance->uses[8].flag = on;
-}
-
-}  // namespace
-
 // --- something got ---
 
 ItemGotEvent::ItemGotEvent(uint32_t address3ds)
@@ -34,12 +23,12 @@ void ItemGotEvent::start() {
     letViewGo = 0;
     toLook = 0;   // the camera waits to be told where
     onStart = nullptr;
-    letGroup8GoOn(false);
+    effect::EffectHolder::letGoOn(effect::EffectHolder::sInstance, 8, false);
 }
 
 void ItemGotEvent::end() {
     CameraEvent::end();
-    letGroup8GoOn(true);
+    effect::EffectHolder::letGoOn(effect::EffectHolder::sInstance, 8, true);
 }
 
 // --- the bell ---

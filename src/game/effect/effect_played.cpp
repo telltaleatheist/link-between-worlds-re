@@ -9,7 +9,6 @@
 #include "game/effect/effect_links.h"
 #include "game/effect/effect_system.h"
 #include "game/effect/link_read.h"
-#include "game/engine/mtx_math.h"
 #include "game/engine/vec_math.h"
 
 namespace albw {
@@ -39,7 +38,7 @@ const T* findNamed(const std::vector<T>& all, int32_t count, const char* name) {
 
 // Inlined where an effect is told to end: its emitters fade out, while they are still its own.
 void fadeOut(const PoolEntry40& entry) {
-    if (entry.set && entry.id == entry.set->generation && entry.set->liveEmitters > 0)
+    if (entry.emits())
         entry.set->fades = 1;
 }
 
@@ -196,17 +195,44 @@ void EffectLink::stepList(EffectLinkList& list) {
 
 // --- an effect ---
 
+bool EffectPlayed::own() const { return entry && entry->number == id; }
+
 void EffectPlayed::end() const {
-    if (entry && entry->number == id)
+    if (own())
         gEffectLinkParts.endEffect(*entry);
 }
 
 // 0x004A3788
 void EffectPlayed::fadeOut() const {
-    if (!entry || entry->number != id)
+    if (!own())
         return;
     albw::fadeOut(*entry);
     entry->m3C = (entry->m3C & ~4u) | 8;
+}
+
+// 0x005811E8
+bool EffectPlayed::goes() const { return own() && ((entry->m3C & 0x44) != 0 || entry->emits()); }
+
+void EffectPlayed::place(const float matrix[12]) const {
+    if (own())
+        entry->place(matrix);
+}
+
+void EffectPlayed::drop() const {
+    if (!own())
+        return;
+    entry->m3C = (entry->m3C & ~0x44u) | 8;
+    entry->letSetGo();
+}
+
+// 0x00352128
+void EffectPlayed::startIn(EffectLink* link, const char* name) {
+    if (!link) {
+        *this = EffectPlayed();
+        return;
+    }
+    end();
+    *this = startEffect(*link, name);
 }
 
 // 0x001112A8
@@ -273,9 +299,8 @@ int32_t PoolEntry40::step() {
     const bool started = m3C & 0x80;
     m3C &= ~0x80u;
     const EffectCall* call = what.call;
-    const auto alive = [this] { return set && id == set->generation && set->liveEmitters > 0; };
     const auto over = [&] {
-        if (alive())
+        if (emits())
             gEffectLinkParts.endSet(*set);   // 0x003F7FA0
         return 1;
     };
@@ -334,7 +359,7 @@ int32_t PoolEntry40::step() {
             m3C &= ~1u;
     }
     giveColor();
-    if (started && call->ahead > 0 && alive())
+    if (started && call->ahead > 0 && emits())
         set->runAhead(call->ahead);   // 0x003E6F60
     if (link->pool->m38)
         gEffectLinkParts.stepped(*this);
@@ -398,6 +423,19 @@ void placeEffect(float out[12], const EffectCall& call, const EffectValue* value
     mtx34_multiply(out, from, own);             // 0x001157FC
 }
 
+// 0x004A2D1C
+void PoolEntry40::place(const float matrix[12]) {
+    if (what.call) {
+        const float scale[3] = {what.call->scale, what.call->scale, what.call->scale};
+        float own[12], placed[12];
+        mtx34_from_srt(own, scale, what.call->turn, what.call->move);
+        mtx34_multiply(placed, matrix, own);
+        if (emits())
+            set->setMatrix(placed);   // 0x003E6DD4
+    }
+    m3C &= ~1u;
+}
+
 // 0x00110848
 void PoolEntry40::end() {
     if (what.call && what.call->endless)
@@ -406,17 +444,9 @@ void PoolEntry40::end() {
 }
 
 // 0x004A2F38
-void PoolEntry40::putAt(const float place[3]) {
-    if (what.call) {
-        const EffectCall& call = *what.call;
-        const float scale[3] = {call.scale, call.scale, call.scale};
-        float own[12], at[12] = {1, 0, 0, place[0], 0, 1, 0, place[1], 0, 0, 1, place[2]};
-        mtx34_from_srt(own, scale, call.turn, call.move);
-        mtx34_multiply(at, at, own);
-        if (set && id == set->generation && set->liveEmitters > 0)
-            set->setMatrix(at);
-    }
-    m3C &= ~1u;
+void PoolEntry40::putAt(const float where[3]) {
+    const float at[12] = {1, 0, 0, where[0], 0, 1, 0, where[1], 0, 0, 1, where[2]};
+    place(at);
 }
 
 // 0x004C8AFC

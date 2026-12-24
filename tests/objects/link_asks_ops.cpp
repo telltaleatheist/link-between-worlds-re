@@ -7,16 +7,21 @@
 #include <sstream>
 
 #include "crt/arm_float.h"
+#include "game/actor/actor_profile.h"
 #include "game/actor/area_change_clip.h"
 #include "game/app/game_input.h"
 #include "game/common/fader_tasks.h"
 #include "game/common/met_actors.h"
 #include "game/common/object_0070bb18.h"
 #include "game/graphics/model_instance2.h"
+#include "game/effect/effect_holder.h"
+#include "game/player/effect_slots.h"
 #include "game/common/world_objects.h"
+#include "game/player/blast.h"
 #include "game/player/flat_link.h"
 #include "game/player/link_leap.h"
 #include "game/player/player.h"
+#include "game/sound/link_sounds.h"
 #include "game/player/player_host.h"
 #include "game/player/player_parts.h"
 #include "game/player/player_step.h"
@@ -64,6 +69,27 @@ struct AskHost final : GameHost {
     void call18B874(float* at, const float* speed, uint32_t way, int32_t strong, uint32_t number) override {
         note("18b874:" + three(at) + "," + three(speed) + "," + hex(way) + "," + hex(uint32_t(strong)) + "," + hex(number));
     }
+    albw::Actor* spawnActor(albw::Placement* record, int32_t how) override {
+        if (!answersSpawns)
+            return GameHost::spawnActor(record, how);
+        uint32_t kind = 0;
+        while (albw::actorProfile(kind) != record->profile)
+            ++kind;
+        std::string turned;
+        for (uint32_t angle : record->angles)
+            turned += "," + hex(angle);
+        note("4c4af4:" + hex(kind) + "," + three(record->position) + turned + "," + hex(record->arg0) + "," + hex(uint32_t(how)));
+        static QuietActor<>& one = *::new QuietActor<>;
+        return spawns ? &one : nullptr;
+    }
+    int32_t call52E7D8(Player* player, int32_t damage) override {
+        if (hurts == 0)
+            return GameHost::call52E7D8(player, damage);
+        note("52e7d8:" + hex(uint32_t(damage)));
+        return hurts;
+    }
+    bool answersSpawns = false, spawns = false;
+    int32_t hurts = 0;
 };
 
 // One actor of each class he asks about, in link_asks_read.py's order.
@@ -111,6 +137,57 @@ albw::Actor* actorOf(uint32_t i) {
 // Whether a leap's ball met something, and the last thing that counted (its kind is 0x1F until one does).
 std::string metBy(const LeapProbe& probe, bool met) {
     return hex(met) + "," + hex(probe.kind) + (probe.kind == 0x1F ? "" : "," + hex(probe.surface) + "," + three(probe.normal));
+}
+
+// What there is of him that link_made_ops.cpp has nothing of: how large his sword is drawn, each half of him's frame and rate, and whether
+// the effects of swings go on.
+std::string drawn(const Player& p) {
+    const EffectSlot* const sword = p.m630[0];
+    std::string out = sword && sword->set ? three(sword->set->scale) : "-";
+    for (const albw::LinkModel::Motion* half : {&p.model->upper, &p.model->lower})
+        out += ";" + word(half->frame()) + "," + word(half->animator->plays0.ptr->m10);
+    const auto* const effects = albw::effect::EffectHolder::sInstance;
+    return out + ";" + (effects ? hex(effects->uses[4].flag) : "-");
+}
+
+// A number of the action of the sword, of his things or of his machine's: link_asks_read.py's PUTS.
+void set(const std::string& name, uint32_t v) {
+    Player& p = *linkMade();
+    StateMachine& m = *p.m614;
+    if (name == "level" || name == "spin") {
+        p.part40C.m28[name == "level" ? 0 : 0x2C] = int32_t(v);
+        return;
+    }
+    if (name == "since" || name == "age") {
+        (name == "since" ? m.mA4 : m.frames) = v;
+        return;
+    }
+    if (name == "taken") {
+        p.m604->m168 = uint8_t(v);
+        return;
+    }
+    SwordAction* const sword = std::get_if<SwordAction>(m.slot);
+    if (!sword)
+        return;
+    SwordAction& a = *sword;
+    const std::pair<const char*, uint8_t*> bytes[] = {{"falls", &a.m155}, {"soft", &a.m156}, {"turns", &a.m158}};
+    for (const auto& [n, at] : bytes)
+        if (name == n)
+            *at = uint8_t(v);
+    const std::pair<const char*, int32_t*> counts[] = {{"still", &a.m160}, {"held", &a.m17C}, {"stands", &a.m1BC}, {"cuts", &a.m15C}};
+    for (const auto& [n, at] : counts)
+        if (name == n)
+            *at = int32_t(v);
+    const std::pair<const char*, float*> floats[] = {{"pushx", &a.m180[0]}, {"pushy", &a.m180[1]}, {"pushz", &a.m180[2]}, {"began", &a.m1C8}, {"over", &a.m148}};
+    for (const auto& [n, at] : floats)
+        if (name == n)
+            *at = albw_f32_from_bits(v);
+    const std::pair<const char*, albw::EffectPlayed*> played[] = {{"swingid", &a.swing}, {"spinid", &a.spin}, {"chargeid", &a.charge}, {"chargedid", &a.charged}};
+    for (const auto& [n, at] : played)
+        if (name == n)
+            at->id = v;
+    if (name == "row")
+        a.m74 = int8_t(v);
 }
 
 // One of the game's answers asked for by itself, with what its callers give it.
@@ -336,6 +413,57 @@ std::string asked(GameHost& host, const std::string& what, const std::vector<std
             sound->player = nullptr;
         host.call4EB5E8(sound);
         sound->player = &p;
+    } else if (what == "act") {
+        SwordAction& action = *std::get_if<SwordAction>(m.slot);
+        action.frame(m.current, x(0));
+    } else if (what == "enters") {
+        albw::player::StateChange change;
+        change.from = m.current;
+        change.to = int16_t(x(0));
+        change.fromKind = change.toKind = 2;
+        std::get_if<SwordAction>(m.slot)->enter(change);
+    } else if (what == "numbered") {
+        p.playNumberedSound(x(0), nullptr);
+    } else if (what == "swung") {
+        if (!w.empty())
+            sound->player = nullptr;
+        albw::sound::swordSwung(*sound);
+        sound->player = &p;
+    } else if (what == "blast") {
+        albw::Object00706E20& actors = *albw::Object00706E20::sInstance;
+        albw::Object00709DF8* const world = albw::Object00709DF8::sInstance;
+        albw::Actor *at[2], **const begin = actors.begin, **const end = actors.end;
+        for (size_t i = 0; i < 2; ++i) {
+            const size_t a = 3 + 5 * i;
+            if (w[a] == "n") {
+                at[i] = nullptr;
+                continue;
+            }
+            at[i] = x(a) ? static_cast<albw::Actor*>(::new QuietActor<albw::Actor007261C0>) : ::new QuietActor<>;
+            at[i]->profile = albw::actorProfile(x(a + 1));
+            at[i]->m2D7 = uint8_t(x(a + 2));
+            at[i]->m3D0[0] = f(a + 3);
+            at[i]->m3D0[2] = f(a + 4);
+        }
+        actors.begin = at;
+        actors.end = at + 2;
+        const auto kind = world->room.kind;
+        if (w[2] == "n")
+            albw::Object00709DF8::sInstance = nullptr;
+        else
+            world->room.kind = int8_t(x(2));
+        blast(host, w[1] == "n" ? nullptr : at[x(1)], int32_t(x(0)));
+        actors.begin = begin;
+        actors.end = end;
+        albw::Object00709DF8::sInstance = world;
+        world->room.kind = kind;
+        std::string out;
+        for (albw::Actor* one : at)
+            if (one) {
+                auto* const marked = dynamic_cast<albw::Actor007261C0*>(one);
+                out += (out.empty() ? "" : ",") + hex(marked ? marked->m748 : 0);
+            }
+        return out;
     } else if (what == "variable") {
         host.GameHost::call4102BC(int32_t(x(0)), int32_t(x(1)));
     } else {
@@ -377,10 +505,18 @@ bool linkAsksOp(const std::string& text, std::string& answer, std::string& block
         for (uint32_t i = 0; i < x(0); ++i)
             if (p.mayCalc())
                 p.calc();
-        answer = hex(uint32_t(p.m614->current)) + ";" + three(p.m3D0) + ";" + three(p.m3DC);
+        answer = hex(uint32_t(p.m614->current)) + ";" + three(p.m3D0) + ";" + three(p.m3DC) + ";" + drawn(p);
         linkMadeLog() = linksLog();
         linksLog().clear();
         linkMadeAnswered(answer, blocks, heaps);
+    } else if (verb == "hurts") {
+        host.hurts = int32_t(x(0));
+    } else if (verb == "spawn") {
+        host.answersSpawns = true;
+        host.spawns = x(0) != 0;
+    } else if (verb == "set") {
+        for (size_t i = 0; i + 1 < w.size(); i += 2)
+            set(w[i], x(i + 1));
     } else if (verb == "ask") {
         const std::string what = w.at(0);
         w.erase(w.begin());

@@ -88,7 +88,7 @@ def link_asks_states(c):
 def link_asks_items(c):
     """Each of his items used, and the two buttons that are no item's: the sword's and the action button's."""
     ran(c, 'link_asks_items', [(['lf put b1has %x' % item] + press(0x10, 15), stop) for item, stop in ITEMS.items()] +
-        [(press(1), 'notported@2dca80'), (press(2), 'notported@32079c')])
+        [(press(1), 'notported@2dca80'), (press(2), None)])
 
 
 def ask(what, *values):

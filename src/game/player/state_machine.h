@@ -31,6 +31,7 @@
 #include "game/player/action_items.h"
 #include "game/player/action_scene.h"
 #include "game/player/action_stage.h"
+#include "game/player/action_sword.h"
 #include "game/player/action_talk.h"
 #include "game/player/action_wait.h"
 #include "game/player/effect_slots.h"
@@ -59,7 +60,7 @@ using albw::Object70BB18;
 using albw::Object70BB18Entry;
 
 // The actions, one alternative per kind (the empty one only before the machine's constructor builds the first).
-using ActionSlot = std::variant<std::monostate, WaitAction, StandInAction<1>, StandInAction<2>, ShieldAction,
+using ActionSlot = std::variant<std::monostate, WaitAction, StandInAction<1>, SwordAction, ShieldAction,
                                 FireRodAction, BowAction, StandInAction<6>, StandInAction<7>,
                                 StandInAction<8>, StandInAction<9>, BoomerangAction, StandInAction<11>,
                                 SandRodAction, IceRodAction, StageAction, StandInAction<15>,
@@ -381,6 +382,9 @@ public:
     void update(HitReceiver* hits, uint32_t flag);
     // 0x0028FA44: on ground that burns, asks for the fire damage state (0x1F in front, 0x20 behind): 1 when asked.
     int32_t burn();
+    // 0x002920E0: a blast hurts him by so much (below 0), and he drops into the state 0xB. Not without hearts, on a wall, or in a state a hit does
+    // nothing in, but for 0x2F. Whether it did.
+    bool hurt(int32_t quarters);
     // 0x002904F8: sets +0xCE from the state Link is in (called from the Player's calc, 0x001DE420).
     void updateCE();
     // Whether the state it is in has any of these flags; `at` is where the original reads them.

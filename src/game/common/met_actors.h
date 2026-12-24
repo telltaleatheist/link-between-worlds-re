@@ -152,6 +152,12 @@ public:
     uint8_t m53A = 0;         // +0x53A: 1, it leaves none, and stays
 };
 
+// What a blast tells how strong it was, near enough to it (player/blast.h): the first actor of the kind 0x11.
+class Actor007261C0 : public Actor006F64F4 {
+public:
+    uint8_t m748 = 0;   // +0x748
+};
+
 // The ice of the Ice Rod.
 class Actor007279C4 : public Actor006F64F4 {};
 

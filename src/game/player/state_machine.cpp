@@ -125,7 +125,6 @@ void StandInAction<Kind>::hit() {
 }
 
 template class StandInAction<1>;
-template class StandInAction<2>;
 template class StandInAction<6>;
 template class StandInAction<7>;
 template class StandInAction<8>;
@@ -389,6 +388,20 @@ bool StateMachine::check53FD30(uint32_t flag) {
     if ((mD4 == nullptr || (mD4->record.arg1 & 0xFF) != 1) && !r)
         return false;
     return host.call584A38(host.object70B728(), wayIn()) != 0;
+}
+
+// 0x002920E0, with 0x002920E8
+bool StateMachine::hurt(int32_t quarters) {
+    if (host.call52E8A0(player) != 0)
+        return false;
+    if ((stateFlags(current, 0x00292110) & 0x100) != 0 && current != 0x2F)
+        return false;
+    if (player->m5AC.flat())
+        return false;
+    onAction(*slot, [](auto& x) { x.hit(); });   // the action's vtable +0x20
+    host.call1DD48C(player, host.call52E7D8(player, quarters), 1);
+    requestState(action(), 0xB);
+    return true;
 }
 
 // 0x0028FA44

@@ -53,12 +53,14 @@ struct PoolEntry40 {
     PoolEntry40();
     // 0x00111188: `link`'s from now on, with that number, and its emitters started when it has any; then the sound of its name.
     void start(EffectLink& owner, const EffectStart& what, Pool40& pool, uint32_t id);
-    // 0x004A2F38: its emitters put at `place`, sized, turned and moved as its call says, and its bit 0 cleared.
-    void putAt(const float place[3]);
+    // 0x004A2F38: its emitters put at `where`, sized, turned and moved as its call says, and its bit 0 cleared.
+    void putAt(const float where[3]);
     void startEmitters(const EffectCall& call);   // 0x00111AA0: a set of emitters started for it, which its next step puts in its place
     int32_t step();       // 0x004A2934: one frame of it; not 0 once it is over
     void giveColor();     // 0x004A2828: its color and alpha given to its set, once after it has started
     void end();        // 0x00110848: told to end; an endless one's emitters fade out
+    bool emits() const;   // inlined: its set of emitters is still its own and has one alive
+    void place(const float matrix[12]);   // 0x004A2D1C: put there, by its call's own scale, turn and place; its bit 0 cleared
     void letSetGo();   // 0x004A3700: 0x003F7FA0 with its set of emitters, while that is still its own and has one alive
     void letGo();      // inlined in 0x004A19EC and 0x004A1B00: that, its bits 2 and 6 cleared and bit 3 set, and +0x18 cleared
 

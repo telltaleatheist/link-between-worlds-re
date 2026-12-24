@@ -70,6 +70,10 @@ bool albw::Actor006F64F4::playFollowingSound(const sead::SafeString& name, sound
     return true;
 }
 
+// What the swing of his sword asks for, which is compared in link_sword.
+void albw::Actor006F64F4::playNumberedSound(uint32_t, sound::Part10A464*) { std::abort(); }
+albw::player::EffectSlotHost& albw::player::gameSlotHost() { std::abort(); }
+
 // What random.cpp's makers call, which nothing here does.
 uint64_t nn::os::GetSystemTick() { std::abort(); }
 void* sead::allocFromHeap(uint32_t, sead::Heap*, int, size_t) { std::abort(); }

@@ -60,6 +60,9 @@ public:
     // 0x002E39B4, the disposer's slot 0, past its check: not ported, stops the program.
     static void deleteSingleton_();
 
+    // 0x002E3608: whether the effects of the group `i` (12 or more: the first) go on. FIX (A): with no holder the original writes through null.
+    static void letGoOn(EffectHolder* self, uint32_t i, bool on);
+
     // 0x002E2F78: the 0xA0000-byte heap "nw::eft::System" made in `parent`, the system made in it with the game's
     // configuration, the system's word 0 set, the blocks and pools made, then 0x002E32DC. The third argument is unused.
     void setUp(sead::Heap* parent);

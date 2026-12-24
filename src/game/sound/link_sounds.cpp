@@ -2,6 +2,7 @@
 #include "game/sound/link_sounds.h"
 
 #include "game/common/not_ported.h"
+#include "game/player/effect_slots.h"
 #include "game/player/player.h"
 #include "game/sound/link_steps.h"
 #include "game/sound/sound_system.h"
@@ -55,6 +56,14 @@ void thrown(SoundSystem& sound, Actor006F64F4* by, bool speaks) {
 void swordPutAway(SoundSystem& sound) {
     if (sound.player && sound.m78[8])   // +0x80
         sound.player->playSound(sead::SafeString("SE_PL_SWORD_PUT_IN"), nullptr);
+}
+
+// 0x004EBA98
+void swordSwung(SoundSystem& sound) {
+    if (!sound.player)
+        return;
+    const uint32_t first = sound.itemId(sead::SafeString("SE_PL_Sword_SWING"));
+    sound.player->playNumberedSound(first + uint32_t(player::gameSlotHost().stateLevel(&sound.player->part40C)), nullptr);
 }
 
 }  // namespace sound

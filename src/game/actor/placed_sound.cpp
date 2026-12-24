@@ -143,6 +143,12 @@ bool Actor006F64F4::playSoundAt(const sead::SafeString& name, const float (&at)[
     return readySound(buffered, renamed) && startHeld(*this, own, sead::SafeString(copy.cstr()), name, renamed, record, at);
 }
 
+// 0x00150C80
+void Actor006F64F4::playNumberedSound(uint32_t id, sound::Part10A464* record) {
+    if (const char* const name = soundSystem(0x00588158).itemLabel(id))
+        playSound(sead::SafeString(name), record);
+}
+
 namespace sound {
 
 // 0x004EA104

@@ -216,7 +216,66 @@ void smallParts(BlockImage& img, const Player& p) {
     }
 }
 
-// The action of the state he is in, in its block: what every kind has, and what kinds 0, 14 and 20 have of their own.
+// The address of an entry of the effects' pool.
+uint32_t entryAt(const albw::PoolEntry40* e) {
+    if (!e)
+        return 0;
+    const albw::PoolEntry40* const all = albw::Object70A500::sInstance->pool40->entries;
+    return a3(all) + 8 + 0x40 * uint32_t(e - all);   // past the array's count
+}
+
+// The sword's action, kind 2's own.
+void sword(BlockImage& img, const Writer& w, const SwordAction& s) {
+    w.u32(0x70, a3(s.sword));
+    w.u8(0x74, uint8_t(s.m74));
+    shapeImage(w.sub(0x78), s.shape);
+    if (!s.shape.updated)
+        for (uint32_t i = 0; i < 3; ++i)
+            w.u32(0xD0 + 4 * i, 0);
+    const Writer t = w.sub(0xE4);
+    sound_image::disposer(t, 0x006ED898, s.target);
+    t.u32(0x10, s.target.shape == &s.shape ? w.address() + 0x78 : 0);
+    t.u32(0x14, s.target.number);
+    t.u16(0x18, s.target.room);
+    t.u32(0x1C, s.target.listener == &s.told ? w.address() + 0x1AC : 0);
+    const albw::HitInfo& hit = s.target.hit;
+    const uint8_t from20[] = {hit.m0, hit.m1, uint8_t(hit.kind), hit.m3};
+    t.bytes(0x20, from20, 4);
+    floats(t, 0x24, hit.way, 3);
+    t.u16(0x30, hit.m10);
+    t.u16(0x32, hit.groups);
+    t.f32(0x34, hit.m14);
+    t.f32(0x38, s.target.m38);
+    t.f32(0x3C, s.target.m3C);
+    listMember(img, t.sub(0x40), s.target.node, t.address());
+    listMember(img, t.sub(0x50), s.target.node50, t.address());
+    t.u8(0x60, s.target.m60);
+    t.u8(0x61, s.target.on);
+    w.f32(0x148, s.m148);
+    w.f32(0x14C, s.m14C);
+    w.u32(0x150, uint32_t(s.m150));
+    const uint8_t from154[] = {s.m154, s.m155, s.m156, s.m157, s.m158};
+    w.bytes(0x154, from154, 5);
+    w.u32(0x15C, uint32_t(s.m15C));
+    w.u32(0x160, uint32_t(s.m160));
+    floats(w, 0x164, s.m164, 3);
+    floats(w, 0x170, s.m170, 3);
+    w.u32(0x17C, uint32_t(s.m17C));
+    floats(w, 0x180, s.m180, 3);
+    const std::pair<const albw::EffectPlayed*, uint32_t> played[] = {{&s.swing, 0x18C}, {&s.spin, 0x194}, {&s.charge, 0x19C}, {&s.charged, 0x1A4}};
+    for (const auto& [e, at] : played) {
+        w.u32(at, entryAt(e->entry));
+        w.u32(at + 4, e->entry ? e->id : 0);
+    }
+    w.u32(0x1AC, 0x006F4A64);
+    w.u32(0x1B0, s.told.object == &s ? w.address() : 0);
+    w.u32(0x1B4, s.told.method == &SwordAction::touches ? 0x0031EBA0 : 0);
+    w.u32(0x1BC, uint32_t(s.m1BC));
+    floats(w, 0x1C0, s.m1C0, 2);
+    w.f32(0x1C8, s.m1C8);
+}
+
+// The action of the state he is in, in its block: what every kind has, and what kinds 0, 2, 14 and 20 have of their own.
 void action(BlockImage& img, const StateMachine& m, const Player& p) {
     const Writer w = cleared(img.block(m.slot), 0x1CC);
     constexpr uint32_t kTables[25] = {0x006E3098, 0x006E4984, 0x006E0754, 0x006E30C8, 0x006E49B4, 0x006DA434, 0x006E3038, 0x006E4A14, 0x006DD7E0, 0x006DD6F0, 0x006E6D18, 0x006E58E0, 0x006E49E4,
@@ -312,6 +371,8 @@ void action(BlockImage& img, const StateMachine& m, const Player& p) {
         w.u16(0x124, uint16_t(s.m124));
         w.u32(0x128, uint32_t(s.m128));
         w.u8(0x12C, s.m12C);
+    } else if (const auto* const cuts = std::get_if<SwordAction>(m.slot)) {
+        sword(img, w, *cuts);
     }
 }
 
@@ -632,18 +693,6 @@ void answered(std::string& answer, std::string& blocks, std::vector<const sead::
 
 }  // namespace
 
-namespace {
-
-// The address of an entry of the effects' pool.
-uint32_t entryAt(const albw::PoolEntry40* e) {
-    if (!e)
-        return 0;
-    const albw::PoolEntry40* const all = albw::Object70A500::sInstance->pool40->entries;
-    return a3(all) + 8 + 0x40 * uint32_t(e - all);   // past the array's count
-}
-
-}  // namespace
-
 Player* linkMade() { return gPlayer; }
 
 void linkMadeState(std::string& blocks, std::vector<const sead::Heap*>& heaps) { state(blocks, heaps); }
@@ -688,9 +737,9 @@ void linkImage(BlockImage& img, const Writer& w, const Player& p) {
     w.f32(0x6CC, p.m6CC);
     w.f32(0x6D0, p.m6D0);
     w.u32(0x6D4, entryAt(p.splash.entry));
-    w.u32(0x6D8, p.splash.id);
+    w.u32(0x6D8, p.splash.entry ? p.splash.id : 0);   // with no entry the original leaves what its stack had
     w.u32(0x6DC, entryAt(p.run.entry));
-    w.u32(0x6E0, p.run.id);
+    w.u32(0x6E0, p.run.entry ? p.run.id : 0);
     w.u32(0x6E4, p.m6E4.m00 ? 1 : 0);
     floats(w, 0x6E8, p.m6E4.m04, 3);
     for (uint32_t i = 0; i < 3; ++i)

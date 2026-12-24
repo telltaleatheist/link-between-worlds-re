@@ -19,6 +19,9 @@ void landing(SoundSystem& sound);
 void speak(SoundSystem& sound, const sead::SafeString& name, Part10A464* record);
 // 0x004EB418: something thrown by `by`, or with none by him; and with `speaks` his voice as he does.
 void thrown(SoundSystem& sound, Actor006F64F4* by, bool speaks);
+// 0x004EBA98: a swing of his sword, by how good it is: "SE_PL_Sword_SWING" and those that follow it in the archive.
+void swordSwung(SoundSystem& sound);
+
 // 0x004EBA34: his sword put away, while the byte at +0x80 is set.
 void swordPutAway(SoundSystem& sound);
 

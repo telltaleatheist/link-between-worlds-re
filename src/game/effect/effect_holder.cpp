@@ -123,6 +123,13 @@ void EffectHolder::start(EffectHolder* holder) {
         u.flag = 1;
 }
 
+// 0x002E3608
+void EffectHolder::letGoOn(EffectHolder* self, uint32_t i, bool on) {
+    if (!self)
+        originalFaults(0x002E3614, "no effects' holder to stop or start a group of");
+    self->uses[i < 12 ? i : 0].flag = on;
+}
+
 // 0x002E4324
 void EffectHolder::leave(EffectHolder* holder) {
     if (!holder)

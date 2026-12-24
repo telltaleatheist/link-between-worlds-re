@@ -42,6 +42,7 @@ after its 'lvnew', with nothing of a kind's own: what a kind gives the construct
   effects n        0x0014E428 for a model that is (1) or isn't (0) the one its effects go by
   other            its target put in a second list, then 0x004A9120
   there r          it in the actors' table ('lvtable'), in the room r
+  blast s w        a blast so strong (0x004CD1D8): of nobody (n), its own (m) or another's (o)
 
 But for those that only set something, each compares: its answer; what was called; its model's flags, whether it is shown, its lean, colors and its materials' flags; and
 every byte of it and of its parts, with the heap."""
@@ -59,8 +60,8 @@ VTABLE, SIZE = 0x006EDB00, 0x8BC
 MAKE, SHOW, SCALE_ATTACK, HIT_AS, CHANGE, START, ADD, OUT_OF, ADD_MODEL, ADD_SHADOW, GROUND, SPHERE, COLOR = (
     0x004FD464, 0x004F5174, 0x0058A6B0, 0x004F88A0, 0x0014EE44, 0x0014EB8C, 0x004A8BFC, 0x004A9120, 0x004FC798, 0x004FC8D8, 0x001501C8,
     0x004CFF28, 0x004FA000)
-# What the class calls that is not ported: what the reactions' None does each frame, and its targets that hurt no one
-NOT_PORTED = (0x002AB3E0, 0x004FAD90)
+# What the class calls that is not ported: what the reactions' None does each frame, its targets that hurt no one, and what it does as it is told of a blast
+NOT_PORTED = (0x002AB3E0, 0x004FAD90, 0x004FAF00)
 SHAPES, SHADOW_ROW, HAS_SHADOW, MODEL_NUMBER, MAKE_MODEL, INSERT = 0x004F9A2C, 0x0054DD3C, 0x0054DD54, 0x005330BC, 0x0014E428, 0x0010F1DC
 SHOW_PARTS = 0x004FCD5C, 0x004FCDF4, 0x004FD038, 0x004FD238
 # What only sets its fields, and how many of what each is given are floats
@@ -290,6 +291,18 @@ class EnemyMadeOps:
             put(me + 0x2CC, 0x00400001)
             put(target(0) + 0x14, 0x00400001)
             write(me + 0x54, struct.pack('<H', x(0)))
+            return nothing
+        if verb == 'blast':   # so strong, of nobody (n), its own (m) or another's (o)
+            other = AT + 0x800
+            put(other + 0x3D0, 0x447A0000)
+            table = u(0x00706E20) + 0x3DBC0
+            put(table + 8, u(table) + 8)   # up to where 'there' puts it, and first one that is no enemy
+            write(other + 0x700, struct.pack('<3I', other + 0x704, 0xE3A00000, BX_LR))   # its table: of no class
+            put(other, other + 0x700)
+            put(other + 0x2D0, u(stage_read.PROFILES + 4))
+            put(u(table), other)
+            o.call(0x004CD1D8, [0, {'n': 0, 'm': me, 'o': other}[w[1]], x(0)], budget=BUDGET)
+            put(u(table), 0)
             return nothing
         if verb == 'list':   # a list with so many entries, one of them its own and the others none
             at, own = {'m': (0x5A8, 0x40C), 's': (0x5A8 + 0x54, 0x41C), 't': (0x5A8 + 0x70, 0x420), 'b': (0x5A8 + 0x70, 0x428), 'u': (0x5A8 + 0x8C, 0x420)}[w[0]]

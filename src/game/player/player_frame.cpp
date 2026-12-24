@@ -74,25 +74,6 @@ RequestParams* ask(StateMachine* machine, uint32_t state) {
 void hold(const char* name) { SoundSystem::holdNamed(SoundSystem::sInstance, sead::SafeString(name), nullptr); }
 void start(const char* name) { SoundSystem::startChecked(SoundSystem::sInstance, sead::SafeString(name), nullptr); }
 
-// Whether it still goes on, as it was started: by its two flags, or by its set of emitters, still its own and with one alive.
-bool goesOn(const EffectPlayed& played) {
-    const PoolEntry40* const e = played.entry;
-    if (!e || e->number != played.id)
-        return false;
-    return (e->m3C & 0x44) != 0 || (e->set && e->id == e->set->generation && e->set->liveEmitters > 0);
-}
-
-// `played` an effect of that name now, in place of what it was; with no effects of his, nothing.
-void startIn(EffectPlayed& played, EffectLink* effects, const char* name) {
-    if (!effects) {
-        played = EffectPlayed();
-        return;
-    }
-    if (played.entry && played.entry->number == played.id)
-        gEffectLinkParts.endEffect(*played.entry);
-    played = startEffect(*effects, name);
-}
-
 // How few quarters of a heart are few, by how many he can have.
 uint8_t fewHearts(uint8_t most) {
     switch (most) {
@@ -430,29 +411,26 @@ void Player::runEffect() {
     const PlayerPart604& moves = there(m604, 0x001DCF74);
     const bool on = ((moves.ground.flags & 9) || moves.m168) && gPlayerParts.stateKind(*m614) != 8 && m614->current != 0x46;
     if (!on) {
-        if (goesOn(run)) {
-            run.entry->m3C = (run.entry->m3C & ~0x44u) | 8;
-            run.entry->letSetGo();
-        }
+        if (run.goes())
+            run.drop();
         return;
     }
-    if (!goesOn(run))
-        startIn(run, effects.m20, "Run");
+    if (!run.goes())
+        run.startIn(effects.m20, "Run");
 }
 
 // 0x001DDB70
 void Player::splashIn(bool on, int32_t what) {
     if (!on) {
-        if (splash.entry && splash.entry->number == splash.id)
-            gEffectLinkParts.endEffect(*splash.entry);
+        splash.end();
         return;
     }
-    if (goesOn(splash))
+    if (splash.goes())
         return;
     if (what == 0xC)
-        startIn(splash, effects.m20, "Splash");
+        splash.startIn(effects.m20, "Splash");
     else if (what == 6)
-        startIn(splash, effects.m20, "SplashSand");
+        splash.startIn(effects.m20, "SplashSand");
 }
 
 // --- the frame ---
