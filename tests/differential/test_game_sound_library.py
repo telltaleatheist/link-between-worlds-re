@@ -26,7 +26,7 @@ from check import test
 
 ROOT = native.ROOT
 INFO, USER_PARAM, USER_WORD, ENTRY, BYTE11 = 0x0056CC94, 0x0056CDA0, 0x0056CE68, 0x0056AF9C, 0x0056B928
-KIT = ['extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/src/hash.cpp']
+KIT = ['extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/src/hash.cpp', 'tests/fs/kit_names.cpp']
 AUDIO = ['src/platform/audio/game_sound_library.cpp', 'src/platform/audio/csar.cpp', 'src/platform/audio/ctr_wave.cpp',
          'src/platform/audio/mixer/adpcm.cpp', 'src/platform/audio/mixer/mixer.cpp',
          'src/platform/audio/mixer/effects.cpp', 'src/platform/fs/romfs.cpp', 'src/platform/audio/sound_player.cpp',

@@ -17,7 +17,7 @@ python3 tools/native_report.py build --log build.log                  # sort the
 - `albw_native` (src/app/main.cpp) runs the game's start-up as far as it is ported (the `albw_startup` library;
   docs/native-objects.md, "The start-up"), prints the heap tree it built and goes on into the framework's run until the first
   function not ported yet, which it names, with the number of steps it ran (exit 90). It needs the player's dump
-  (`ALBW_DUMP`) and keeps the player's files in a folder of its own choice of three (docs/folders.md): give a scratch one with
+  (`ALBW_DUMP`, or the one set up: docs/setup.md) and keeps the player's files in a folder of its own choice of three (docs/folders.md): give a scratch one with
   `--write-dir`. With `SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy` it runs with no display or sound.
 - `albw_game` is an object library: one object per source file, no link. It is left out of the default target (a plain
   `ninja` builds the program and the tests), because the files below fail on purpose and the first failure would stop the

@@ -18,7 +18,7 @@ ROOT = native.ROOT
 # The setup kit's 3DS reader (extern/re-setup-kit), which src/platform/fs/romfs.cpp calls.
 KIT = ROOT / 'extern' / 're-setup-kit'
 KIT_SOURCES = ['extern/re-setup-kit/include/rekit/ds_dump.h', 'extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/include/rekit/hash.h',
-               'extern/re-setup-kit/src/hash.cpp']
+               'extern/re-setup-kit/src/hash.cpp', 'tests/fs/kit_names.cpp']
 READER = ['src/platform/assets/bch_settings.h', 'src/platform/assets/bch_lists.h', 'src/platform/assets/bch_lists.cpp', 'src/platform/assets/bch_view.h',
           'src/platform/assets/bch_view.cpp', 'src/platform/assets/bch_model.h', 'src/platform/assets/bch.h', 'src/platform/assets/texture_info.h',
           'src/platform/gfx/combiner/combiner.h', 'src/platform/gfx/combiner/combiner.cpp', 'src/platform/ctr/le_bytes.h',

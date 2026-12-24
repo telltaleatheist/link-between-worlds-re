@@ -19,7 +19,7 @@ SHADERS = ['src/platform/gfx/renderer/shaders/' + s for s in ('layout_vertex.hls
 SHADER_MODULE = SHADERS[:3] + ['src/platform/gfx/shader/' + s for s in ('shader.h', 'shader_float24.cpp', 'shader_binary.cpp', 'shader_run.cpp', 'shader_disasm.cpp')] + [
     'src/platform/gfx/combiner/combiner.h', 'src/platform/gfx/combiner/combiner.cpp', 'src/platform/gfx/record/draw_record.h',
     'src/platform/fs/romfs.h', 'src/platform/fs/romfs.cpp', 'src/platform/fs/yaz0.h', 'src/platform/fs/yaz0.cpp', 'src/platform/fs/sarc.h', 'src/platform/fs/sarc.cpp',
-    'extern/re-setup-kit/include/rekit/ds_dump.h', 'extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/include/rekit/hash.h', 'extern/re-setup-kit/src/hash.cpp',
+    'extern/re-setup-kit/include/rekit/ds_dump.h', 'extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/include/rekit/hash.h', 'extern/re-setup-kit/src/hash.cpp', 'tests/fs/kit_names.cpp',
     'tests/gfx/hlsl_for_cpp.h', 'tests/gfx/layout_shader_tests.cpp', 'tests/native/quiet_faults.h']
 KIT_FLAGS = ['-I' + str(ROOT / 'extern/re-setup-kit/include'), '-I' + str(ROOT / 'extern/re-setup-kit/third_party')]
 _exe = {}

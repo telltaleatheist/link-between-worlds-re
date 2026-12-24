@@ -29,6 +29,7 @@ A dump given with `--dump` that is the one already in the settings is not writte
 
 ## The setup kit
 
-The kit is a git submodule at `extern/re-setup-kit`, pinned to one commit of its `main`; CMake builds only the part `albw_fs` links (`rekit_3ds` and the
-core library under it, no launcher and no setup screens). Our own ExeFS reader and unpacker were removed when the kit's was found. Nothing in the kit is
-changed here: a change it needs is written up for the kit's owner.
+The kit is a git submodule at `extern/re-setup-kit`, pinned to one commit of its `main`; CMake builds only the parts the programs link: `rekit_3ds` and the
+core library under it for `albw_fs`, and the setup screen for `albw_native` (docs/setup.md). The viewer has none of the setup. The test programs that
+read a dump compile `ds_dump.cpp` and `hash.cpp` alone, with `tests/fs/kit_names.cpp` for the one function those call in the kit's `files.cpp`.
+Our own ExeFS reader and unpacker were removed when the kit's was found. Nothing in the kit is changed here: a change it needs is written up for the kit's owner.

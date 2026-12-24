@@ -29,7 +29,7 @@ AUDIO = ['src/platform/audio/game_sound_library.cpp', 'src/platform/audio/csar.c
          'src/platform/audio/mixer/effects.cpp', 'src/platform/fs/romfs.cpp', 'src/platform/audio/sound_player.cpp',
          'src/platform/audio/sequencer.cpp', 'src/platform/audio/seq_math.cpp', 'src/platform/audio/ctr_seq.cpp',
          'src/platform/audio/ctr_bank.cpp']
-KIT = ['extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/src/hash.cpp']
+KIT = ['extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/src/hash.cpp', 'tests/fs/kit_names.cpp']
 BUILT = ['tests/audio/sound_3d_cli.cpp'] + AUDIO + KIT + startup_run.GAME
 SRC = BUILT + ['src/platform/audio/game_sound_library.h', 'src/platform/audio/sound_limits.h',
                'src/game/sound/sound_library.h', 'src/game/sound/sound_parts.h', 'src/game/sound/sound_system.h',

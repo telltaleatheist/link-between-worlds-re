@@ -1,0 +1,29 @@
+{
+  "theme": 1,
+  "_read_me": "The look of the setup screen, built into the program (CMakeLists.txt, REKIT_FAMILY_THEME). Plain grays until a look is chosen. Colors are #rrggbb or #rrggbbaa; the files are beside this one.",
+  "colours": {
+    "bg": "#2b2b2b",
+    "band": "#3a3a3a",
+    "rule": "#5c5c5c",
+    "panel": "#3a3a3a",
+    "text": "#ececec",
+    "dim": "#b4b4b4",
+    "accent": "#d0d0d0",
+    "plate": "#3a3a3a",
+    "plate_off": "#333333",
+    "plate_edge": "#5c5c5c",
+    "plate_text": "#ececec",
+    "on_accent": "#1a1a1a",
+    "good": "#ffffff",
+    "bad": "#ffffff",
+    "ready": "#ffffff",
+    "scrim": "#101010b0",
+    "nav_on": "#4a4a4a",
+    "well": "#1c1c1c"
+  },
+  "font": "font.ttf",
+  "font_body": "font_body.ttf",
+  "click": "click.wav",
+  "hover": "hover.wav",
+  "notices": ["font-OFL.txt"]
+}

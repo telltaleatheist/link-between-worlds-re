@@ -16,7 +16,7 @@ from check import test
 ROOT = native.ROOT
 LOOKUP = 0x0056D3E4
 KIT = ['extern/re-setup-kit/include/rekit/ds_dump.h', 'extern/re-setup-kit/src/ds_dump.cpp',
-       'extern/re-setup-kit/include/rekit/hash.h', 'extern/re-setup-kit/src/hash.cpp']
+       'extern/re-setup-kit/include/rekit/hash.h', 'extern/re-setup-kit/src/hash.cpp', 'tests/fs/kit_names.cpp']
 SRC = ['tests/audio/csar_ids_cli.cpp', 'src/platform/audio/csar.h', 'src/platform/audio/csar.cpp',
        'src/platform/audio/ctr_wave.h', 'src/platform/audio/ctr_wave.cpp', 'src/platform/audio/mixer/adpcm.h',
        'src/platform/audio/mixer/adpcm.cpp', 'src/platform/fs/romfs.h',

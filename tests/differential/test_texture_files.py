@@ -13,7 +13,7 @@ from check import test
 ROOT = native.ROOT
 # The setup kit's 3DS reader (extern/re-setup-kit), which src/platform/fs/romfs.cpp and code_bin.cpp call.
 KIT_SOURCES = ['extern/re-setup-kit/include/rekit/ds_dump.h', 'extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/include/rekit/hash.h',
-               'extern/re-setup-kit/src/hash.cpp']
+               'extern/re-setup-kit/src/hash.cpp', 'tests/fs/kit_names.cpp']
 KIT_FLAGS = ['-I' + str(native.ROOT / 'extern' / 're-setup-kit' / 'include'), '-I' + str(native.ROOT / 'extern' / 're-setup-kit' / 'third_party')]
 MODULE = ['src/platform/assets/texture_info.h', 'src/platform/assets/texture_info.cpp', 'src/platform/assets/lim.h',
           'src/platform/assets/lim.cpp', 'src/platform/assets/ctpk.h', 'src/platform/assets/ctpk.cpp', 'src/platform/assets/bch.h',

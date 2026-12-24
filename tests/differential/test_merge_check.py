@@ -88,6 +88,9 @@ def _each(c):
                            ('mail me at a.person@example.org\n', 'an email'), ('D:\\Games\\x\n', 'a drive path')):
             code, v, _ = check(repo, fresh({'docs/x.md': text}), base)
             c.check(v['privacy'] == 'fail' and code == 1, 'privacy fails on %s' % what)
+        c.check(check(repo, fresh({'docs/x.md': 'in "C:/Games/retro-re", for all\n'}), base)[1]['privacy'] == 'pass', 'the folder all players share passes')
+        for text in ('C:/Games/retro-re/mine\n', 'C:/Games/other\n', '"C:/Games/retro-re" and /Users/someone/x\n'):
+            c.check(check(repo, fresh({'docs/x.md': text}), base)[1]['privacy'] == 'fail', 'but nothing more than it: %s' % text.strip())
         code, v, _ = check(repo, fresh({'docs/x.md': 'TODO: later\n'}), base)
         c.check(v['privacy'] == 'look' and code == 0, 'TODO is a look, not a fail')
         c.check(check(repo, fresh({'docs/x.md': 'a todo list\n'}), base)[1]['privacy'] == 'pass', 'a lower-case todo is not TODO')

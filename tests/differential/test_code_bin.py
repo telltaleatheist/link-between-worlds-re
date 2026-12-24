@@ -11,7 +11,7 @@ from check import test
 ROOT = native.ROOT
 # The setup kit's 3DS reader (extern/re-setup-kit), which src/platform/fs/romfs.cpp and code_bin.cpp call.
 KIT_SOURCES = ['extern/re-setup-kit/include/rekit/ds_dump.h', 'extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/include/rekit/hash.h',
-               'extern/re-setup-kit/src/hash.cpp']
+               'extern/re-setup-kit/src/hash.cpp', 'tests/fs/kit_names.cpp']
 KIT_FLAGS = ['-I' + str(native.ROOT / 'extern' / 're-setup-kit' / 'include'), '-I' + str(native.ROOT / 'extern' / 're-setup-kit' / 'third_party')]
 MODULE = ['src/platform/fs/romfs.h', 'src/platform/fs/romfs.cpp', *KIT_SOURCES, 'src/platform/fs/code_bin.h', 'src/platform/fs/code_bin.cpp', 'src/platform/fs/sha1.h',
           'src/platform/fs/sha1.cpp', 'tests/fs/code_bin_tests.cpp', 'tests/native/quiet_faults.h']

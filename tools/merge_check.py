@@ -116,6 +116,8 @@ GAME = {
     "build_jobs": "4",
     # The checker's own patterns name what they look for; its files are not read for privacy.
     "privacy_skip": "tools/merge_check.py,tests/differential/test_merge_check.py",
+    # Folders that are the same on every player's computer: this exact text, and nothing after it but a quote or a space.
+    "privacy_shared_folders": "C:/Games/retro-re",
 }
 
 # Ported files CMakeLists.txt leaves out, each with the reason. A new ported file goes into CMakeLists.txt; it comes here only
@@ -233,10 +235,14 @@ def check_privacy(rep, rows, game, extra_words):
     fails, looks = [], []
     skip = {f.strip() for f in game["privacy_skip"].split(",") if f.strip()}
     private = re.compile(r"(?<![\w-])(%s)(?![\w-])" % "|".join(map(re.escape, extra_words)), re.I) if extra_words else None
+    folders = [f.strip() for f in game.get("privacy_shared_folders", "").split(",") if f.strip()]
+    shared = re.compile(r"(%s)(?=[\"'`\s]|$)" % "|".join(map(re.escape, folders))) if folders else None
     for path, n, text in rows:
         if path in skip:
             continue
         where = "%s:%d: %s" % (path, n, text.strip()[:160])
+        if shared:
+            text = shared.sub("", text)
         emails = [e for e in EMAIL.findall(text) if e.lower() != game["noreply"].lower()]
         if PATHS.search(text) or emails or private and private.search(text):
             fails.append(where)

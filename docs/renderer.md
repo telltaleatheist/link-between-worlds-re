@@ -32,7 +32,7 @@ Anything else that goes wrong at the start is a fault of ours, such as a shader 
 that names it, instead of running behind a black window.
 
 **A picture without a window:** give `open` no window, draw in a screen, `read` it and `Image::save_png`. It needs a graphics card and a real
-video driver, but shows nothing. The program itself takes `--hidden-window`: it does everything it does with a window, and the window is
+video driver, but shows nothing. The program itself takes `--hidden` (or `--hidden-window`): it does everything it does with a window, and the window is
 never seen.
 
 ## The game's drawing

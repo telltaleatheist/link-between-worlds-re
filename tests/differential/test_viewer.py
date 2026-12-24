@@ -48,7 +48,7 @@ def _files():
 
 # The setup kit's 3DS reader (extern/re-setup-kit), which src/platform/fs/romfs.cpp and code_bin.cpp call.
 KIT_SOURCES = ['extern/re-setup-kit/include/rekit/ds_dump.h', 'extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/include/rekit/hash.h',
-               'extern/re-setup-kit/src/hash.cpp']
+               'extern/re-setup-kit/src/hash.cpp', 'tests/fs/kit_names.cpp']
 KIT_FLAGS = ['-I' + str(native.ROOT / 'extern' / 're-setup-kit' / 'include'), '-I' + str(native.ROOT / 'extern' / 're-setup-kit' / 'third_party')]
 MODULE = _files() + KIT_SOURCES
 # the library's sources: every .cpp of the modules (the other tests' files in the folders are not built; viewer_tests' own three are)

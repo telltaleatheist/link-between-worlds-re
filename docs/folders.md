@@ -32,6 +32,7 @@ With an empty organization SDL leaves the organization folder out on every platf
 | `logs/` | logs |
 | `screenshots/` | screenshots |
 | `mods/romfs/` | replacement game files (`docs/mods.md`); made empty, only ever read |
+| `setup-kit-own-file.txt`, `install/` | which dump is the player's, or a copy of it (docs/setup.md); `rekit-*.txt` are the setup kit's notes |
 
 Paths are UTF-8 on every platform and every file is opened through SDL, so a user name with non-ASCII letters works on
 Windows. The base, the three sub-folders and `mods/romfs` are made when missing (parents included).

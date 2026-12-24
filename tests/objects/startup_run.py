@@ -157,7 +157,7 @@ GAME = ['src/game/app/app_framework.cpp', 'src/game/app/engine_singleton.cpp', '
         'src/game/graphics/primitive_util.cpp']
 # The RomFS the CLI reads (src/platform/fs/rom_host.h over romfs.h and the setup kit's 3DS reader), built apart: the kit's
 # headers are C++20.
-KIT_SOURCES = ['extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/src/hash.cpp']
+KIT_SOURCES = ['extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/src/hash.cpp', 'tests/fs/kit_names.cpp']
 ROM_SOURCES = ['src/platform/fs/rom_host.cpp', 'src/platform/fs/romfs.cpp'] + KIT_SOURCES
 ROM_HEADERS = ['src/platform/fs/rom_host.h', 'src/platform/fs/romfs.h', 'extern/re-setup-kit/include/rekit/ds_dump.h',
                'extern/re-setup-kit/include/rekit/hash.h', 'src/game/sdk/rom_fs.h', 'tests/objects/startup_romfs.py',

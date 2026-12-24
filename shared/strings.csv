@@ -125,3 +125,29 @@ startup.disk_full,"Printed when the disk that holds the save folder is full, so 
 startup.folder_error,"Printed when the save folder cannot be used for another reason, so the game does not start. {folder} is its path.","The game has not started, because your save folder can't be used: {folder}"
 startup.no_picture,"Printed when a part of the game that makes the picture is broken, so the game does not start. A technical line that names the part follows it in brackets.","The game has not started, because its picture can't be made. Installing the game again may help."
 exit.not_saved,"Printed when the player quits and the Play Coins or the StreetPass visitors could not be written. {folder} is the save folder.","Your latest Play Coins or StreetPass visitors could not be saved in {folder}"
+setup.title,The game's name on the setup screen and in its window. A name: leave it as the game is called in the language.,A Link Between Worlds
+setup.pick_words,"On the setup screen, after 'Pick it: '. What the player can pick.","a decrypted dump of your own game (.3ds, .cci, .cxi, .cia or .zip)"
+setup.find_sub,A small line under a button that opens the file list.,"Your own decrypted dump (.3ds, .cci, .cxi, .cia or .zip)"
+setup.find_show,"On the setup screen, after 'needs your own copy of the game. Pick '. What the player can pick.","a decrypted dump of your own US game"
+setup.found,Shown when the picked file is right.,"A Link Between Worlds, the US release."
+setup.encrypted,Shown when the picked file is still encrypted. GodMode9 is a program's name.,"This dump is encrypted. Decrypt it on your own 3DS with GodMode9, then pick it again."
+setup.damaged,Shown when the picked file isn't a 3DS game or can't be read to its end.,This file can't be read as a 3DS game. It may be damaged or cut short: make the dump again.
+setup.other_region,"Shown when the picked file is this game from another region. {region} is its region, in English (Europe, Japan ...).",This is A Link Between Worlds from another region ({region}). Only the US release works.
+setup.other_version,"Shown when the picked file is the right game, but its program was changed or is another version.","This is the US release, but its program isn't the original version's. Pick an unchanged dump."
+setup.other_game,Shown when the picked file is a dump of another game. {game} is that game's name.,This is another game: {game}.
+setup.copying,Beside the progress bar while the game is unpacked or copied.,Copying the game
+setup.copied,Shown when the game was unpacked or copied. {folder} is where it is now.,A Link Between Worlds is set up. Its copy is in {folder}
+setup.copy_stopped,Shown when the player stopped the copying.,Stopped. Nothing was changed.
+setup.copy_no_room,Shown when the disk has no room for the copy. {folder} is where it was to go.,"Nothing was copied, because there isn't enough room for it in {folder}"
+setup.copy_failed,Shown when copying or unpacking the game failed for another reason. {folder} is where it was to go.,"Nothing was copied: the file can't be read to its end, or {folder} can't be written."
+setup.no_copy,Printed when the game is started with no copy set up and nobody at the screen to ask.,"The game has not started, because your copy of the game isn't set up yet. Start it with --setup, or without --hidden."
+setup.failed,Printed when the setup can't be shown or finished. A technical line follows it in brackets.,The setup could not finish.
+startup.unknown_option,"Printed when the game is started with a word it doesn't know, or with an option that misses its value. {option} is that word.","The game has not started: it doesn't know {option}, or something is missing after it."
+startup.help,Printed for --help. Keep the words that start with -- as they are.,"Starts A Link Between Worlds. With no copy of the game set up yet, it asks for yours.
+  --setup                  set up your copy of the game
+  --status                 print what is set up, as JSON
+  --windowed               play in a window
+  --window WIDTHxHEIGHT    the window's size
+  --nosound                play without sound
+  --write-dir FOLDER       keep saves and settings in this folder
+  --version                print the version"

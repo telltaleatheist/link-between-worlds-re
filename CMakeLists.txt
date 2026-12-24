@@ -79,7 +79,11 @@ target_link_libraries(text_tests PRIVATE albw_text)
 if(NOT EXISTS "${CMAKE_SOURCE_DIR}/extern/re-setup-kit/CMakeLists.txt")
   message(FATAL_ERROR "extern/re-setup-kit is empty: run git submodule update --init")
 endif()
+# Its setup screen (docs/setup.md) is drawn with our look, not the kit's own.
+set(REKIT_FAMILY_THEME "${CMAKE_SOURCE_DIR}/shared/setup/theme.json" CACHE FILEPATH "The setup screen's look")
 add_subdirectory(extern/re-setup-kit EXCLUDE_FROM_ALL)
+# The kit's core calls one function of its disc module, which it doesn't say; the two need each other. Nothing here reads a disc.
+target_link_libraries(rekit_core INTERFACE rekit_disc)
 add_library(albw_fs STATIC src/platform/fs/data_files.cpp src/platform/fs/romfs.cpp src/platform/fs/folders.cpp src/platform/fs/game_files.cpp
             src/platform/fs/yaz0.cpp src/platform/fs/sarc.cpp
             src/platform/fs/mods_config.cpp src/platform/fs/save_store.cpp src/platform/fs/game_save_fs.cpp src/platform/fs/rom_host.cpp
@@ -242,8 +246,13 @@ target_link_libraries(albw_game_audio PUBLIC albw_startup albw_audio)
 add_library(albw_game_input STATIC src/platform/input/game_input_library.cpp)
 target_include_directories(albw_game_input PUBLIC src src/platform/input)
 target_link_libraries(albw_game_input PUBLIC albw_startup albw_input)
-add_executable(albw_native src/app/main.cpp src/app/player_files.cpp)
-target_link_libraries(albw_native PRIVATE albw_game_audio albw_game_input albw_settings albw_system albw_fs albw_text SDL3::SDL3)
+set(ALBW_VERSION "0.0.0-dev" CACHE STRING "The program's version, as --version and --status say it")
+add_executable(albw_native src/app/main.cpp src/app/player_files.cpp src/app/game_copy.cpp src/app/setup.cpp src/app/start_options.cpp)
+target_compile_definitions(albw_native PRIVATE ALBW_VERSION="${ALBW_VERSION}")
+if(MSVC)   # paths are UTF-8 everywhere in the program: the process's code page too
+  target_sources(albw_native PRIVATE extern/re-setup-kit/tools/update_demo/utf8.manifest)
+endif()
+target_link_libraries(albw_native PRIVATE rekit_sdl_core albw_game_audio albw_game_input albw_settings albw_system albw_fs albw_text SDL3::SDL3)
 
 # Upstream's tree (albw-decomp-ai, a pinned submodule: docs/upstream.md). The paths in the shared/ tables are relative to it.
 set(ALBW_UPSTREAM "${CMAKE_SOURCE_DIR}/extern/albw-decomp-ai" CACHE PATH "The folder holding upstream's tree (albw-decomp-ai)")

@@ -53,3 +53,11 @@ for this project.
 
 `src/platform/audio/ctr_bank.*`, `ctr_seq.*` and `sequencer.*` are written from the game's own code (USA addresses in `docs/sequencer.md`) and from
 the player's own sound archive; no code from albw-native, albs or any other project is used in them.
+
+## re-setup-kit and the setup screen's look
+
+The setup (docs/setup.md) is [telltaleatheist/re-setup-kit](https://github.com/telltaleatheist/re-setup-kit), a git submodule at
+`extern/re-setup-kit`; its own `THIRD-PARTY.md` lists what it carries.
+
+`shared/setup/font.ttf` and `font_body.ttf` are Lato, by Lukasz Dziedzic, under the SIL Open Font License 1.1
+(`shared/setup/font-OFL.txt`). The license goes with every build, since the fonts are built into the program.

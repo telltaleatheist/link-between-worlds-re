@@ -1,11 +1,12 @@
 // The program: opens a window with our renderer (docs/renderer.md), then runs the game from the player's
-// dump (ALBW_DUMP: its code.bin's tables and its files, the sound archive among them): main's start-up, whose heap tree
+// dump (the copy the setup left, setup.h; its code.bin's tables and its files, the sound archive among them): main's start-up, whose heap tree
 // it prints, then the framework's run, which never returns: the program ends where the ported code first stops, with
 // that stop's line and exit code (docs/native-objects.md, "The start-up"), or when the player quits. What the player
 // makes is kept in the folder --write-dir or ALBW_WRITE_DIR names, else the player's own (folders.h, player_files.h);
 // when it can't be kept there the program says so and doesn't start. With SDL_VIDEO_DRIVER=dummy and
 // SDL_AUDIO_DRIVER=dummy it runs without a display, graphics card or sound device; --hidden-window makes the window and
-// its pictures without showing it. --picture <file.png> saves the top screen's last picture when the program ends.
+// its pictures without showing it. --picture <file.png> saves the top screen's last picture when the program ends. start_options.h has
+// the other options, a launcher's questions among them.
 #include <SDL3/SDL.h>
 
 #include <cstdio>
@@ -45,6 +46,8 @@
 #include "../platform/system/play_coins.h"
 #include "../platform/text/string_table.h"
 #include "player_files.h"
+#include "setup.h"
+#include "start_options.h"
 
 namespace {
 
@@ -58,6 +61,7 @@ struct Drawing {
     albw_ctr::ClockedGpuDriver::Drawing parts{&told, &drawer, &screens};
     std::string picture;
 };
+constexpr int kBadOption = 2;
 const Drawing* sDrawing = nullptr;
 
 // What was drawn, and what wasn't and why (frame_drawer.h).
@@ -109,12 +113,35 @@ int main(int argc, char** argv) {
     std::string stringsPath;
     if (albw_fs::find_program_data_file("strings.csv", &stringsPath))
         strings.load_file(stringsPath, nullptr);
+    const albw_app::StartOptions options = albw_app::parse_start(std::vector<std::string>(argv + (argc > 0), argv + argc));
+    if (!options.unknown.empty()) {
+        std::fprintf(stderr, "%s\n", strings.format("startup.unknown_option", {{"option", options.unknown}}).c_str());
+        return kBadOption;
+    }
+    if (options.what == albw_app::StartOptions::Help || options.what == albw_app::StartOptions::Version) {
+        std::printf("%s\n", options.what == albw_app::StartOptions::Help ? strings.get("startup.help").c_str() : ALBW_VERSION);
+        return 0;
+    }
+    if (options.hidden)
+        SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");
+    if (options.nosound)
+        SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
     albw_fs::Folders folders;
     albw_app::FolderProblem problem;
     if (!albw_app::choose_folders(argc, argv, SDL_getenv(albw_fs::kWriteDirEnvName), &folders, &problem)) {
         sayProblem(strings, problem);
         return 1;
     }
+    // ALBW_DUMP: a developer's dump, used as it is in place of the copy set up.
+    const char* dumpEnv = SDL_getenv("ALBW_DUMP");
+    std::string dump = dumpEnv ? dumpEnv : "";
+    albw_app::Setup setup(strings, folders.root, options.hidden);
+    if (options.what == albw_app::StartOptions::Status) {
+        std::printf("%s\n", rekit::status_json(albw_app::status_of(folders.root, dump, ALBW_VERSION)).c_str());
+        return 0;
+    }
+    if (options.what == albw_app::StartOptions::ServeSetup)
+        return setup.serve(options.serve);
     // Its settings (read, never written): the console's, the Play Coins' and the picture's tables, the defaults where it has none.
     albw_system::ConsoleSettingsConfig consoleConfig;
     albw_system::PlayCoinsConfig coinsConfig;
@@ -139,11 +166,31 @@ int main(int argc, char** argv) {
         sayProblem(strings, problem);
         return 1;
     }
-    bool hidden = false;
-    for (int i = 1; i < argc; ++i)
-        hidden = hidden || !std::strcmp(argv[i], "--hidden-window");
-    if (hidden)
-        SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");
+    // The player's copy of the game, asked for when there is none; its code, checked, has the game's tables.
+    if (options.what != albw_app::StartOptions::Play) {
+        const int end = setup.show(options.what == albw_app::StartOptions::SetupPlay);
+        if (end != rekit::kSetupReady || options.what == albw_app::StartOptions::Setup)
+            return end;
+    }
+    std::vector<uint8_t> code;
+    if (dump.empty()) {
+        const int end = setup.ready_copy(&dump, &code);
+        if (end != rekit::kSetupReady)
+            return end == rekit::kSetupCancelled ? 0 : 1;   // the player closed the question
+    } else {
+        std::string whyCode;
+        if (albw_fs::load_code_bin(dump, "", &code, &whyCode) != albw_fs::CodeBinStatus::Ok) {
+            std::fprintf(stderr, "ALBW_DUMP: %s\n", whyCode.c_str());
+            return 1;
+        }
+    }
+    const bool hidden = options.hidden;
+    if (options.windowed || options.width > 0)
+        videoConfig.fullscreen = false;
+    if (options.width > 0) {
+        videoConfig.window_width = options.width;
+        videoConfig.window_height = options.height;
+    }
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) {
         std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
         return 1;
@@ -175,24 +222,15 @@ int main(int argc, char** argv) {
         SDL_Quit();
         return 1;
     }
-    // The player's dump (ALBW_DUMP): the game's tables from its code.bin, its files from its RomFS.
-    const char* dumpEnv = SDL_getenv("ALBW_DUMP");
-    const std::string dump = dumpEnv ? dumpEnv : "";
-    std::vector<uint8_t> code;
-    {
-        std::string whyCode;
-        if (albw_fs::load_code_bin(dump, "", &code, &whyCode) == albw_fs::CodeBinStatus::Ok)
-            albw::loadGameTables(code.data(), code.size());
-        else
-            std::fprintf(stderr, "code.bin: %s\n", whyCode.c_str());
-    }
+    // The game's tables from the dump's code.bin, its files from its RomFS.
+    albw::loadGameTables(code.data(), code.size());
     albw_fs::RomFs romfs;
-    if (!dump.empty() && !romfs.open(dump))
+    if (!romfs.open(dump))
         std::fprintf(stderr, "the dump's files: %s\n", romfs.error().c_str());
     // The game's own file devices read the RomFS through nn::fs, answered over the same dump (rom_host.h).
     albw_fs::RomHost romHost;
     std::string whyRom;
-    if (!dump.empty() && romHost.open(dump, &whyRom))
+    if (romHost.open(dump, &whyRom))
         albw::setRomFileSystem(&romHost);
     // A game path is "rom:/..." on the 3DS: the RomFS's own path after the colon.
     auto readGameFile = [&romfs](const std::string& path, std::vector<uint8_t>* out) {
@@ -234,7 +272,13 @@ int main(int argc, char** argv) {
     // sent out; the sound library's update is the game's own call (0x0048ECF4).
     // The input's events are pumped here too, once a step: the hook runs on the thread that steps the clock, which must
     // be SDL's main thread (game_input_library.h).
+    bool ready = options.ready_file.empty();
     clock.set_refresh_hook([&](uint64_t step) {
+        if (!ready && (!sDrawing || sDrawing->screens.pictures() > 0)) {   // a launcher waits for the first picture
+            ready = true;
+            if (!SDL_SaveFile(options.ready_file.c_str(), "ready\n", 6))
+                std::fprintf(stderr, "--ready-file: %s\n", SDL_GetError());
+        }
         input.pumpEvents();
         files.advance_to(step);
         if (SDL_HasEvent(SDL_EVENT_QUIT)) {   // the store keeps a save whole, whatever is under way
@@ -262,9 +306,7 @@ int main(int argc, char** argv) {
     std::unique_ptr<Drawing> drawing;
     if (renderer) {
         drawing.reset(new Drawing{renderer.get()});
-        for (int i = 1; i + 1 < argc; ++i)
-            if (!std::strcmp(argv[i], "--picture"))
-                drawing->picture = argv[i + 1];
+        drawing->picture = options.picture;
         sDrawing = drawing.get();
         albw_gfx::record::told = &drawing->told;
     }
