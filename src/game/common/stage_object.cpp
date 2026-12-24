@@ -356,7 +356,29 @@ StageRoom::~StageRoom() {
         collision->mBF3C.erase(&node504);
 }
 
-bool StageObject::slot08(const void*) { notPorted(0x002771B4); }
+bool (*StageObject::sLine)(const LineQuery&, uint32_t) = [](const LineQuery& query, uint32_t layers) {
+    return CollisionMgr::line(CollisionMgr::sInstance, query, layers);
+};
+
+// 0x002771B4
+int32_t StageObject::slot08(const LineAnswer* met) {
+    if (highest[1] < met->place[1])   // not of no number
+        std::memcpy(highest, met->place, sizeof highest);
+    return 1;
+}
+
+// 0x002760AC
+float StageObject::floorUnder(const float at[3], uint32_t layers) {
+    const float from[3] = {at[0], at[1] + 1.0f, at[2]};
+    const float to[3] = {at[0], at[1] - 20.0f, at[2]};
+    LineQuery down;
+    down.listener = &watcher;
+    down.mask = 0xFF;
+    down.to = to;
+    down.from = from;
+    highest[1] = -FLT_MAX;
+    return sLine(down, layers) ? highest[1] : -FLT_MAX;
+}
 
 // 0x00276950
 void StageObject::setEntrance(int16_t number, const StageEntrance& entrance) {

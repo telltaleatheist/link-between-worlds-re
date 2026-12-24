@@ -89,6 +89,7 @@ Actor* Object00706E20::find(const Object00706E20* actors, uint32_t number) {
 
 // 0x005841A8
 Actor** Object00706E20::findKind(uint32_t kind) { return findIf(begin, ActorKindIs(kind)); }
+Actor** Object00706E20::findKind(Actor** from, uint32_t kind) { return findIf(from, ActorKindIs(kind)); }
 
 // 0x00584150
 bool Object00706E20::showsModelOf(const display::WorldPair* pair) const {

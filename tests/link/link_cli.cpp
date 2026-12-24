@@ -755,7 +755,7 @@ public:
     int32_t call2FD11C(void* part, int32_t flag) override { return word("call2FD11C", S{w.name(part), World::hex(uint32_t(flag))}); }
     void call1E8A70(Object708998Part18* o) override { w.tag("call1E8A70", S{w.name(o)}); }
     void call28FE68(void* at98) override { w.tag("call28FE68", S{w.name(at98)}); }
-    void call377308(void* at54, uint32_t flag) override { w.tag("call377308", S{w.name(at54), World::hex(flag)}); }
+    void call377308(void* at54, Player*, uint32_t&, uint32_t flag) override { w.tag("call377308", S{w.name(at54), World::hex(flag)}); }
     bool isActorType7261E8(void* a) override { return word("isType", S{w.name(a), "7261E8"}) != 0; }
     bool isActorType725EF8(void* a) override { return word("isType", S{w.name(a), "725EF8"}) != 0; }
     uint8_t part70Byte7C(void* part) override { return static_cast<uint8_t*>(part)[0x7C]; }

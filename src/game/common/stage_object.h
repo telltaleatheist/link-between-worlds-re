@@ -7,6 +7,7 @@
 #include <cfloat>
 #include <cstdint>
 
+#include "game/collision/line.h"
 #include "game/collision/room_lists.h"
 #include "game/common/stage_file.h"
 #include "game/common/state_mgr.h"
@@ -146,7 +147,12 @@ public:
 
     explicit StageObject(uint32_t address3ds);   // 0x00277240
     ~StageObject() override;                     // 0x0027735C: its rooms go, the last first, and 0x0070C8E0 forgets +0x3C
-    virtual bool slot08(const void* place);      // 0x002771B4, not ported: keeps the highest place it is given at +0x15B68
+    // 0x002771B4: keeps the highest of the places it is told of at +0x15B68; all of them count.
+    virtual int32_t slot08(const LineAnswer* met);
+    // 0x002760AC (0x002760A4 is its caller through the map): the height of the floor under `at`, from 1 above it to 20 below, in the lists
+    // `layers` has a bit for; -FLT_MAX with none.
+    float floorUnder(const float at[3], uint32_t layers);
+    static bool (*sLine)(const LineQuery& query, uint32_t layers);   // 0x004A8030, on the collision; the tests put theirs round it
 
     // 0x0027BAFC: an entry of the file's "System" list of the kind `id`, moved by `origin`, added to the current stage (the
     // object at 0x0070C8E0's): 7 an entrance, 0x1B a room, any other a block of scenery. An entry that lacks what its kind
@@ -203,11 +209,8 @@ public:
     int32_t greatestSerial = 0;           // +0x15B44
     int32_t greatestUnique = 0;           // +0x15B48
     StageRails rails;                     // +0x15B4C
-    // +0x15B58: a delegate on this object's slot +0x08 (vtable 0x006F48C0; its call, 0x00684B24, is not ported)
-    struct Watcher {
-        StageObject* object;                                // +0x04
-        bool (StageObject::*method)(const void* place);     // +0x08
-    } watcher;
+    // +0x15B58: a delegate on this object's slot +0x08 (vtable 0x006F48C0; its call is 0x00684B24)
+    LineDelegate<StageObject> watcher;
     float highest[3] = {};                // +0x15B68: as the heap had it in the original
 };
 

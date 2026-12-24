@@ -694,7 +694,7 @@ change:
         }
     }
     host.call28FE68(&m98);
-    host.call377308(&m54, flag);
+    host.call377308(&m54, m58, m5C, flag);
     clearRequest(action());
     mBC[0xC2 - 0xBC] = mBC[0xC1 - 0xBC];
     mBC[0xC1 - 0xBC] = 0;

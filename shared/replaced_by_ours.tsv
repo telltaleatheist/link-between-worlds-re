@@ -401,8 +401,10 @@ address	upstream_source	left_out	ours	story
 001DD1D8	src/work8/lead/matched_1020/001DD1D8_replace_prov1.cpp	yes	src/game/player/player_frame.cpp	ALBW-461
 001DD48C	src/work8/lead/matched_1020/001DD48C_replace_prov1.cpp	yes	src/game/player/player_door.cpp	ALBW-463
 001DD530	src/work8/lead/matched_1020/001DD530_replace_prov1.cpp	yes	src/game/player/link_shown.cpp	ALBW-460
+001DDA48	src/work8/lead/matched_1020/001DDA48_replace_prov1.cpp	yes	src/game/player/link_safe_ground.cpp	ALBW-491
 001DDAF0	src/work4/agent5/func_001DDAF0.cpp	yes	src/game/player/player_frame.cpp	ALBW-461
 001DE0E8	src/work4/agent6/func_001DE0E8.cpp	yes	src/game/player/link_shown.cpp	ALBW-466
+001DE378	src/work4/agent6/func_001DE378.cpp	yes	src/game/player/link_safe_ground.cpp	ALBW-491
 001DE420	src/work8/lead/matched_1020/001DE420_replace_prov1.cpp	yes	src/game/player/player_frame.cpp	ALBW-461
 001DEA54	src/work8/lead/matched_1020/001DEA54_replace_prov1.cpp	yes	src/game/player/player.cpp	ALBW-423
 001DF43C	src/work4/agent8/func_001DF43C.cpp	yes	src/game/player/player.cpp	ALBW-423
@@ -624,8 +626,10 @@ address	upstream_source	left_out	ours	story
 00273ABC	src/work7/gpt17/func_00273ABC.cpp	yes	src/game/common/heart_row.cpp	ALBW-439
 00273ADC	src/work5/templater/gen/func_00273ADC.cpp	yes	src/game/common/heart_row.cpp	ALBW-439
 00273AF8	src/work5/templater/gen/func_00273AF8.cpp	yes	src/game/common/heart_row.cpp	ALBW-439
+002760A4	src/work5/templater/gen/func_002760A4.cpp	yes	src/game/player/link_safe_ground.cpp	ALBW-491
 00276950	src/work8/lead/matched_1020/00276950.cpp	yes	src/game/common/stage_object.cpp	ALBW-311
 00276EAC	src/work7/gpt17/func_00276EAC.cpp	yes	src/game/common/stage_object.cpp	ALBW-311
+002771B4	src/work8/lead/matched_1020/002771B4_replace_pragma1126.c	yes	src/game/common/stage_object.cpp	ALBW-491
 002771F4	src/work8/lead/matched_1020/002771F4_replace_pragma1126.c	yes	src/game/common/world_step.cpp	ALBW-387
 00279BDC	src/work7/gpt17/func_00279BDC.cpp	yes	src/game/common/stage_file.cpp	ALBW-309
 0027A4DC	src/work8/lead/matched_1020/0027A4DC_replace_drafter_1211.cpp	yes	src/game/common/kind_ready.cpp	ALBW-321
@@ -971,6 +975,7 @@ address	upstream_source	left_out	ours	story
 00330388	src/work8/lead/matched_1020/00330388_replace_prov1.cpp	yes	src/game/input/pause_menu.cpp	ALBW-367
 00330390	src/work7/ds4/f_330390.cpp	yes	src/game/input/pause_menu.cpp	ALBW-367
 00330D80	src/work7/gpt18/func_00330D80.cpp	yes	src/game/graphics/model_cull.cpp	ALBW-333
+00341240	src/work8/lead/matched_1020/00341240.cpp	yes	src/game/player/link_safe_ground.cpp	ALBW-491
 003417D0	src/work4/agent2/b5/func_001E536C.cpp	no	src/game/player/player_move.cpp	ALBW-426
 003417D8	src/work8/lead/matched_1020/003417D8_replace_pragma1126.c	yes	src/game/player/link_touch.cpp	ALBW-476
 003418B8	src/work7/gpt18/func_003418B8.cpp	yes	src/game/player/player_move.cpp	ALBW-426
@@ -1036,6 +1041,7 @@ address	upstream_source	left_out	ours	story
 003714B4	src/work7/gpt26/func_003714B4.cpp	yes	src/game/graphics/model_instance.h	ALBW-237
 00371554	src/work8/lead/matched_1020/00371554_replace_tools3b_1127.cpp	yes	src/game/common/world_objects.h	ALBW-358
 003772FC	src/work5/templater/gen/func_003772FC.cpp	yes	src/game/player/player_door.cpp	ALBW-463
+00377308	src/work7/ds4/f_377308.cpp	yes	src/game/player/link_safe_ground.cpp	ALBW-491
 00377354	src/work7/gpt18/func_00377354.cpp	yes	src/game/player/state_machine.cpp	ALBW-431
 00377364	src/work7/ds4/f_377364.cpp	yes	src/game/player/effect_slots.cpp	ALBW-215
 003773BC	src/work7/gpt26/func_003773BC.cpp	yes	src/game/player/effect_slots.cpp	ALBW-215

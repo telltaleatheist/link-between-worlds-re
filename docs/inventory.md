@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **7009 functions, 1228.14 KB of 5704 KB (21.53%); 234 functions, 28.77 KB replaced; 4447.4 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **7018 functions, 1230.02 KB of 5704 KB (21.56%); 234 functions, 28.77 KB replaced; 4445.5 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -349,6 +349,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-483 | 3 | 5.73 |
 | ALBW-485 | 4 | 7.54 |
 | ALBW-489 | 16 | 7.51 |
+| ALBW-491 | 9 | 1.88 |
 | ALBW-494 | 9 | 3.99 |
 | ALBW-496 | 11 | 2.88 |
 | ALBW-63 | 2 | 0.70 |

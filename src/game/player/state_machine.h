@@ -278,7 +278,8 @@ public:
     virtual int32_t call2FD11C(void* part, int32_t flag) = 0;                           // 0x002FD11C
     virtual void call1E8A70(Object708998Part18* object) = 0;                            // 0x001E8A70
     virtual void call28FE68(void* at98) = 0;                                            // 0x0028FE68 (the machine's +0x98)
-    virtual void call377308(void* at54, uint32_t flag) = 0;                             // 0x00377308 (the machine's +0x54)
+    // 0x00377308 (the machine's +0x54: `player` is its +0x58, `frames` its +0x5C)
+    virtual void call377308(void* at54, Player* player, uint32_t& frames, uint32_t flag) = 0;
     virtual bool isActorType7261E8(void* actor) = 0;   // the actor's vtable +0x08, given the type object [0x007261E8]
     virtual bool isActorType725EF8(void* actor) = 0;   // the same, given [0x00725EF8]
     // What the machine reads of objects whose code is outside it.

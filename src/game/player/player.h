@@ -256,6 +256,9 @@ public:
     bool keepPlace(const float at[3], bool all, bool anywhere);
     // 0x003418E0: whether a ball let down onto `at` meets something. `gathered`: only the faces gathered before are asked.
     bool ballMeets(const float at[3], bool gathered);
+    // In link_safe_ground.cpp. 0x003425C4: the newest of his places where he fits, or `spare`: the floor under the newest.
+    const Place& safePlace();
+    void markAbove();   // 0x00341240: +0x504 is half a unit above him
     // 0x00552FC0: he stands on something.
     bool stands() const { return (ground.flags & 9) != 0 || m168 != 0; }
 
@@ -372,6 +375,10 @@ private:
     int32_t floorApart(const float at[3], uint32_t layers);
 };
 
+// 0x00377308 (link_safe_ground.cpp), at every step of his machine with `flag` 0: while he has no hearts the frames are counted, and from the
+// 150th on he is put back on safe ground.
+void countDown(Player* player, uint32_t& frames, uint32_t flag);
+
 // A thing he has on a button (12 bytes; 0x002D4678): the three at his +0x694.
 struct ButtonSlot {
     // 0x002D4404: his slot number `i`. Of a number that is none of the three, +0x05 is left as it is.
@@ -456,6 +463,11 @@ public:
     static bool inRsPlace();             // 0x0052EE58: in one of the two places of the states named RS
     // 0x0052E454: whether a line from just above `at` to `reach` below it meets nothing; `more`: of more kinds of thing (0x5BF, not 7).
     bool nothingUnder(const float at[3], float reach, bool more) const;
+
+    // Back to safe ground (link_safe_ground.cpp; docs/link.md, "Back to safe ground").
+    void backToSafeGround(uint32_t way);                // 0x001DC4C8
+    void putAt(const float at[3], uint32_t way);        // 0x001DE378: he is at `at`, turned by `way`
+    int32_t sandUnderfoot(const LineAnswer* met);       // 0x001DDA48
 
     // What is shown of him (link_shown.cpp; docs/link.md, "What is shown of him").
     // 0x001DC9C8, at every step and as he is put at his door: what he wears, his pose and his things' own steps, then what is drawn.

@@ -123,7 +123,7 @@ public:
     int32_t call1DD48C(Player* player, int32_t quarters, int32_t) override { return player->giveHearts(quarters); }
     void call1E8A70(Object708998Part18*) override { notPorted(0x001E8A70); }
     void call28FE68(void*) override { notJoined(0x0028FE68); }
-    void call377308(void*, uint32_t) override { notPorted(0x00377308); }
+    void call377308(void*, Player* player, uint32_t& frames, uint32_t flag) override { countDown(player, frames, flag); }
     bool isActorType7261E8(void*) override { notJoined(0x007261E8); }
     bool isActorType725EF8(void*) override { notJoined(0x00725EF8); }
     uint16_t objectD4Half2E(void*) override { notJoined(0x00706E20); }
@@ -207,7 +207,7 @@ public:
     int32_t call1E5FC4(PlayerRail*, float*, uint32_t*, int32_t, int32_t, float) override { notPorted(0x001E5FC4); }
     void call4CDB2C(Object70B728*, void*) override { notJoined(0x004CDB2C); }
     void call3879AC(void*, const float*) override { notJoined(0x003879AC); }
-    void call1DE378(Player*, const float*, uint32_t) override { notPorted(0x001DE378); }
+    void call1DE378(Player* player, const float* at, uint32_t way) override { player->putAt(at, way); }
     void call52138C(FoundActor*, StageQuery*) override { notJoined(0x0052138C); }
     FoundActor*actorByNumber(int32_t, int32_t) override { notJoined(0x0052FBDC); }
     bool isActorType72665C(FoundActor*) override { notJoined(0x0072665C); }

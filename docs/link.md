@@ -1634,7 +1634,7 @@ In the order the game reaches them. Where "ran" is less than "bytes", the rest i
 | H8 (ported) | What of him is shown this step: model, painting, things in his hands, shadow | 4,648 | 37 | 4,376 | you see him, with the right things in his hands | `0x001DC9C8` for each value of the machine's +0x84 and each flag, his calls compared | H2; H7 for the whole |
 | H9 (ported, "Put at his door") | Put at his door | 3,796 | 18 | 3,212 | he stands where he came in, reset, in the state his way in asks for | `0x001DB8D8` for each old state `0x0028F370` tells apart; then behind the file select | H1, H3, H4, H8; W16's `0x001E1ECC`; W13's ray for one case |
 | H10 | The states a scene puts him in (kind 20): built, entered, left | 6,884 | 19 | 4,708 | he waits hidden behind the file select; warps, whirlwinds and scenes can start | `link_machine_change` with kind 20 real, one case for each of its states | H7, H8; its sounds need K15 |
-| H11 | Back to safe ground | 5,456 | 13 | 76 | after a hit or a fall that left him nowhere, he comes back where he last stood well | `0x001DC4C8` with made-up ground in the collision | H3, W13's ray (`0x004A8030`) |
+| H11 (ported) | Back to safe ground | 5,456 | 13 | 76 | after a hit or a fall that left him nowhere, he comes back where he last stood well | `0x001DC4C8` with made-up ground in the collision | H3, W13's ray (`0x004A8030`) |
 | H12 (ported, ALBW-432) | The way in is over: the other rooms change with him | 2,552 | 9 | 432 | the walk in ends, and the rooms around him change over | `0x002FD11C` for each of the event's five kinds, on a stage with rooms | W7 |
 | **all** | | **56,396** | **221** | **44,504** | | | |
 
@@ -1678,7 +1678,7 @@ was filed when this was written. Whoever comes first ports them. `0x003790A0` st
 | H6 | `effect/effect_links.*`, a new file for the sounds' links; `actor/actor.cpp` | H1 |
 
 **First H1, H2 and H6, or H1, H2 and H4**: those touch nothing in common but one function of `actor.cpp` in the first set, and nothing in the second. Then H7 before H8, as both write `player_model.*`; H9 when H1, H3, H4
-and H8 are in; H10 after it. H12 is in. H11 can wait: nothing needs it until he falls.
+and H8 are in; H10 after it. H12 is in. H11 is in.
 
 **Where they meet the stories already planned.** W4 calls H9, and can be tested with it answered. W7's event is one of H5's seven, and in (ALBW-419): `0x002FDFE8` and `0x00502768` were ported there.
 W16 reads the files H3's flat Link is made of, and has the two helpers `0x002C11E8` and `0x00584C14` (ported with H2). W17 and W19 only move him. The camera that follows Link (ALBW-330, W10 to W13)
@@ -1996,7 +1996,7 @@ Read from the machine code of `0x001DE420`, 1,336 bytes. S, W and F mark what wa
 3. **The balls** (`0x00341D28`): two at his head, then his main one from the last place to the new. It is tried up to three times more while there is a wall and no floor. All go through the collision's moved
    ball, `0x004A7620` (C9): three times a step while he stands or walks.
 4. **Where he last stood well** (`0x0034097C`): if he is on good ground, eight lines round him move the place in from an edge. The newest place and four older ones, more than 1.5 apart, are kept (`0x00341A34`).
-   H11 takes him back to one of them.
+   H11 takes him back to one of them ("Back to safe ground").
 5. **Can he go into a wall here?** `0x0053F608` says whether to look, and `0x001EA96C` looks. It ran at every step on the ground, and not once while he fell.
 6. Slower by the ground: sand, water. **Round a corner** (`0x00341458`): when only one side of him is stopped he is moved past it.
 7. The ground is told to his model and things (`0x001DE0E8`), to the sound (`0x004EAA74`) and to his effects (`0x0035227C`); splashes (`0x001DDB70`); this step's requests are cleared.
@@ -2136,6 +2136,29 @@ A distance between two places that is no number counts as far. A floor's height 
 
 **Tests**: `link_good_place`, `link_good_place_kept`, `link_good_place_room` (`tests/differential/test_link_good_place.py`, `tests/objects/link_good_place_read.py`), on the Link of `link_made`: every ball and line in order with what it is given, what his listeners say of what they
 are told, and every byte of him and of his parts. The lines and balls are answered; in the last test the lines go through the collision, over a made-up room with a floor, two steps, a bridge, a post and walls. The balls are answered there too. With nothing answered, in the player's rooms: "Run whole", above.
+
+### Back to safe ground
+
+`src/game/player/link_safe_ground.cpp`: `Player::backToSafeGround` (`0x001DC4C8`), given the way he is then to face. Who asks: his machine's count while he has no hearts, at the 150th step (`0x00377308`, `countDown`), and two
+places of the states of taking a hit (`0x00364DDC`, `0x00364F28`, not ported). The room he is in is noted first.
+
+1. **The sand.** Every actor of the kind 0x19 that is a piece of the Sand Rod's sand is asked whether it has the place a tenth over the newest kept one (`0x005373A0`). If one has, a line is let down from 6 over that place to it,
+   on the second of the collision's lists. Only a piece of the sand counts (`0x001DDA48`, which keeps its height at the Player's +0x720). If the line meets one, he is put there, at the place's own x and z. With no hearts and
+   that in another room, the state 0x29 is asked. Nothing here asks about water.
+2. **Else the places** (`0x003425C4`, `PlayerPart604::safePlace`): the newest where a ball his size meets nothing (`0x003418E0`, "Where he last stood well"), else the first of the four older ones where it meets nothing.
+   If it meets something at all five, the newest is copied to a sixth place (+0x130) and set on the floor found under a point 2.25 over it: a line from 1 over that point to 20 under it, on every list
+   (`0x002760AC`, the stage's own listener `0x002771B4` keeping the highest met). With no floor it stays at the newest's height. That place never counts as water.
+3. **The state.** When the place was in deep water, 0x3F is asked. With no hearts and the place in another room, 0x29 is asked after it, and so instead of it.
+4. **He is put there** (`0x001DE378`, `Player::putAt`): that is his place now and his last (+0x3D0, +0x368), turned as asked; +0x504 is half a unit above him (`0x00341240`); what of him is shown is made ready
+   (`0x001DC9C8`); and the lights that follow him are told (`0x003879AC`).
+
+The count (`0x00377308`) is the machine's +0x5C: cleared at every step with a heart left, one more at each without, and from 150 on he is put back at every step. It is asked at the end of the machine's step, and only when
+that step's flag is 0.
+
+The game's host passes both `0x00377308` and `0x001DE378` on to these. The states that take a hit are still a stand-in.
+
+**Tests**: `link_safe_ground` (`tests/differential/test_link_safe_ground.py`, `tests/objects/link_safe_ground_read.py`), on the Link of `link_made` in a made-up room with a floor, a block over part of it, a piece of
+sand and nothing: every line and ball in order with what it is given, the stage's highest place, the lights' places, and every byte of him and of his parts.
 
 ### What runs when
 

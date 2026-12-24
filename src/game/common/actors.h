@@ -370,6 +370,8 @@ struct Object00706E20 {
     Actor** findIf(Actor** from, const ActorPredicate& pred);
     // 0x005841A8: the first slot whose actor is of the kind; the end when none is.
     Actor** findKind(uint32_t kind);
+    // The same from the slot `from` on.
+    Actor** findKind(Actor** from, uint32_t kind);
     // 0x00584150: whether an instance that keeps `pair` is drawn: with no actor to it, or its actor's +0x2D6.
     bool showsModelOf(const display::WorldPair* pair) const;
     // 0x004C4D6C: every actor that waits on flag `id` of the set `bank` told of its new value: a group (Actor006F6314)

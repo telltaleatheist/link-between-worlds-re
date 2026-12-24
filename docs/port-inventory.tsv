@@ -4819,7 +4819,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001DBEE4	112	honest	src/work5/agent6/func_001DBEE4.cpp	player	vtable: 3 labelled in its table(s) agree	src/game/player/player.cpp albw::player::Player::startEffects	link_made		layout		
 001DBF54	1136	unmatched		player	sandwich: 3 unlabelled between 001DBEE4 and 001DC804						
 001DC3C4	260	honest	src/work8/lead/matched_1020/001DC3C4_replace_prov1.cpp	player	sandwich: 3 unlabelled between 001DBEE4 and 001DC804				layout		
-001DC4C8	828	unmatched		player	sandwich: 3 unlabelled between 001DBEE4 and 001DC804						
+001DC4C8	828	unmatched		player	sandwich: 3 unlabelled between 001DBEE4 and 001DC804	src/game/player/link_safe_ground.cpp albw::player::Player::backToSafeGround	link_safe_ground				
 001DC804	64	honest	src/work8/lead/matched_1020/001DC804_replace_prov1.cpp	player	vtable: 4 labelled in its table(s) agree				layout		
 001DC844	228	honest	src/work8/lead/matched_1020/001DC844_replace_prov1.cpp	player	sandwich: 12 unlabelled between 001DC804 and 001DD334				layout		001DC928
 001DC928	160	honest	src/work8/lead/matched_1020/001DC928_replace_prov1.cpp	player	sandwich: 12 unlabelled between 001DC804 and 001DD334	src/game/player/link_shown.cpp albw::player::Player::showSecond	link_shown		layout		
@@ -4841,7 +4841,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001DD484	8	honest	src/work8/lead/matched_1020/001DD484_replace_prov1.cpp	player	sandwich: 9 unlabelled between 001DD334 and 001DDB38				layout		001DD48C
 001DD48C	164	honest	src/work8/lead/matched_1020/001DD48C_replace_prov1.cpp	player	sandwich: 9 unlabelled between 001DD334 and 001DDB38	src/game/player/player_door.cpp albw::player::Player::giveHearts	link_door_parts		layout		
 001DD530	1304	honest	src/work8/lead/matched_1020/001DD530_replace_prov1.cpp	player	sandwich: 9 unlabelled between 001DD334 and 001DDB38	src/game/player/link_shown.cpp albw::player::Player::show	link_shown		layout		
-001DDA48	168	honest	src/work8/lead/matched_1020/001DDA48_replace_prov1.cpp	player	sandwich: 9 unlabelled between 001DD334 and 001DDB38				layout		
+001DDA48	168	honest	src/work8/lead/matched_1020/001DDA48_replace_prov1.cpp	player	sandwich: 9 unlabelled between 001DD334 and 001DDB38	src/game/player/link_safe_ground.cpp albw::player::Player::sandUnderfoot	link_safe_ground		layout		
 001DDAF0	72	honest	src/work4/agent5/func_001DDAF0.cpp	player	sandwich: 9 unlabelled between 001DD334 and 001DDB38	src/game/player/player_frame.cpp albw::player::Player::slotOf	link_frame		layout		
 001DDB38	56	honest	src/work4/agent5/func_001DDB38.cpp	player	symbol: void Player::setVisible(bool) m600->0x4CF828(b); m630[0..24]				layout		
 001DDB70	340	unmatched		player	symbol: void Player::setSplash(bool on, s32 kind) EffHandle m6d4 'Sp	src/game/player/player_frame.cpp albw::player::Player::splashIn	link_step_splash,link_step				
@@ -4860,7 +4860,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001DE2E8	72	honest	src/work4/agent6/func_001DE2E8.cpp	player	sandwich: 10 unlabelled between 001DDDF0 and 001DE420				layout		
 001DE330	64	honest	src/work4/agent6/func_001DE330.cpp	player	sandwich: 10 unlabelled between 001DDDF0 and 001DE420				layout		
 001DE370	8	honest	src/work4/agent6/func_001DE370.cpp	player	sandwich: 10 unlabelled between 001DDDF0 and 001DE420				layout		001DE378
-001DE378	168	honest	src/work4/agent6/func_001DE378.cpp	player	sandwich: 10 unlabelled between 001DDDF0 and 001DE420				layout		
+001DE378	168	honest	src/work4/agent6/func_001DE378.cpp	player	sandwich: 10 unlabelled between 001DDDF0 and 001DE420	src/game/player/link_safe_ground.cpp albw::player::Player::putAt	link_safe_ground		layout		
 001DE420	1336	honest	src/work8/lead/matched_1020/001DE420_replace_prov1.cpp	player	symbol: Player::calc() (inferred descriptive name; matched)	src/game/player/player_frame.cpp albw::player::Player::calc	link_frame,link_frame_gauge,link_frame_stick,link_frame_wall,link_walks_house,link_walks_house_drawn,link_walks_field,link_walks_field_drawn,link_walks_pool,link_walks_pool_drawn		layout		
 001DE958	252	honest	src/work8/lead/matched_1020/001DE958_replace_prov1.cpp	player	string: SE_PL_Shield_GARD (1)				layout		
 001DEA54	2536	honest	src/work8/lead/matched_1020/001DEA54_replace_prov1.cpp	player	sandwich: 1 unlabelled between 001DE958 and 001DF43C	src/game/player/player.cpp albw::player::Player::Player, makeSlots	link_made		layout		
@@ -7128,8 +7128,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002758CC	1824	unmatched		unknown	no evidence						
 00275FEC	8	honest	src/work5/templater/gen/func_00275FEC.cpp	unknown	no evidence				layout		00275FF4
 00275FF4	176	unmatched		unknown	no evidence						
-002760A4	8	honest	src/work5/templater/gen/func_002760A4.cpp	unknown	no evidence				layout		002760AC
-002760AC	244	unmatched		unknown	no evidence						
+002760A4	8	honest	src/work5/templater/gen/func_002760A4.cpp	unknown	no evidence	src/game/player/link_safe_ground.cpp (in albw::player::PlayerPart604::safePlace)	link_safe_ground		layout		002760AC
+002760AC	244	unmatched		unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::floorUnder	link_safe_ground				
 002761A0	1220	unmatched		unknown	no evidence						
 00276664	108	unmatched		unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::namedBy	way_in_room,way_in_maps				
 002766D0	280	unmatched		unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::joinRooms	stage_system				
@@ -7141,7 +7141,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00276E6C	64	honest	src/work8/lead/matched_1020/00276E6C_replace_pragma1126.c	enemies	callers: all 2 callers are enemies				casts		
 00276EAC	40	honest	src/work7/gpt17/func_00276EAC.cpp	unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::addBlock	stage_system		layout		
 00276ED4	736	unmatched		unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::leaveOtherRooms	way_in_over,way_in_over_rooms,way_in_over_map				
-002771B4	64	honest	src/work8/lead/matched_1020/002771B4_replace_pragma1126.c	unknown	no evidence				casts		
+002771B4	64	honest	src/work8/lead/matched_1020/002771B4_replace_pragma1126.c	unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::slot08	link_safe_ground		casts		
 002771F4	76	honest	src/work8/lead/matched_1020/002771F4_replace_pragma1126.c	unknown	no evidence	src/game/common/world_step.cpp albw::StageObject::step	world_step		casts		
 00277240	284	unmatched		unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::StageObject	stage_system				
 0027735C	88	unmatched		unknown	no evidence	src/game/common/stage_object.cpp albw::StageObject::~StageObject	place_request_down				
@@ -10304,7 +10304,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00341200	32	honest	src/work7/gpt18/func_00341200.cpp	unknown	no evidence				layout		
 00341220	12	honest	src/work8/lead/matched_1020/00341220.cpp	unknown	no evidence				layout		0034122C
 0034122C	20	honest	src/work8/opus_tiny/f34122C.cpp	unknown	no evidence	src/work8/opus_tiny/f34122C.cpp (upstream source, built natively)	upstream_unknown_9		free		
-00341240	80	honest	src/work8/lead/matched_1020/00341240.cpp	unknown	no evidence				layout		
+00341240	80	honest	src/work8/lead/matched_1020/00341240.cpp	unknown	no evidence	src/game/player/link_safe_ground.cpp albw::player::PlayerPart604::markAbove	link_safe_ground		layout		
 00341290	152	unmatched		unknown	no evidence						
 00341328	180	unmatched		unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::still	link_move,link_made				
 003413DC	8	honest	src/work5/templater/gen/func_003413DC.cpp	unknown	no evidence				layout		003413E4
@@ -10317,7 +10317,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00341A34	508	unmatched		unknown	no evidence	src/game/player/player_good_place.cpp albw::player::PlayerPart604::keepPlace	link_good_place,link_good_place_kept,link_good_place_room,link_rooms,link_rooms_edge,link_rooms_water,link_rooms_ice,link_walks_house,link_walks_house_drawn,link_walks_field,link_walks_field_drawn,link_walks_pool,link_walks_pool_drawn				
 00341C30	248	unmatched		unknown	no evidence						
 00341D28	2204	unmatched		unknown	no evidence	src/game/player/player_balls.cpp albw::player::PlayerPart604::hold	link_balls,link_balls_told,link_rooms,link_rooms_water,link_rooms_ice,link_rooms_edge,link_walks_house,link_walks_house_drawn,link_walks_field,link_walks_field_drawn,link_walks_pool,link_walks_pool_drawn				
-003425C4	288	unmatched		unknown	no evidence						
+003425C4	288	unmatched		unknown	no evidence	src/game/player/link_safe_ground.cpp albw::player::PlayerPart604::safePlace	link_safe_ground				
 003426E4	128	honest	src/work8/lead/matched_1020/003426E4_replace_pragma1126.c	unknown	no evidence	src/game/player/player_frame.cpp albw::player::PlayerPart604::fall	link_frame_stick,link_frame		casts		
 00342764	60	honest	src/work8/lead/matched_1020/00342764_replace_pragma1126.c	unknown	no evidence	src/game/player/link_touch.cpp albw::player::PlayerPart604::asked342764	link_touch_kept		casts		
 003427A0	80	honest	src/work8/sol1/003427A0.cpp	unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::asked3427A0	link_move		free		
@@ -11042,7 +11042,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00377220	104	unmatched		unknown	no evidence						
 00377288	116	unmatched		unknown	no evidence						
 003772FC	12	honest	src/work5/templater/gen/func_003772FC.cpp	unknown	no evidence	src/game/player/player_door.cpp albw::player::StateMachine::arrive	link_door_places		free		
-00377308	76	honest	src/work7/ds4/f_377308.cpp	unknown	no evidence				layout		
+00377308	76	honest	src/work7/ds4/f_377308.cpp	unknown	no evidence	src/game/player/link_safe_ground.cpp albw::player::countDown	link_safe_ground		layout		
 00377354	16	honest	src/work7/gpt18/func_00377354.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::StateMachine	link_machine_build		free		
 00377364	88	honest	src/work7/ds4/f_377364.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlotJoint::create	link_slots_joint2		layout		
 003773BC	60	honest	src/work7/gpt26/func_003773BC.cpp	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlotJoint::update	link_slots_joint2		layout		
