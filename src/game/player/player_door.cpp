@@ -17,6 +17,7 @@
 #include "game/engine/vec_math.h"
 #include "game/graphics/asset_singleton.h"
 #include "game/graphics/model_instance.h"
+#include "game/player/link_walk.h"
 #include "game/player/effect_slots.h"
 #include "game/player/hit_receiver.h"
 #include "game/player/player.h"
@@ -236,6 +237,8 @@ uint8_t StateMachine::lookedAt(float out[3]) {
         copy(out, current >= 0x89 && current <= 0x8D ? demo->m100 : now.position);   // BroomRide to BroomLandA
         return 0;
     }
+    if (auto* const wait = std::get_if<WaitAction>(slot))
+        return waitLooks(*wait, out);
     if (kLooks[kind] != 0 && kind != 24)
         notPorted(kLooks[kind]);
     copy(out, now.position);   // 0x005467C0, and 0x00537C98

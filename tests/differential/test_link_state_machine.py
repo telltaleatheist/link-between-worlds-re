@@ -52,9 +52,9 @@ def kinds():
     return out
 
 
-H.add_type('Model2', 0x100, {'m3C': (0x3C, 'p'), 'm50': (0x50, 'h'), 'm52': (0x52, 'h'), 'm5C': (0x5C, 'p'),
+H.add_type('Model2', 0x100, {'m3C': (0x3C, 'p'), 'm4C': (0x4C, 'p'), 'm6C': (0x6C, 'p'), 'm50': (0x50, 'h'), 'm52': (0x52, 'h'), 'm5C': (0x5C, 'p'),
                              'mC8': (0xC8, 'b'), 'mFC': (0xFC, 'f')})
-H.add_type('Actor', 0x4AC, {'m2E': (0x2E, 'h'), 'm30': (0x30, 'h'), 'm32': (0x32, 'h'), 'm40C': (0x40C, 'p'), 'm50': (0x50, 'u'), 'm2CC': (0x2CC, 'u'), 'm3D0': (0x3D0, 'f'), 'm3D4': (0x3D4, 'f'),
+H.add_type('Actor', 0x4AC, {'m2E': (0x2E, 'h'), 'm30': (0x30, 'h'), 'm32': (0x32, 'h'), 'm40C': (0x40C, 'p'), 'm410': (0x410, 'p'), 'm50': (0x50, 'u'), 'm2CC': (0x2CC, 'u'), 'm3D0': (0x3D0, 'f'), 'm3D4': (0x3D4, 'f'),
                             'm3D8': (0x3D8, 'f'), 'm3E8': (0x3E8, 'u'), 'm494': (0x494, 'b'),
                             'm4A9': (0x4A9, 'b'), 'm484': (0x484, 'u'), 'm4A8': (0x4A8, 'b'), 'm4AA': (0x4AA, 'b')})   # its vtable at +0, written by c_block
 H.add_type('P610', 0x1C, {'m10': (0x10, 'b'), 'm18': (0x18, 'p')})
@@ -63,12 +63,16 @@ H.add_type('RailPt', 0x24, {'m18': (0x18, 'f'), 'm1C': (0x1C, 'f'), 'm20': (0x20
 H.add_type('A40C', 0x1C, {'m18': (0x18, 'p')})
 H.add_type('AShape', 0x4C, dict(('m%X' % (0x34 + 4 * i), (0x34 + 4 * i, 'f')) for i in range(6)))
 H.add_type('O70FB60', 0x20, {'m1C': (0x1C, 'p')})
+H.add_type('A410', 0x1C, {'m10': (0x10, 'p'), 'm18': (0x18, 'p')})
+H.add_type('Entry', 0x4, {'e': (0x0, 'p')})
 H.add_type('P618', 0x34, {'m30': (0x30, 'u')})
 H.add_type('Vec3', 0xC, {'x': (0, 'f'), 'y': (4, 'f'), 'z': (8, 'f')})
 H.add_type('P604', 0x530, {'m28': (0x28, 'p'), 'm166': (0x166, 'b'), 'm52C': (0x52C, 'b'), 'm52A': (0x52A, 'b'), 'm168': (0x168, 'b'), 'm16B': (0x16B, 'b'), 'm324': (0x324, 'b'), 'm170': (0x170, 'f'), 'm174': (0x174, 'f'), 'm178': (0x178, 'f'),
                            'm328': (0x328, 'u'), 'm33C': (0x33C, 'b'), 'm4B8': (0x4B8, 'b'),
                            'm4F4': (0x4F4, 'f'), 'm4F8': (0x4F8, 'u'), 'm510': (0x510, 'f'), 'm514': (0x514, 'f'),
-                           'm518': (0x518, 'f'), 'm528': (0x528, 'b'), 'm52B': (0x52B, 'b')})
+                           'm518': (0x518, 'f'), 'm528': (0x528, 'b'), 'm52B': (0x52B, 'b'), 'm44': (0x44, 'p'), 'm4C': (0x4C, 'p'),
+                           'm4C0': (0x4C0, 'f'), 'm4C4': (0x4C4, 'f'), 'm4C8': (0x4C8, 'f'), 'm4CC': (0x4CC, 'f')})
+H.add_type('Wall', 0x48, {'m4': (0x4, 'u')})
 H.add_type('Sound', 0x80, {'m58': (0x58, 'p'), 'm7C': (0x7C, 'b'), 'm40': (0x40, 'p'), 'm4C': (0x4C, 'p'),
                            'm7D': (0x7D, 'b')})
 H.add_type('SoundP40', 0x88, {'m84': (0x84, 'b')})
@@ -108,7 +112,11 @@ H.add_type('Hits', 0x5D4, dict([('m%X' % (0x340 + 4 * i), (0x340 + 4 * i, 'f')) 
                                [('m370', (0x370, 'u')), ('mD4', (0xD4, '-')), ('m130', (0x130, '-')),
                                 ('m278', (0x278, 'u')), ('m374', (0x374, '-')), ('m384', (0x384, '-')),
                                 ('m394', (0x394, 'u')), ('m39C', (0x39C, 'p')), ('m3A0', (0x3A0, 'p')),
-                                ('m5D2', (0x5D2, 'b'))]))
+                                ('m5D2', (0x5D2, 'b')),
+                                ('m10', (0x10, 'p')), ('m1C', (0x1C, '-')), ('m78', (0x78, '-')), ('m18C', (0x18C, '-')),
+                                ('m1B4', (0x1B4, 'h')), ('m1B8', (0x1B8, 'u')), ('m32C', (0x32C, '-')), ('m5A8', (0x5A8, '-')),
+                                ('m5B8', (0x5B8, '-')), ('m33F', (0x33F, 'b')), ('m5C8', (0x5C8, 'p')), ('m5CC', (0x5CC, 'p')),
+                                ('m5D0', (0x5D0, 'b')), ('m5D1', (0x5D1, 'b'))]))
 H.add_type('Room', 0x24, {'m18': (0x18, 'b'), 'm1C': (0x1C, 'u'), 'm20': (0x20, 'h')})
 H.add_type('Part70', 0x84, {'m7C': (0x7C, 'b')})
 H.add_type('ObjD4', 0x30, {'m2E': (0x2E, 'h')})
@@ -234,6 +242,38 @@ def _turn_args(w, regs):
 
 def _type_args(w, regs):
     return [w.name_of(regs[0]), '%X' % regs[1]]
+
+
+def _collide_args(w, regs):   # 0x004A9640's query
+    q = regs[1]
+    u = lambda o: w.o.read_u32(q + o)
+    return [w.name_of(regs[0]), w.name_of(u(0)), w.name_of(u(4)), w.name_of(u(8)), '%X' % u(0xC),
+            '%X' % (u(0x10) & 0xFFFF), '%X' % u(0x14), w.name_of(u(0x18)), w.name_of(u(0x1C)),
+            '%X' % w.o.read(q + 0x20, 1)[0], '%X' % regs[2]]
+
+
+def _collide_fill(w, regs):   # the case's `ret hitMark` and `ret hitFound` left at +0x33F and +0x350, as a contact would
+    q = regs[1]
+    delegate = w.o.read_u32(q + 4)
+    guarded = w.o.read_u32(q + 0x1C) - delegate == 0x18C - 0x5A8
+    if w.rets.get('hitMark'):
+        receiver = delegate - (0x5A8 if guarded else 0x32C)
+        w.o.write(receiver + 0x33F, bytes([int(w.rets['hitMark'].pop(0), 16) & 0xFF]))
+        if w.rets.get('hitFound'):
+            w.o.write(receiver + 0x350, struct.pack('<I', w.addr(w.rets['hitFound'].pop(0))))
+
+
+def _under_args(w, regs):
+    return [w.name_of(regs[0]), w.name_of(regs[1]), '%X' % w.o.uc.reg_read(A.UC_ARM_REG_S0), '%X' % regs[2]]
+
+
+def _button_args(w, regs):
+    return [w.name_of(regs[0]), '%X' % w.o.read_u32(regs[1]), '%X' % regs[2], w.name_of(regs[3] - 0x5AC)]   # r3 is his +0x5AC
+
+
+def _button_fill(w, regs):
+    if w.rets.get('turn'):
+        w.o.write(regs[1], struct.pack('<I', int(w.rets['turn'].pop(0), 16)))
 
 
 def _frame_args(addr):
@@ -523,6 +563,11 @@ STUBS.update({
     0x002900EC: H.Stub('call2900EC', 'pi', fill=_float_fill('speed')),
     # kind 0's action button (ALBW-229)
     0x004A8F40: H.Stub('call4A8F40', _hit_query_args, fill=_hit_query_fill),
+    0x004A9640: H.Stub('call4A9640', _collide_args, fill=_collide_fill),
+    0x00581D60: H.Stub('call581D60', ''),
+    0x0052E454: H.Stub('call52E454', _under_args),
+    0x0054CB00: H.Stub('call54CB00', _button_args, fill=_button_fill),
+    0x004EB78C: H.Stub('call4EB78C', lambda w, r: ['%X' % w.o.uc.reg_read(A.UC_ARM_REG_S0)]),
     0x0048C258: H.Stub('sortHits', 'pi'),
     0x004A8030: H.Stub('call4A8030', _line_query_args),
     0x0052E620: H.Stub('call52E620', 'pi'),
@@ -682,6 +727,55 @@ class MachineWorld(parts.PartsWorld):
     def c_check(self, name, flag):
         self.out.append('R %X' % (self.o.call(0x0053FD30, [self.blocks[name][0], int(flag, 16)])[0] & 0xFF))
 
+    def c_real(self, *addresses):   # run_case leaves these unanswered
+        pass
+
+    def c_l5(self, at, *args):
+        at = int(at, 16)
+        word = lambda i: int(args[i], 16)
+        action = lambda: self.word(self.addr(args[0]) + 0x48)
+        say = lambda *v: self.out.append('R ' + ' '.join('%X' % x for x in v))
+        call = lambda ints, floats=(): self.o.call(at, ints, floats)
+        if at == 0x00552FDC:
+            say(call([self.addr(args[0])], [word(1)])[0])
+        elif at in (0x005531F8, 0x001DCD60, 0x005466E8):
+            way = self.o.alloc(4, 4)
+            self.o.write(way, struct.pack('<I', word(1)))
+            first = action() if at == 0x005466E8 else self.addr(args[0])
+            ints = [first, way] + ([word(2)] if at == 0x005466E8 else [])
+            r = call(ints, [word(2)] if at == 0x001DCD60 else ())[0]
+            say(r, self.word(way))
+        elif at in (0x0028D7A4, 0x0053EE40):
+            name, field = args[0].split('+')
+            r = call([self.addr(name) + int(field[1:], 16)], [word(1)])[0]
+            if at == 0x0053EE40:
+                say(r)
+        elif at == 0x002900EC:
+            say(call([self.addr(args[0]), word(1)])[2])
+        elif at == 0x002D5350:
+            call([action(), word(1), word(2)], [word(3)])
+        elif at == 0x002D57FC:
+            call([action(), word(1)], [word(2)])
+        elif at == 0x002D5AB0:
+            call([action()])
+        elif at in (0x002D55E8, 0x002D5A38):
+            say(call([action()])[0])
+        elif at == 0x0054682C:
+            say(call([action(), word(1)])[0])
+        elif at in (0x003617B0, 0x00361910):
+            say(call([self.addr(args[0])] + [int(x, 16) for x in args[1:]])[0])
+        elif at == 0x0053F5F4:
+            say(call([self.addr(args[0])])[0] & 0xFF)
+        elif at in (0x0052E58C, 0x005299E4, 0x005530A4):
+            say(call([self.addr(args[0])])[0])
+        elif at == 0x0055365C:
+            out = self.o.alloc(12, 4)
+            self.o.write(out, bytes(12))
+            r = call([action(), out])[0] & 0xFF
+            say(r, *struct.unpack('<3I', self.o.read(out, 12)))
+        else:
+            raise ValueError('l5 %X is not one' % at)
+
     def c_machine(self, name, player):
         self.c_block(name, 'Machine')
         self.c_block('Buf', 'Action')
@@ -747,7 +841,9 @@ class MachineWorld(parts.PartsWorld):
 
 def run_case(c, label, text):
     lines = [l.strip() for l in text.strip().splitlines()]
-    w = MachineWorld(STUBS)
+    real = {int(a, 16) for l in lines if l.startswith('real ') for a in l.split()[1:]}
+    real |= {int(l.split()[1], 16) for l in lines if l.startswith('l5 ')}
+    w = MachineWorld({a: s for a, s in STUBS.items() if a not in real})
     try:
         theirs = w.run(lines)
     finally:

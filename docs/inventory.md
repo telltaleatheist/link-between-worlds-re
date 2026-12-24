@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **6888 functions, 1167.73 KB of 5704 KB (20.47%); 227 functions, 27.80 KB replaced; 4508.7 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **6915 functions, 1172.33 KB of 5704 KB (20.55%); 227 functions, 27.80 KB replaced; 4504.1 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -337,6 +337,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-464 | 7 | 3.95 |
 | ALBW-467 | 10 | 5.70 |
 | ALBW-474 | 2 | 0.83 |
+| ALBW-475 | 28 | 4.62 |
 | ALBW-476 | 9 | 2.77 |
 | ALBW-63 | 2 | 0.70 |
 | ALBW-66 | 15 | 3.46 |
@@ -349,7 +350,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-79 | 1 | 0.41 |
 | ALBW-79, ALBW-379 | 1 | 1.57 |
 | ALBW-80 | 1 | 0.22 |
-| ALBW-88 | 2165 | 30.84 |
+| ALBW-88 | 2164 | 30.81 |
 | ALBW-88, ALBW-259 | 1 | 0.04 |
 | ALBW-88, ALBW-423 | 1 | 0.06 |
 | ALBW-93 | 6 | 0.45 |

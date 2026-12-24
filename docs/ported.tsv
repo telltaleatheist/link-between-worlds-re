@@ -1606,7 +1606,7 @@ address	status	ported_where	reaching_tests	story	note
 0028B21C	full	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_6	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 0028C920	full	src/game/player/player_door.cpp albw::LinkModel::lookAt	link_door,link_frame_stick	ALBW-463	decompiled by hand from the machine code; against the original in Unicorn on a Link made whole from the player's files; took over from upstream's matched copy
 0028F248	full	src/work8/nm1/r_0028F240.cpp (upstream source, built natively)	upstream_unknown_6	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
-0028F2B8	full	src/work7/gpt17/func_0028F2B8.cpp (upstream source, built natively)	upstream_unknown_6	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
+0028F2B8	full	src/game/player/link_walk.cpp albw::player::walkMotion (inline)	link_walk_walking	ALBW-475	the compare of the bits as a signed word, as 0x0028F1FC, with 0.035; upstream's compiled copy compares floats and differs on a NaN
 0028F7C0	full	src/work8/nm1/r_0028F7B8.cpp (upstream source, built natively)	upstream_unknown_6	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 00290288	full	src/work5/templater/gen/func_00290288.cpp (upstream source, built natively)	upstream_unknown_6	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
 002919F0	full	src/work7/gpt17/func_002919F0.cpp (upstream source, built natively)	upstream_unknown_6	ALBW-88	upstream's matched source linked as it is; against the original in Unicorn on drawn inputs reaching every instruction and both ways of every condition
@@ -7161,6 +7161,33 @@ address	status	ported_where	reaching_tests	story	note
 00423E30	full	src/game/common/ui_item_slot.cpp ItemSlot::executeSlot	item_slot_pad	ALBW-451	by hand from the machine code; against the original in Unicorn after main with the player's layouts
 00423F68	full	src/game/common/ui_item_slot.cpp ItemSlot::ItemSlot	item_slot_states_x	ALBW-451	by hand from the machine code; against the original in Unicorn after main with the player's layouts
 0054C850	full	src/game/common/ui_item_icon.cpp ItemIcon::pictureShown	item_slot_states_x	ALBW-451	by hand from the machine code; against the original in Unicorn after main with the player's layouts
+001DCD60	full	src/game/player/link_walk.cpp albw::player::jumpsOffEdge	link_walk_edge,link_walk_kind0	ALBW-475	
+0028D7A4	full	src/game/player/link_walk.cpp albw::player::setRate	link_walk_motion,link_walk_kind0	ALBW-475	
+0028F1FC	full	src/game/player/link_walk.cpp albw::player::walkMotion (inline)	link_walk_walking	ALBW-475	the compare of the bits as a signed word, so a NaN is above 0.065 or below by its sign
+002900EC	full	src/game/player/link_walk.cpp albw::player::walkSpeed	link_walk_speed,link_walk_kind0	ALBW-475	
+002D5350	full	src/game/player/link_walk.cpp albw::player::walkMotion	link_walk_walking,link_walk_kind0	ALBW-475	
+002D55E8	full	src/game/player/link_walk.cpp albw::player::groundState	link_walk_ground,link_walk_kind0	ALBW-475	
+002D57FC	full	src/game/player/link_walk.cpp albw::player::stepSounds	link_walk_steps,link_walk_kind0	ALBW-475	
+002D5A38	full	src/game/player/link_walk.cpp albw::player::dropsDown	link_walk_drop,link_walk_kind0	ALBW-475	
+002D5AB0	full	src/game/player/link_walk.cpp albw::player::sizeBack	link_walk_size,link_walk_kind0	ALBW-475	
+00352198	full	src/game/player/link_walk.cpp albw::player::groundState (inline)	link_walk_ground	ALBW-475	
+003617B0	full	src/game/player/link_walk.cpp albw::player::tryHits	link_walk_hits,link_walk_machine	ALBW-475	the world's query (0x004A9640) has no port: a stop there
+00361910	full	src/game/player/link_walk.cpp albw::player::tryShield	link_walk_shield,link_walk_machine	ALBW-475	the world's query (0x004A9640) has no port: a stop there
+004EB78C	full	src/game/sound/link_steps.cpp albw::sound::footstep	link_steps_step	ALBW-475	the sound's start (0x004EA868) has no port: a stop there
+004EBC10	full	src/game/sound/link_steps.cpp albw::sound::namedByGround	link_steps_ground,link_steps_step	ALBW-475	
+005299E4	full	src/game/player/link_walk.cpp albw::player::insideActor	link_walk_inside,link_walk_falls	ALBW-475	
+0052E58C	full	src/game/player/link_walk.cpp albw::player::shieldReady	link_walk_shield	ALBW-475	
+0053EE40	full	src/game/player/link_walk.cpp albw::player::passedFrame	link_walk_motion,link_walk_kind0	ALBW-475	
+0053F5F4	full	src/game/player/link_walk.cpp albw::player::previousKind	link_walk_previous,link_walk_shield	ALBW-475	
+005466E8	full	src/game/player/link_walk.cpp albw::player::swordAsked	link_walk_sword,link_walk_kind0	ALBW-475	
+0054682C	full	src/game/player/link_walk.cpp albw::player::heldLook	link_walk_look	ALBW-475	the actor's number is its second argument
+00552FDC	full	src/game/player/link_walk.cpp albw::player::movingOnFloor	link_walk_moving,link_walk_edge	ALBW-475	
+005530A4	full	src/game/player/link_walk.cpp albw::player::fallsIn	link_walk_falls	ALBW-475	the actors' table is not joined in the game: a stop there
+005531F8	full	src/game/player/link_walk.cpp albw::player::turnsFromEdge	link_walk_edge	ALBW-475	
+0055365C	full	src/game/player/link_walk.cpp albw::player::waitLooks	link_walk_look,link_door	ALBW-475	
+005569EC	full	src/game/sound/link_steps.cpp albw::sound::namedByGround (inline)	link_steps_ground	ALBW-475	
+00589A74	full	src/game/player/link_walk.cpp albw::player::insideActor (inline)	link_walk_inside	ALBW-475	
+00688F58	full	src/game/player/player_host.h albw::player::GameHost::call688F58 and src/game/sound/link_steps.cpp albw::sound::footstep (inline)	link_steps_step,link_steps_ground	ALBW-475	
 003427F0	full	src/game/player/link_touch.cpp albw::player::PlayerPart604::touched (its delegate's way in)	link_touch	ALBW-476	runs on into 0x003427F8; decompiled by hand from the machine code; against the original in Unicorn on a Link made whole from the player's files
 003427F8	full	src/game/player/link_touch.cpp albw::player::PlayerPart604::touched	link_touch	ALBW-476	decompiled by hand from the machine code; against the original in Unicorn on a Link made whole from the player's files
 003417D8	full	src/game/player/link_touch.cpp albw::player::PlayerPart604::asked3417D8	link_touch_kept	ALBW-476	decompiled by hand from the machine code; against the original in Unicorn on a Link made whole from the player's files

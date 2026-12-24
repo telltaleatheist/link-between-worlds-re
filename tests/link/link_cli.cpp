@@ -7,6 +7,7 @@
 #include <cstring>
 #include <array>
 #include <deque>
+#include <set>
 #include <stdexcept>
 #include <new>
 #include <utility>
@@ -29,6 +30,8 @@
 #include "../../src/game/engine/mtx_math.h"
 #include "../../src/game/player/effect_slots.h"
 #include "../../src/game/player/hit_receiver.h"
+#include "../../src/game/player/link_walk.h"
+#include "game/collision/collision_mgr.h"
 #include "../../src/game/player/player_parts.h"
 #include "../../src/game/common/object_00709df8.h"
 #include "../../src/game/player/state_machine.h"
@@ -259,7 +262,7 @@ void addSlots(World& w, SlotHost& host) {
         LINK_FIELD(Player, "m438", 'u', part40C.m28[1]), LINK_FIELD(Player, "m440", 'u', part40C.m28[3]),
         LINK_FIELD(Player, "m444", 'u', part40C.m28[4]), LINK_FIELD(Player, "m450", 'u', part40C.m28[7]),
         LINK_FIELD(Player, "m454", 'u', part40C.m28[8]), LINK_FIELD(Player, "m458", 'u', part40C.m28[9]),
-        LINK_FIELD(Player, "m4B4", 'u', part40C.m28[32]), LINK_FIELD(Player, "m598", 'b', m598),
+        LINK_FIELD(Player, "m4A4", 'u', part40C.m28[28]), LINK_FIELD(Player, "m4B4", 'u', part40C.m28[32]), LINK_FIELD(Player, "m598", 'b', m598),
         LINK_FIELD(Player, "m59C", 'f', m59C[0]), LINK_FIELD(Player, "m5A0", 'f', m59C[1]),
         LINK_FIELD(Player, "m5A4", 'f', m59C[2]), LINK_FIELD(Player, "m5AC", 'b', m5AC.m00[0]),
         LINK_FIELD(Player, "m5A8", 'f', m59C[3]), LINK_FIELD(Player, "m5B4", 'f', m5AC.m08[0]),
@@ -547,6 +550,47 @@ public:
     World& w;
     using S = std::vector<std::string>;
     std::deque<float> rates;
+    // The addresses a case runs as ported, not answered (`real ADDR...`).
+    std::set<uint32_t> real;
+    bool ours(uint32_t address) const { return real.count(address) != 0; }
+
+    // ---- as he stands and walks (link_walk.cpp) ----
+    uint32_t call4A9640(void* world, const CollisionQuery& q, const void* second, uint32_t mask) override {
+        uint32_t reach;
+        std::memcpy(&reach, &q.m08, 4);
+        w.tag("call4A9640", S{w.name(world), w.name(q.place), w.name(q.m04), second ? w.name(second) : World::hex(reach),
+                              World::hex(q.number), World::hex(uint16_t(q.room)), World::hex(q.m14), w.name(q.reaction),
+                              w.name(q.shape), World::hex(q.m20), World::hex(mask)});
+        // the case's `ret hitMark` is written at the receiver's +0x33F, as a contact would
+        auto it = w.rets.find("hitMark");
+        if (it != w.rets.end() && !it->second.empty())
+            for (const link_harness::Block& b : w.blocks)
+                for (int i = 0; b.type == "Hits" && i < b.count; ++i) {
+                    HitReceiver* const r = reinterpret_cast<HitReceiver*>(b.base) + i;
+                    if (q.m04 != &r->onHit && q.m04 != &r->onGuarded) continue;
+                    r->m33F = uint8_t(w.retWord("hitMark"));
+                    auto found = w.rets.find("hitFound");
+                    if (found != w.rets.end() && !found->second.empty())
+                        r->m350 = static_cast<decltype(r->m350)>(w.retPtr("hitFound"));
+                }
+        return w.retWord("call4A9640");
+    }
+    FoundActor* actorAt(const void* entry) override {
+        return *static_cast<FoundActor* const*>(entry);
+    }
+    const void* nextEntry(const void* entry) override { return static_cast<const uint8_t*>(entry) + sizeof(FoundActor*); }
+    bool isActorType725F18(FoundActor* a) override { return word("actorType0", S{w.name(a), "@725F18"}) != 0; }
+    int32_t call581D60() override { return word("call581D60", S{}); }
+    int32_t call52E454(Player* p, const float at[3], float reach, int32_t more) override {
+        return word("call52E454", S{w.name(p), w.name(at), bits(reach), World::hex(uint32_t(more))});
+    }
+    int32_t call54CB00(PlayerPart5FC* part, uint32_t* way, uint32_t fallback, Player* p) override {
+        const int32_t r = word("call54CB00", S{w.name(part), World::hex(*way), World::hex(fallback), w.name(p)});
+        auto q = w.rets.find("turn");
+        if (q != w.rets.end() && !q->second.empty()) *way = w.retWord("turn");
+        return r;
+    }
+    void call4EB78C(float rate) override { w.tag("call4EB78C", S{bits(rate)}); }
 
     static std::string bytes(const char* s) {
         std::string out;
@@ -661,15 +705,22 @@ public:
     int32_t call52E5E4(Player* p, int32_t item) override { return word("call52E5E4", S{w.name(p), World::hex(uint32_t(item))}); }
     int32_t call584A38(Object70B728* o, void* part) override { return word("call584A38", S{w.name(o), w.name(part)}); }
     int32_t call552FC0(PlayerPart604* o) override { return word("call552FC0", S{w.name(o)}); }
-    int32_t call5530A4(PlayerPart604* o) override { return word("call5530A4", S{w.name(o)}); }
+    int32_t call5530A4(PlayerPart604* o) override {
+        if (ours(0x005530A4)) return fallsIn(*this, *o);
+        return word("call5530A4", S{w.name(o)});
+    }
     int32_t call5591A0(void* at54) override { return word("call5591A0", S{w.name(at54)}); }
     int32_t call53B3E8(void* o, int32_t* out, float* position) override {
         const int32_t r = word("call53B3E8", S{w.name(o), w.name(position)});
         *out = int32_t(w.retWord("found"));
         return r;
     }
-    int32_t call361910(HitReceiver* h) override { return word("call361910", S{w.name(h)}); }
+    int32_t call361910(HitReceiver* h) override {
+        if (ours(0x00361910)) return tryShield(*this, *h);
+        return word("call361910", S{w.name(h)});
+    }
     int32_t call3617B0(HitReceiver* h, int32_t one, int32_t b) override {
+        if (ours(0x003617B0)) return tryHits(*this, *h, one, b);
         return word("call3617B0", S{w.name(h), World::hex(uint32_t(one)), World::hex(uint32_t(b))});
     }
     // A field of a hit receiver.
@@ -838,6 +889,7 @@ public:
     }
     // the case's `ret turn`, when it has one, is what 0x005466E8 writes at the angle
     uint32_t call5466E8(StateAction* a, uint32_t* angle, uint32_t from) override {
+        if (ours(0x005466E8)) return swordAsked(*a, angle, from);
         const uint32_t r = uint32_t(word("call5466E8", S{actionName(a), World::hex(*angle), World::hex(from)}));
         auto q = w.rets.find("turn");
         if (q != w.rets.end() && !q->second.empty()) *angle = w.retWord("turn");
@@ -849,13 +901,24 @@ public:
     void call2919DC(StateMachine* m) override { w.tag("call2919DC", S{w.name(m)}); }
     uint32_t call588BE4(FoundActor* a) override { return uint32_t(word("call588BE4", S{w.name(a)})); }
     bool isActorType725B28(FoundActor* a) override { return word("actorType0", S{w.name(a), "@725B28"}) != 0; }
-    int32_t call2D55E8(StateAction* a) override { return word("call2D55E8", S{actionName(a)}); }
-    void call2D5AB0(StateAction* a) override { w.tag("call2D5AB0", S{actionName(a)}); }
-    int32_t call2D5A38(StateAction* a) override { return word("call2D5A38", S{actionName(a)}); }
+    int32_t call2D55E8(StateAction* a) override {
+        if (ours(0x002D55E8)) return groundState(*a);
+        return word("call2D55E8", S{actionName(a)});
+    }
+    void call2D5AB0(StateAction* a) override {
+        if (ours(0x002D5AB0)) return sizeBack(*a);
+        w.tag("call2D5AB0", S{actionName(a)});
+    }
+    int32_t call2D5A38(StateAction* a) override {
+        if (ours(0x002D5A38)) return dropsDown(*a);
+        return word("call2D5A38", S{actionName(a)});
+    }
     void call2D5350(StateAction* a, int32_t flag, int32_t seven, float speed) override {
+        if (ours(0x002D5350)) return walkMotion(*a, flag, seven, speed);
         w.tag("call2D5350", S{actionName(a), World::hex(uint32_t(flag)), World::hex(uint32_t(seven)), bits(speed)});
     }
     int32_t call1DCD60(Player* p, uint32_t* angle, float f) override {
+        if (ours(0x001DCD60)) return jumpsOffEdge(*this, *p, angle, f);
         WaitAction* a = nullptr;
         for (const link_harness::Block& b : w.blocks)
             if (b.type == "Machine") a = std::get_if<WaitAction>(reinterpret_cast<StateMachine*>(b.base)->slot);
@@ -874,8 +937,12 @@ public:
         w.tag("call53EE30", S{channelName(c)});
         return wordAsFloat("animEnd");
     }
-    void call28D7A4(LinkModel::Motion* c, float f) override { w.tag("call28D7A4", S{channelName(c), bits(f)}); }
+    void call28D7A4(LinkModel::Motion* c, float f) override {
+        if (ours(0x0028D7A4)) return setRate(*c, f);
+        w.tag("call28D7A4", S{channelName(c), bits(f)});
+    }
     float call2900EC(StateMachine* m, int32_t flag) override {
+        if (ours(0x002900EC)) return walkSpeed(*m, flag);
         w.tag("call2900EC", S{w.name(m), World::hex(uint32_t(flag))});
         return wordAsFloat("speed");
     }
@@ -939,7 +1006,8 @@ public:
     }
     // The item kinds (ALBW-232).
     void call2D56A8(StateAction* a, float f) override { w.tag("call2D56A8", S{actionName(a), bits(f)}); }
-    int32_t call53EE40(LinkModel::Motion* c, float f) override { return word("call53EE40", S{channelName(c), bits(f)}); }
+    int32_t call53EE40(LinkModel::Motion* c, float f) override {
+        if (ours(0x0053EE40)) return passedFrame(*c, f); return word("call53EE40", S{channelName(c), bits(f)}); }
     void call18B874(float* position, const float* v, uint32_t angle, int32_t strong, uint32_t id) override {
         w.tag("call18B874", S{w.name(position), w.name(v), World::hex(angle), World::hex(uint32_t(strong)), World::hex(id)});
     }
@@ -1014,6 +1082,7 @@ public:
     }
     void playSwordPutIn(SoundObject711F50* s) override { w.tag("playSwordPutIn", S{w.name(s)}); }
     void footstepSounds(StateAction* a, int32_t anim, float f) override {
+        if (ours(0x002D57FC)) return stepSounds(*a, anim, f);
         w.tag("footstepSounds", S{actionName(a), World::hex(uint32_t(anim)), bits(f)});
     }
     void call1E6778(PlayerRail* r, Player* p, uint8_t a, int8_t b, int32_t zero, float f) override {
@@ -1159,12 +1228,17 @@ struct TestOwner61C : SlitImage {
 void addMachine(World& w, MachineHost& host) {
     using link_harness::plain;
     using link_harness::raw;
+    w.types["A410"] = plain<FoundActor410>({LINK_FIELD(FoundActor410, "m10", 'p', m10), LINK_FIELD(FoundActor410, "m18", 'p', m18)});
+    struct ActorEntry { FoundActor* actor; };
+    w.types["Entry"] = plain<ActorEntry>({LINK_FIELD(ActorEntry, "e", 'p', actor)});
     w.types["Model2"] = raw<LinkModel>({LINK_FIELD(LinkModel, "m3C", 'p', upper.owner),
+        LINK_FIELD(LinkModel, "m4C", 'p', upper.animator), LINK_FIELD(LinkModel, "m6C", 'p', lower.animator),
         LINK_FIELD(LinkModel, "m50", 'h', upper.m14), LINK_FIELD(LinkModel, "m52", 'h', upper.number),
         LINK_FIELD(LinkModel, "m5C", 'p', lower.owner), LINK_FIELD(LinkModel, "mC8", 'b', mC8),
         LINK_FIELD(LinkModel, "mFC", 'f', mFC)});
     w.types["Actor"] = plain<FoundActor>({LINK_FIELD(FoundActor, "m2E", 'h', m2E), LINK_FIELD(FoundActor, "m30", 'h', m30),
                                           LINK_FIELD(FoundActor, "m32", 'h', m32), LINK_FIELD(FoundActor, "m40C", 'p', m40C),
+                                          LINK_FIELD(FoundActor, "m410", 'p', m410),
                                           LINK_FIELD(FoundActor, "m50", 'u', m50), LINK_FIELD(FoundActor, "m2CC", 'u', m2CC),
                                           LINK_FIELD(FoundActor, "m3D0", 'f', m3D0[0]), LINK_FIELD(FoundActor, "m3D4", 'f', m3D0[1]),
                                           LINK_FIELD(FoundActor, "m3D8", 'f', m3D0[2]), LINK_FIELD(FoundActor, "m3E8", 'u', m3E8),
@@ -1190,7 +1264,11 @@ void addMachine(World& w, MachineHost& host) {
                                         LINK_FIELD(PlayerPart604, "m4B8", 'b', m4B8), LINK_FIELD(PlayerPart604, "m4F4", 'f', m4F4),
                                         LINK_FIELD(PlayerPart604, "m4F8", 'u', m4F8), LINK_FIELD(PlayerPart604, "m510", 'f', m510[0]),
                                         LINK_FIELD(PlayerPart604, "m514", 'f', m510[1]), LINK_FIELD(PlayerPart604, "m518", 'f', m510[2]),
-                                        LINK_FIELD(PlayerPart604, "m528", 'b', m528), LINK_FIELD(PlayerPart604, "m52B", 'b', m52B)});
+                                        LINK_FIELD(PlayerPart604, "m528", 'b', m528), LINK_FIELD(PlayerPart604, "m52B", 'b', m52B),
+                                        LINK_FIELD(PlayerPart604, "m44", 'p', speed), LINK_FIELD(PlayerPart604, "m4C", 'p', wall),
+                                        LINK_FIELD(PlayerPart604, "m4C0", 'f', m4C0[0]), LINK_FIELD(PlayerPart604, "m4C4", 'f', m4C0[1]),
+                                        LINK_FIELD(PlayerPart604, "m4C8", 'f', m4C0[2]), LINK_FIELD(PlayerPart604, "m4CC", 'f', m4CC)});
+    w.types["Wall"] = plain<WallWay>({LINK_FIELD(WallWay, "m4", 'u', m04)});
     w.types["Sound"] = plain<SoundObject711F50>({LINK_FIELD(SoundObject711F50, "m58", 'p', m58),
                                                  LINK_FIELD(SoundObject711F50, "m7C", 'b', m7C),
                                                  LINK_FIELD(SoundObject711F50, "m40", 'p', m40),
@@ -1278,7 +1356,14 @@ void addMachine(World& w, MachineHost& host) {
                                           LINK_FIELD(HitReceiver, "m278", 'u', target.number), LINK_FIELD(HitReceiver, "m374", '-', onAhead),
                                           LINK_FIELD(HitReceiver, "m384", '-', onAround), LINK_FIELD(HitReceiver, "m394", 'u', m394),
                                           LINK_FIELD(HitReceiver, "m39C", 'p', m39C), LINK_FIELD(HitReceiver, "m3A0", 'p', m3A0),
-                                          LINK_FIELD(HitReceiver, "m5D2", 'b', m5D2)});
+                                          LINK_FIELD(HitReceiver, "m5D2", 'b', m5D2),
+                                          LINK_FIELD(HitReceiver, "m10", 'p', player), LINK_FIELD(HitReceiver, "m1C", '-', body),
+                                          LINK_FIELD(HitReceiver, "m78", '-', head), LINK_FIELD(HitReceiver, "m18C", '-', guard),
+                                          LINK_FIELD(HitReceiver, "m1B4", 'h', guard.flags), LINK_FIELD(HitReceiver, "m1B8", 'u', guard.m2C),
+                                          LINK_FIELD(HitReceiver, "m32C", '-', onHit), LINK_FIELD(HitReceiver, "m5A8", '-', onGuarded),
+                                          LINK_FIELD(HitReceiver, "m5B8", '-', on362198), LINK_FIELD(HitReceiver, "m33F", 'b', m33F),
+                                          LINK_FIELD(HitReceiver, "m5C8", 'p', m5C8[0]), LINK_FIELD(HitReceiver, "m5CC", 'p', m5C8[1]),
+                                          LINK_FIELD(HitReceiver, "m5D0", 'b', m5D0), LINK_FIELD(HitReceiver, "m5D1", 'b', m5D1)});
     w.types["Room"] = plain<albw::Object00709DF8>({LINK_FIELD(albw::Object00709DF8, "m18", 'b', room.kind),
                                                    LINK_FIELD(albw::Object00709DF8, "m1C", 'u', room.number),
                                                    LINK_FIELD(albw::Object00709DF8, "m20", 'h', room.m08)});
@@ -1545,6 +1630,72 @@ void addMachine(World& w, MachineHost& host) {
         std::printf("R %X\n", unsigned(a->interact()));
     };
     // rate F: what the next actor's rate (its vtable +0x60) answers
+    // l5 ADDRESS ARG...: one of link_walk.cpp's functions, with its arguments in the original's order (a float as its
+    // bit pattern); `R` and what it answers, then what it wrote at a pointer it was given.
+    w.commands["l5"] = [&w, &host](const std::vector<std::string>& c) {
+        const uint32_t at = uint32_t(std::stoul(c[1], nullptr, 16));
+        const auto hex = [&c](size_t i) { return uint32_t(std::stoul(c[i], nullptr, 16)); };
+        const auto real = [&hex](size_t i) { return albw_f32_from_bits(hex(i)); };
+        const auto machine = [&w, &c]() -> StateMachine& { return *static_cast<StateMachine*>(w.ref(c[2])); };
+        const auto moves = [&w, &c]() -> PlayerPart604& { return *static_cast<PlayerPart604*>(w.ref(c[2])); };
+        const auto motion = [&w, &c]() -> LinkModel::Motion& {
+            const size_t plus = c[2].find('+');
+            LinkModel* m = static_cast<LinkModel*>(w.ref(c[2].substr(0, plus)));
+            return c[2].substr(plus + 1) == "m3C" ? m->upper : m->lower;
+        };
+        const auto hits = [&w, &c]() -> HitReceiver& { return *static_cast<HitReceiver*>(w.ref(c[2])); };
+        const auto player = [&w, &c]() -> Player& { return *static_cast<Player*>(w.ref(c[2])); };
+        const auto out = [](const std::string& s) { std::printf("R %s\n", s.c_str()); };
+        const auto number = [&out](uint32_t v) { out(World::hex(v)); };
+        uint32_t way = 0;
+        switch (at) {
+        case 0x00552FDC: number(movingOnFloor(moves(), real(3))); break;
+        case 0x005531F8: {
+            way = hex(3);
+            const bool r = turnsFromEdge(host, moves(), &way);
+            out(World::hex(r) + " " + World::hex(way));
+            break;
+        }
+        case 0x001DCD60: {
+            way = hex(3);
+            const int32_t r = jumpsOffEdge(host, player(), &way, real(4));
+            out(World::hex(uint32_t(r)) + " " + World::hex(way));
+            break;
+        }
+        case 0x0028D7A4: setRate(motion(), real(3)); break;
+        case 0x0053EE40: number(passedFrame(motion(), real(3))); break;
+        case 0x002900EC: number(albw_f32_bits(walkSpeed(machine(), int32_t(hex(3))))); break;
+        case 0x002D5350: walkMotion(machine().action(), int32_t(hex(3)), int32_t(hex(4)), real(5)); break;
+        case 0x002D57FC: stepSounds(machine().action(), int32_t(hex(3)), real(4)); break;
+        case 0x002D55E8: number(uint32_t(groundState(machine().action()))); break;
+        case 0x002D5A38: number(uint32_t(dropsDown(machine().action()))); break;
+        case 0x002D5AB0: sizeBack(machine().action()); break;
+        case 0x005466E8: {
+            way = hex(3);
+            const uint32_t r = swordAsked(machine().action(), &way, hex(4));
+            out(World::hex(r) + " " + World::hex(way));
+            break;
+        }
+        case 0x003617B0: number(uint32_t(tryHits(host, hits(), int32_t(hex(3)), int32_t(hex(4))))); break;
+        case 0x00361910: number(uint32_t(tryShield(host, hits()))); break;
+        case 0x0052E58C: number(shieldReady(host, player())); break;
+        case 0x0053F5F4: number(previousKind(machine())); break;
+        case 0x005299E4: number(insideActor(host, *static_cast<FoundActor*>(w.ref(c[2])))); break;
+        case 0x005530A4: number(fallsIn(host, moves())); break;
+        case 0x0054682C: number(uint32_t(heldLook(machine().action(), hex(3)))); break;
+        case 0x0055365C: {
+            float look[3] = {};
+            const uint8_t r = waitLooks(*std::get_if<WaitAction>(machine().slot), look);
+            out(World::hex(r) + " " + World::hex(albw_f32_bits(look[0])) + " " + World::hex(albw_f32_bits(look[1])) + " " +
+                World::hex(albw_f32_bits(look[2])));
+            break;
+        }
+        default: std::fprintf(stderr, "l5 %X is not one\n", at); std::exit(2);
+        }
+    };
+    w.commands["real"] = [&host](const std::vector<std::string>& c) {
+        for (size_t i = 1; i < c.size(); ++i) host.real.insert(uint32_t(std::stoul(c[i], nullptr, 16)));
+    };
     w.commands["rate"] = [&host](const std::vector<std::string>& c) { host.rates.push_back(std::stof(c[1].substr(2))); };
 }
 

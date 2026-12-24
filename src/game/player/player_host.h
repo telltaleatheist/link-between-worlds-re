@@ -14,13 +14,18 @@
 #include "game/common/not_ported.h"
 #include "game/common/way_in_event.h"
 #include "game/common/way_math.h"
+#include "game/common/world_objects.h"
 #include "game/effect/effect_links.h"
+#include "game/player/link_walk.h"
 #include "game/player/effect_slots.h"
 #include "game/player/player.h"
+#include "game/player/player_buttons.h"
 #include "game/player/player_model.h"
 #include "game/player/state_machine.h"
 #include "game/player/state_machine_events.h"
 #include "game/sead/heap.h"
+#include "game/sound/link_steps.h"
+#include "game/sound/sound_system.h"
 
 namespace albw {
 namespace player {
@@ -66,6 +71,37 @@ public:
     uint8_t part70Byte7C(void* event) override { return static_cast<WayInEvent*>(event)->m7C; }
     int32_t call2FD11C(void* event, int32_t now) override { return static_cast<WayInEvent*>(event)->arrived(now != 0); }
 
+    // As he stands and walks (link_walk.cpp, and his steps in link_steps.cpp).
+    int32_t call1DCD60(Player* player, uint32_t* angle, float f) override { return jumpsOffEdge(*this, *player, angle, f); }
+    void call28D7A4(LinkModel::Motion* channel, float f) override { setRate(*channel, f); }
+    int32_t call53EE40(LinkModel::Motion* channel, float frame) override { return passedFrame(*channel, frame); }
+    float call2900EC(StateMachine* machine, int32_t flag) override { return walkSpeed(*machine, flag); }
+    void call2D5350(StateAction* action, int32_t walk, int32_t seven, float speed) override { walkMotion(*action, walk, seven, speed); }
+    void footstepSounds(StateAction* action, int32_t anim, float rate) override { stepSounds(*action, anim, rate); }
+    void call4EB78C(float rate) override { sound::footstep(there(sound::SoundSystem::sInstance, 0x004EB79C), rate); }
+    int32_t call2D55E8(StateAction* action) override { return groundState(*action); }
+    int32_t call2D5A38(StateAction* action) override { return dropsDown(*action); }
+    void call2D5AB0(StateAction* action) override { sizeBack(*action); }
+    uint32_t call5466E8(StateAction* action, uint32_t* angle, uint32_t from) override { return swordAsked(*action, angle, from); }
+    int32_t call3617B0(HitReceiver* hits, int32_t body, int32_t head) override { return tryHits(*this, *hits, body, head); }
+    int32_t call361910(HitReceiver* hits) override { return tryShield(*this, *hits); }
+    int32_t call5530A4(PlayerPart604* moves) override { return fallsIn(*this, *moves); }
+    void call688F58(SoundArgs688F58* out, const sead::SafeString& name) override { out->name.copy(name); }
+    void call4EBC10(void*, SoundArgs688F58* args) override {   // his only caller gives the sound system
+        sound::namedByGround(there(sound::SoundSystem::sInstance, 0x004EBC1C), args->name);
+    }
+    int32_t call581D60() override { return Object0070C8E0::roomNumber(Object0070C8E0::sInstance); }
+    int32_t call52E454(Player* player, const float at[3], float reach, int32_t more) override {
+        return gPlayerParts.nothingUnder(*player, at, reach, more);
+    }
+    int32_t call54CB00(PlayerPart5FC* part, uint32_t* way, uint32_t fallback, Player* player) override {
+        return bit1PressedWay(part, way, fallback, player);
+    }
+    uint32_t call4A9640(void*, const CollisionQuery&, const void*, uint32_t) override { notPorted(0x004A9640); }
+    FoundActor* actorAt(const void*) override { notJoined(0x00706E20); }
+    const void* nextEntry(const void*) override { notJoined(0x00706E20); }
+    bool isActorType725F18(FoundActor*) override { notJoined(0x00725F18); }
+
     // Not joined.
     FoundActor*actorById(uint32_t) override { notJoined(0x0052FBA0); }
     bool isRateActor(FoundActor*) override { notJoined(0x007260D0); }
@@ -77,11 +113,8 @@ public:
     int32_t call52EE58(Player*) override { return Player::inRsPlace(); }
     int32_t call584A38(Object70B728*, void*) override { notJoined(0x00584A38); }
     int32_t call552FC0(PlayerPart604*) override { notJoined(0x00552FC0); }
-    int32_t call5530A4(PlayerPart604*) override { notPorted(0x005530A4); }
     int32_t call5591A0(void*) override { notJoined(0x005591A0); }
     int32_t call53B3E8(void*, int32_t*, float*) override { notJoined(0x0053B3E8); }
-    int32_t call361910(HitReceiver*) override { notPorted(0x00361910); }
-    int32_t call3617B0(HitReceiver*, int32_t, int32_t) override { notPorted(0x003617B0); }
     uint32_t call4D80EC(float*, const float*, uint32_t) override { notPorted(0x004D80EC); }
     uint32_t call68C690(const float*) override { notJoined(0x0068C690); }
     int32_t call53F2D4(StateMachine*, const float*, const float*, uint32_t) override { notPorted(0x0053F2D4); }
@@ -124,23 +157,13 @@ public:
     void call4EB418(void*, int32_t, int32_t) override { notPorted(0x004EB418); }
     void call4EB5E8(void*) override { notPorted(0x004EB5E8); }
     void call14E500(void*, const sead::SafeString&, int32_t) override { notPorted(0x0014E500); }
-    void call688F58(SoundArgs688F58*, const sead::SafeString&) override { notPorted(0x00688F58); }
-    void call4EBC10(void*, SoundArgs688F58*) override { notPorted(0x004EBC10); }
     void call150A84(void*, SoundArgs688F58*, int32_t) override { notPorted(0x00150A84); }
-    uint32_t call5466E8(StateAction*, uint32_t*, uint32_t) override { notPorted(0x005466E8); }
     int32_t call53F958(StateMachine*) override { notPorted(0x0053F958); }
     void call2919DC(StateMachine*) override { notJoined(0x002919DC); }
     uint32_t call588BE4(FoundActor*) override { notJoined(0x00588BE4); }
     bool isActorType725B28(FoundActor*) override { notJoined(0x00725B28); }
-    int32_t call2D55E8(StateAction*) override { notPorted(0x002D55E8); }
-    void call2D5AB0(StateAction*) override { notPorted(0x002D5AB0); }
-    int32_t call2D5A38(StateAction*) override { notPorted(0x002D5A38); }
-    void call2D5350(StateAction*, int32_t, int32_t, float) override { notPorted(0x002D5350); }
-    int32_t call1DCD60(Player*, uint32_t*, float) override { notPorted(0x001DCD60); }
     void call1DC3C4(Player*, const float*, int32_t) override { notPorted(0x001DC3C4); }
     float call53EE30(LinkModel::Motion*) override { notPorted(0x0053EE30); }
-    void call28D7A4(LinkModel::Motion*, float) override { notPorted(0x0028D7A4); }
-    float call2900EC(StateMachine*, int32_t) override { notPorted(0x002900EC); }
     Object70BB18*object70BB18() override { notJoined(0x0070BB18); }
     void*object709D28() override { return CollisionMgr::sInstance; }
     void call4A8F40(void*, const HitQuery*, uint32_t) override { notJoined(0x004A8F40); }
@@ -159,7 +182,6 @@ public:
     int32_t call1DCE44(Player*, int32_t, int32_t) override { notJoined(0x001DCE44); }
     void call4EAF8C(void*, const sead::SafeString&, int32_t) override { notPorted(0x004EAF8C); }
     void call2D56A8(StateAction*, float) override { notPorted(0x002D56A8); }
-    int32_t call53EE40(LinkModel::Motion*, float) override { notPorted(0x0053EE40); }
     void call18B874(float*, const float*, uint32_t, int32_t, uint32_t) override { notPorted(0x0018B874); }
     void call4E2880(EffectSlot*, uint32_t, int32_t, int32_t, int32_t, float) override { notPorted(0x004E2880); }
     bool isActorType7279C4(FoundActor*) override { notJoined(0x007279C4); }
@@ -180,7 +202,6 @@ public:
         approach(*value, target, rate, minStep, maxStep);   // 0x0068C794
     }
     void playSwordPutIn(SoundObject711F50*) override { notPorted(0x004EBA34); }
-    void footstepSounds(StateAction*, int32_t, float) override { notPorted(0x002D57FC); }
     void call1E6778(PlayerRail*, Player*, uint8_t, int8_t, int32_t, float) override { notPorted(0x001E6778); }
     int32_t call1E5FC4(PlayerRail*, float*, uint32_t*, int32_t, int32_t, float) override { notPorted(0x001E5FC4); }
     void call4CDB2C(Object70B728*, void*) override { notJoined(0x004CDB2C); }

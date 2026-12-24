@@ -34,6 +34,7 @@
 
 namespace albw {
 
+struct CollisionQuery;
 class Object0070B728Part44;
 
 namespace player {
@@ -48,6 +49,11 @@ struct FoundActorShape {
 struct FoundActor40C {
     FoundActorShape* m18 = nullptr;   // +0x18
 };
+// An actor's +0x410: the box is that of +0x10 when there is one, else of +0x18 (0x00589A74).
+struct FoundActor410 {
+    FoundActorShape* m10 = nullptr;   // +0x10
+    FoundActorShape* m18 = nullptr;   // +0x18
+};
 
 struct FoundActor {
     int16_t m2E = 0;     // +0x2E: which stairs a stair actor is (0x003A5CFC and 0x00121E7C pick it by this)
@@ -58,6 +64,7 @@ struct FoundActor {
     float m3D0[3] = {};  // +0x3D0: its place (kind 21 turns Link toward it)
     uint32_t m3E8 = 0;   // +0x3E8: its way (a door's: kind 18 puts Link on its far side)
     FoundActor40C* m40C = nullptr;   // +0x40C
+    FoundActor410* m410 = nullptr;   // +0x410: what 0x005299E4 asks whether he is inside
     uint32_t m484 = 0;   // +0x484: what 0x003057B4 hands 0x004A8304
     uint8_t m494 = 0;    // +0x494: a door's, set once it has opened (kind 18's DoorMove)
     uint8_t m4A8 = 0;    // +0x4A8: 0x0030598C sets it to 2
@@ -108,9 +115,9 @@ struct ActorArg50 {
     int32_t m14 = -1;                               // +0x14
 };
 
-// What 0x00688F58 builds on 0x004EAA98's stack (0x50 bytes) from a sound's name; only the sound calls read it.
+// What 0x00688F58 builds on 0x004EAA98's stack from a sound's name: a sead::FixedSafeString<64>.
 struct SoundArgs688F58 {
-    uint8_t bytes[0x50] = {};
+    sead::FixedSafeString<64> name;
 };
 
 using albw::LineQuery;
@@ -485,6 +492,16 @@ public:
     virtual void call587B50(void* sound, const sead::SafeString& name, int32_t zero) = 0;   // 0x00587B50
     virtual void call296098(void* object) = 0;                                          // 0x00296098
     virtual void call2964B8(void* object, uint32_t frames) = 0;                         // 0x002964B8
+    // What Link asks as he stands and walks (link_walk.h).
+    // 0x004A9640 on the world: the shape of `query` tried, `second` told too when given.
+    virtual uint32_t call4A9640(void* world, const CollisionQuery& query, const void* second, uint32_t mask) = 0;
+    virtual FoundActor* actorAt(const void* entry) = 0;                  // the actor an entry of the actors' table holds
+    virtual const void* nextEntry(const void* entry) = 0;               // the entry after it
+    virtual bool isActorType725F18(FoundActor* actor) = 0;   // the actor's vtable +0x00, given the object at 0x00725F18
+    virtual int32_t call581D60() = 0;                                   // 0x00581D60 on [0x0070C8E0]: the room's number
+    virtual int32_t call52E454(Player* player, const float at[3], float reach, int32_t more) = 0;   // 0x0052E454
+    virtual int32_t call54CB00(PlayerPart5FC* part, uint32_t* way, uint32_t fallback, Player* player) = 0;   // 0x0054CB00
+    virtual void call4EB78C(float rate) = 0;                            // 0x004EB78C on [0x00711F50]: a footstep
 };
 
 // The Player's +0x614 (0x17C bytes on the 3DS).
