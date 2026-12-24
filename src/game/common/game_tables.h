@@ -97,6 +97,9 @@ struct LinkMotionRow {
 };
 
 struct GameTables {
+    // What may be left behind (0x00694068, rows of 13 chances in a thousand): the row numbered by a signed byte is at
+    // its value plus 128, as the original reads for any.
+    uint16_t dropRows[256][13];
     AtanRow atan[129];        // 0x006C53D8: atan(i / 128) for i from 0 to 128 (the last row's base is 0x20000000, 45 degrees)
     SinCosTable sinCos;       // 0x006C3AB8: the sine and cosine of each 256th of a turn, with their slopes (0x00115154)
     uint32_t filterSizes[3];  // 0x00716150: nn::snd's reverb's default comb and all-pass lengths, in samples

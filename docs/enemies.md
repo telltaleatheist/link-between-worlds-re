@@ -248,6 +248,42 @@ Beyond the base, some makers share a second layer (makers are joined when five o
 What is left over is shared by looser groups. The largest is the bosses': dying in blasts and flashing, about 6 KB at
 `0x0036B668` to `0x0036CC94` and `0x001206B8` to `0x00120E50`, for 11 makers.
 
+### Dying, and what is left
+
+`src/game/enemies/enemy_die.cpp` and `src/game/actor/left_things.cpp`.
+
+`0x004F8660` is how an enemy dies: its effect and sound (unless it has died already), then, when asked, its last frame
+(`0x004F499C`): what it leaves, its entry marked so the stage doesn't make it again (only for one whose entry's first
+number is 1), and the actor gone. The way it dies is the byte +0x4DC: nothing seen, broken apart, broken ice, or broken
+stone or bone (by the byte +0x894).
+
+While an enemy is tinted its models' materials carry two colors of the game's code (`0x004FD268`); `0x004FD0B4` gives the
+models their own back. Only the red, green and blue change; how solid each was stays.
+
+**What is left** is drawn from a row of thirteen chances in a thousand (`0x0055C01C`, the table at `0x00694068`, 26
+rows), by the byte +0x780, or else by the number "D_Release" of the enemy's reaction:
+
+| Thing | What | Maker |
+|---:|---|---|
+| 0 | a heart (`ObjHeart`) | `0x004E87D4` |
+| 1 to 6 | a rupee of six kinds (`ObjRupee`; 5 silver, 6 gold) | `0x001D6FD0` |
+| 7 | a fairy (`ObjFairy`) | `0x004E74E8` |
+| 8 | a magic jar (`ObjMagicBottle`) | `0x00288224` |
+| 9 | a bee (`EnemyBee`) | `0x004CBB0C` |
+| 10 to 12 | monster parts, three kinds (`ObjDemonPurple`, `Blue`, `Yellow`) | `0x001CD204` |
+
+What a row's thirteen chances don't use of the thousand gives nothing. So does a monster part drawn before its flag of the
+save is set (0x136 for thing 10, 0x1FE for 11 and 12): nothing else is drawn in its place. A row whose first number is
+1000 or more draws nothing by chance: a heart when Link is hurt, a rupee when his life is full.
+
+In the places whose room kind is 7 or 37 the row is not looked at (`0x004F059C`): a heart two times in ten and a fairy
+one in ten; from lawn grass (the actor kind 319) a heart one in ten, a fairy one in twenty and a bee eight in a hundred.
+
+The signed byte can name a row the table hasn't: the original reads the bytes around it, and so does ours.
+
+The things are actors of their own; their classes and makers are not ported. A rupee made at once (`0x001D6FD0`, ways
+other than 1, 3 and 5) has fields of its class written, held by `ActorRupee`.
+
 ## 3. Every enemy
 
 "Else it calls" is what its own and its family's code calls directly that is neither ported, nor in the base, nor

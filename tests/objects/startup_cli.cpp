@@ -80,6 +80,7 @@
 #include "prim_ops.h"
 #include "resload_ops.h"
 #include "byaml_ops.h"
+#include "enemy_death_ops.h"
 #include "course_ops.h"
 #include "stage_ops.h"
 #include "kind_ops.h"
@@ -1855,6 +1856,8 @@ int main() {
             // the resource root's load (tests/objects/startup_resload.py)
         } else if (objtest::neighborOp(text, root(), answer, blocks, heaps)) {
             // a field's neighbor (tests/objects/startup_neighbor.py)
+        } else if (objtest::enemyDeathOp(text, answer)) {
+            // an enemy dies and leaves something (tests/objects/startup_enemy_death.py)
         } else if (objtest::byamlOp(text, answer, root())) {
             // the game's BYAML reader and Mapdata's read (tests/objects/startup_byaml.py)
             if (op == "mread")

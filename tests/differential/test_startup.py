@@ -4861,3 +4861,127 @@ def messages(c):
     cases += [(NORMAL, render + ['rpset ' + PROJECTS[0], 'rfill %x' % k, 'rproj 1'], stop) for k, stop in PROJECT_ROOM]
     startup_run.run(c, 'startup_messages', cases, waive=MESSAGE_WAIVE, functions=MESSAGE_FUNCTIONS,
                     start=render)
+
+
+# An enemy dies and leaves something (docs/enemies.md, "Dying" and "What is left").
+DEATH_FUNCTIONS = [(0x004F499C, 0x90), (0x004F8660, 0x9C), (0x004F9728, 0x138), (0x004FD0B4, 0x7C), (0x004FD130, 0x78),
+                   (0x004FD268, 0xE0), (0x004FD348, 0xCC), (0x004D00E4, 0x48), (0x0014EC00, 0x12C),
+                   (0x0014FD6C, 0x58), (0x0055C01C, 0xE8), (0x004F059C, 0x78), (0x00547514, 0x20),
+                   (0x004AB6A8, 0x60), (0x001CD204, 0xCC), (0x001D6FD0, 0x250), (0x00288224, 0x88),
+                   (0x004CBB0C, 0xE8), (0x004E74E8, 0xAC), (0x004E87D4, 0x84), (0x002C42D0, 0xC),
+                   (0x002C42E0, 0xC), (0x002C42F8, 0xC), (0x002C4368, 0xC)]
+# The four jump tables' words.
+DEATH_DATA = (_runs(0x004F9748, 0x004F9764) + _runs(0x004F97EC, 0x004F97FC) + _runs(0x0014EC64, 0x0014EC94) +
+              _runs(0x001D7074, 0x001D70A0))
+# The type's guard: found not yet set, its acquire takes it (0x001D70DC, 0x001D7188).
+DEATH_WAIVE = [(0x001D70DC, 'held'), (0x001D7188, 'held')]
+
+
+def _floats(*values):
+    return ','.join('%x' % struct.unpack('<I', struct.pack('<f', v)) for v in values)
+
+
+@test('startup_enemy_death', sources=startup_run.SOURCES + ME)
+def enemy_death(c):
+    """An enemy dies and leaves something (src/game/enemies/enemy_death.cpp, src/game/actor/left_things.cpp): every row
+    of the table of what is left over drawn random numbers, under each of the flags, the life and the place's kind that
+    change it; each maker with its record whole; the effect and sound of each way of dying; the models' colors taken
+    and given back; the entry marked (tests/objects/startup_enemy_death.py): every call in order, and after it the
+    enemy's words, the generator, the models, the state rows and the rupee made."""
+    import random
+    r = random.Random(503)
+    cases = []
+    call = lambda *a: 'edcall ' + ' '.join(x if isinstance(x, str) else '%x' % (x & 0xFFFFFFFF) for x in a)
+    seed = lambda: 'seed=%x,%x,%x,%x' % tuple(r.getrandbits(32) for _ in range(4))
+    place = lambda: [r.getrandbits(32) for _ in range(3)]
+    pos = [struct.unpack('<I', struct.pack('<f', v))[0] for v in (12.5, -3.0, 700.25)]
+    base = lambda *more: ' '.join(['edset', seed(), 'pos=%x,%x,%x' % tuple(pos), 'angle=c0000000', 'room=5',
+                                   'link=3,7', 'life=c,c', 'spawn=2'] + list(more))
+    # Each row 0 to 25 with every draw it gives: under no flag, one, the other, both; a full life and not
+    for row in range(26):
+        for flags, life in (((), 'life=c,c'), (('flag=1fe,1',), 'life=4,c'), (('flag=136,1',), 'life=c,c'),
+                            (('flag=1fe,1', 'flag=136,1', 'flag=38f,1'), 'life=c,c')):
+            cases.append((NORMAL, [base(life, *flags)] + [call('leave', *place(), r.getrandbits(32), row)
+                                                          for _ in range(24)]))
+    # A made-up row for every branch of the draw
+    rows = [[1000] + [0] * 12, [65535] + [0] * 12, [999] + [0] * 12, [0] * 13]
+    rows += [[0] * i + [999 if i == 0 else 1000] + [0] * (12 - i) for i in range(13)]
+    rows += [[0] * 10 + [300, 300, 400], [77] * 13]
+    for flags in ((), ('flag=1fe,1',), ('flag=136,1',)):
+        for life in ('life=c,c', 'life=b,c'):
+            cases.append((NORMAL, [base(life, *flags)] + [call('pick', *row) for row in rows for _ in range(3)]))
+    # The places of kinds 7 and 37, by the actor's kind; and the things left there
+    for kind in (7, 0x25):
+        for actor in (319, 318, 1):
+            cases.append((NORMAL, [base('kind=%x' % kind, 'actor=%x' % actor)] +
+                          [call('apart', actor) for _ in range(40)] +
+                          [call('leave', *place(), 4, 3) for _ in range(40)]))
+    # The makers, each record whole: rupees of every type and way, from each thing that can be made
+    for spawn in (0, 1, 2):
+        ops = [base('spawn=%x' % spawn)]
+        for way in list(range(13)) + [0x10001]:
+            ops.append(call('rupee', way % 7, way, *place(), *place(), 9))
+        ops += [call('rupee', t, 7, *place(), *place(), -1) for t in range(7)]
+        ops += [call('rupee', 0xFFFFFFFF, 0, *place(), *place(), 2), call('rupee', 2, 2, *place(), *place(), -5)]
+        cases.append((NORMAL, ops))
+    for link in ('link=3,7', 'link=ffff,0', 'link=0,ffffffff'):
+        for race in ('race=0', 'race=4', 'race=8', 'race=ffffffff'):
+            ops = [base(link, race)]
+            ops += [call('part', t, *place(), 1, n) for t in range(4) for n in (6, -1)]
+            ops += [call('heart', *place(), n) for n in (2, -1, 0x12345)]
+            ops += [call('fairy', *place(), r.getrandbits(32), 4, n) for n in (8, -1)]
+            ops += [call('jar', *place(), r.getrandbits(32), n) for n in (3, -1)]
+            ops += [call('bee', *place(), way, golden, 0x1234) for way in (0, 1, 4, 5, 0xFFFFFFFF)
+                    for golden in (0, 1, 2)]
+            cases.append((NORMAL, ops))
+    cases.append((NORMAL, [base('flag=38f,1')] + [call('bee', *place(), 0, 0, 0) for _ in range(200)]))
+    # The entry marked: its row, the stage's or the first; a bit set where others are
+    for stage, count, fill in ((0, 1, 0), (2, 3, 0x0F0F0F0F), (3, 3, 0), (9, 2, 0)):
+        for serial in (0, 1, 31, 32, 447, 0x7FFF, 0xFFFF, 0x8000):
+            more = ['serial=%x' % serial, 'rows=%x,%x,%x' % (stage, count, fill)]
+            if serial == 0x7FFF:
+                continue
+            cases.append((NORMAL, [base(*more), call('mark')]))
+    cases.append((NORMAL, [base('serial=1c0', 'rows=0,1,0'), call('mark')], 'ours@4ab6ec'))
+    # made up: the bit taken away, as nothing here asks
+    cases.append((NORMAL, [base('rows=1,2,ffffffff'), call('bit', 0x21, 0), call('bit', 0x21, 0), call('bit', 0x21, 1),
+                           call('bit', 0x1bf, 0)]))
+    # A rupee made at once as the first thing after the start, each of the two ways it is asked its type
+    for way in (0, 2, 7):
+        cases.append((NORMAL, [base(), call('rupee', 1, way, *place(), *place(), 1)]))
+    # Its last frame: with and without what it leaves, marked or not, from its own byte or its reaction's
+    for leaves in (0, 1, 3, 7, 24, 25, 26, 0x7F, 0x80, 0xFF):
+        for drops in ((), ('drops=7',), ('drops=ffff',), ('drops=209',)):
+            for drop, arg0, serial in ((1, 1, 0x25), (0, 1, 0x25), (1, 0, 0x25), (1, 2, 3), (2, 1, 0xFFFF)):
+                cases.append((NORMAL, [base('leaves=%x' % leaves, 'arg0=%x' % arg0, 'serial=%x' % serial, 'rows=0,1,0',
+                                            'm854=' + _floats(r.uniform(-4, 40)), *drops),
+                                       call('dying', drop), call('react', *place(), r.getrandbits(32))]))
+    # Each way of dying, each of its two kinds of thing
+    for how in list(range(10)) + [0xFF, 0x100, 0xFFFFFFFF]:
+        cases.append((NORMAL, [base()] + [call('effect', how, sub) for sub in (0, 1, 2, 3, 4, 5, 0xFF)]))
+    # Its models' colors: every `how`, there or not, with no material, one and three
+    words = lambda n: ''.join(',%x,%x' % (r.getrandbits(32), r.getrandbits(32)) for _ in range(n))
+    for first in range(16):
+        models = ['count=4'] + ['model=%x,%x,%x,%x%s' % (i, i != 2, (first + 5 * i) & 0xF, r.getrandbits(32),
+                                                       words((first + i) % 4)) for i in range(4)]
+        cases.append((NORMAL, [base('m5a0=%x' % r.getrandbits(32), *models), call('tint'), call('uncolor', 0),
+                               call('uncolor', 1), call('color', 0x11, 0x22, 0x33, 0x44, 0), call('untint'),
+                               call('color', 0xA1, 0xB2, 0xC3, 0xD4, 1), call('untint'), call('tint')]))
+    cases.append((NORMAL, [base('count=0'), call('tint'), call('untint'), call('color', 1, 2, 3, 4, 1)]))
+    # It dies: the first time and again, seen and unseen, dropping or not, tinted or not
+    for m5a0 in (0, 0x10, 0x3000, 0x203000, 0x200010, 0xFFFFFFFF):
+        for drop, flag, again in ((0, 0, 0), (1, 1, 0), (1, 0, 0), (0, 1, 1), (1, 1, 1), (2, 3, 0x100)):
+            for m858 in (0, 1):
+                cases.append((NORMAL, [base('m5a0=%x' % m5a0, 'm858=%x' % m858, 'm4dc=%x' % r.choice((0, 5, 6, 8)),
+                                            'm894=%x' % r.randrange(5), 'leaves=%x' % r.choice((2, 3, 30)), 'arg0=1',
+                                            'serial=9', 'rows=0,1,0', 'count=1', 'model=0,1,b,1234,aabbccdd,11223344'),
+                                       call('die', drop, flag, again), call('die', drop, flag, again)]))
+    # 'edset' makes everything anew, so cases go one after another in a few long ones: a case is a process of ours
+    joined = []
+    for case in cases:
+        if len(case) == 2 and joined and len(joined[-1]) == 2 and len(joined[-1][1]) + len(case[1]) <= 250:
+            joined[-1][1].extend(case[1])
+        else:
+            joined.append((case[0], list(case[1])) if len(case) == 2 else case)
+    startup_run.run(c, 'startup_enemy_death', joined, waive=DEATH_WAIVE, functions=DEATH_FUNCTIONS,
+                    dead=DEATH_DATA)

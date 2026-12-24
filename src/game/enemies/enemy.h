@@ -143,10 +143,9 @@ public:
     void setLean(float lean);                   // 0x004FCEDC: of those with kLeans
     bool addTarget2(CollisionTarget* target);   // 0x004FCF20
     void writeAnew();                           // 0x004FD068: each model's +0x164: bit 14 set, bit 19 cleared
-    // In enemy_die.cpp.
-    void uncolor(int32_t some);                      // 0x004FD130
-    void color4FD268(uint32_t a, uint32_t b, uint32_t c);   // 0x004FD268
-    void color(const Color& color, int32_t some);    // 0x004FD348
+    // In enemy_die.cpp. Of the models colored as they stand, or with `always` only of those always colored.
+    void uncolor(int32_t always);                    // 0x004FD130
+    void color(const Color& to, int32_t always);     // 0x004FD348
 
     Model models[kMost];                      // +0x00
     ActorShadow* shadows[kMost] = {};         // +0x54
@@ -254,10 +253,14 @@ public:
     void takeHit(HitRecord& hit, uint32_t reaction, int32_t a, int32_t b);   // 0x004FC244
 
     // --- it dies and leaves something (enemy_die.cpp) ---
-    void dyingFrame(int32_t a);                          // 0x004F499C
-    uint32_t die(int32_t now, uint32_t a, int32_t b);    // 0x004F8660
-    void deathEffect(uint32_t a, int32_t b);             // 0x004F9728
-    void call4FD0B4();                                   // 0x004FD0B4: its models' colors as they were; bit 21 of `m5A0` cleared
+    // 0x004F499C: with `drop` what it leaves; it is gone.
+    void dyingFrame(int32_t drop);
+    // 0x004F8660: its effect and sound unless it has died already (or `again`), and with `leave` its dyingFrame(`drop`); 1 when the
+    // first part ran.
+    uint32_t die(int32_t leave, int32_t drop, int32_t again);
+    void deathEffect(uint32_t how, uint32_t sub);        // 0x004F9728
+    void tint();                                         // 0x004FD268: its models tinted; bit 21 of `m5A0` set
+    void untint();                                       // 0x004FD0B4: its models' colors as they were; bit 21 cleared
 
     // --- what the kinds ask of the class (enemy_ask.cpp) ---
     bool inView() override;                              // +0x34, 0x004FA0B8

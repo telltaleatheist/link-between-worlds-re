@@ -424,6 +424,8 @@ struct Object0070C8E0 {
     // 0x00581AD8: whether the serial's bit is set in the current stage's row (the first with no row for the stage). A serial
     // of 448 or more reads the next rows'.
     bool serialTaken(int32_t serial) const;
+    // 0x004AB6A8: that bit set or cleared.
+    void setSerialTaken(uint32_t serial, bool taken);
 
     // 0x004ACBA0: in each list of place flags, the place `place` cleared; the first one's when the list has none such.
     void forgetFloorPlaces(int32_t place);

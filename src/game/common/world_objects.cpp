@@ -697,6 +697,17 @@ bool Object0070C8E0::serialTaken(int32_t serial) const {
     return (states[word / StageState::kWords].bits[word % StageState::kWords] >> (uint32_t(serial) & 31) & 1) != 0;
 }
 
+// 0x004AB6A8
+void Object0070C8E0::setSerialTaken(uint32_t serial, bool taken) {
+    const uint32_t row = stateCount > stageNumber ? stageNumber : 0;
+    const uint64_t word = uint64_t(row) * StageState::kWords + (serial >> 5);
+    if (!states || word / StageState::kWords >= stateCount)   // FIX (A): docs/fixes.md
+        originalFaults(0x004AB6EC, "a serial past the kind's state rows: the original writes on past the block");
+    uint32_t& bits = states[word / StageState::kWords].bits[word % StageState::kWords];
+    const uint32_t bit = 1u << (serial & 31);
+    bits = taken ? bits | bit : bits & ~bit;
+}
+
 // 0x0053F400, 0x0053F408
 uint32_t Object0070FB60::aimAngle() const {
     if (!m14)

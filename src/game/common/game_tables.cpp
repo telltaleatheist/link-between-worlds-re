@@ -41,6 +41,7 @@ constexpr uint32_t kActorGroups = 0x00693A60;
 constexpr uint32_t kActorModelCounts = 0x00693CE0;
 constexpr uint32_t kFieldParts = 0x0069E0B8;
 constexpr uint32_t kEntryIds = 0x0069E248;
+constexpr uint32_t kDropRows = 0x00694068;
 constexpr uint32_t kFileRoomRows = 0x00712978;
 constexpr uint32_t kMapAreaRows = 0x0070C4C8;
 constexpr uint32_t kFileRoomPickRows = 0x006A4A88;
@@ -376,6 +377,11 @@ bool loadGameTables(const uint8_t* code, std::size_t size) {
     for (uint32_t i = 0; i < sizeof(gTables.flagBits) / 2; ++i) {
         const uint8_t* p = code + (kFlagBits - kCodeBase + 2 * i);
         gTables.flagBits[i] = static_cast<uint16_t>(p[0] | p[1] << 8);
+    }
+    for (int32_t row = -128; row < 128; ++row) {
+        const uint8_t* const at = code + (kDropRows - kCodeBase) + row * 26;
+        for (uint32_t i = 0; i < 13; ++i)
+            gTables.dropRows[row + 128][i] = uint16_t(at[2 * i] | at[2 * i + 1] << 8);
     }
     std::memcpy(gTables.defaultShadowLinks, code + (kDefaultShadowLinks - kCodeBase), sizeof gTables.defaultShadowLinks);
     const auto pairs = [code](uint32_t at, float (*out)[2], uint32_t n) {
