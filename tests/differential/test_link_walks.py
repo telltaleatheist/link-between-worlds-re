@@ -26,8 +26,7 @@ AWAY = (100.0, 0.0, 100.0)
 # The stage, the room's file and one more, with where it lies: before his house and in it nothing near; in the pool of the water dungeon its water, as high as its rail ends
 PLACES = {'house': ('IndoorLight1', 'idr_Link', 'idr_Rental', AWAY), 'field': ('FieldLight27', 'fld_o_2C', 'fld_o_2C', AWAY),
           'pool': ('DungeonWater1', 'dgn_Water1F00', 'dgn_WaterSurfaceEnt', (0.5, -0.5, -3.0))}
-# Where a walk ends, at what isn't ported: the states in deep water, and those of what hurts him
-SWIMS, HURTS = 'notported@2dd468', 'notported@365c84'
+HURTS = 'notported@365c84'   # where a walk ends, at what isn't ported: the states of what hurts him
 
 
 def world(name):
@@ -63,7 +62,7 @@ WALKS = {
               (walk((2, 0, -6.4), [(6, 0, 0), (50, 90, 1), (12, 0, 0)]), None),   # and on from there
               (walk((-2, 3, 3), [(24, 180, 1), (40, 270, 1), (20, 315, 0.5)]), None),
               (walk((8, 0, -12), [(45, 0, 1), (40, 120, 1)]), None)],   # along the bank
-    'pool': [(walk((-7.5, 0, -2), [(60, 0, 1), (30, 90, 1), (40, 180, 1)]), SWIMS), (walk((0, 0, -3), [(50, 200, 1), (30, 20, 1)]), SWIMS), (walk((-5, 2, -3), [(40, 0, 0.5)], state=0x3B), SWIMS),
+    'pool': [(walk((-7.5, 0, -2), [(60, 0, 1), (30, 90, 1), (40, 180, 1)]), None), (walk((0, 0, -3), [(50, 200, 1), (30, 20, 1)]), None), (walk((-5, 2, -3), [(40, 0, 0.5)], state=0x3B), None),
              (walk((1.1, 0, 1.1), [(9, 315, 1)]) + walk((-1.45, 0, 0.4), [(9, 35, 1)]), None)]   # in the doorway: its wall is between him and where he would be off the edge
 }
 
@@ -83,8 +82,8 @@ def drawn(r, faces, top):
 
 # Where each of the twelve drawn walks of a place ends
 ENDS = {'house': [None, None, None, None, None, None, None, None, None, None, None, None],
-        'field': [None, None, SWIMS, None, None, None, None, None, None, None, None, None],
-        'pool': [None, SWIMS, None, None, None, HURTS, HURTS, None, HURTS, None, None, None]}
+        'field': [None, None, None, None, None, None, None, None, None, None, None, None],
+        'pool': [None, None, None, None, None, HURTS, HURTS, None, HURTS, None, None, None]}
 
 
 def _register(name, seed, top):

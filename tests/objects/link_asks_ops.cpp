@@ -150,7 +150,7 @@ std::string drawn(const Player& p) {
     return out + ";" + (effects ? hex(effects->uses[4].flag) : "-");
 }
 
-// A number of the action of the sword, of his things or of his machine's: link_asks_read.py's PUTS.
+// A number of the action of the sword or of swimming, of his things or of his machine's: link_asks_read.py's PUTS.
 void set(const std::string& name, uint32_t v) {
     Player& p = *linkMade();
     StateMachine& m = *p.m614;
@@ -165,6 +165,25 @@ void set(const std::string& name, uint32_t v) {
     if (name == "taken") {
         p.m604->m168 = uint8_t(v);
         return;
+    }
+    if (name == "afloat") {
+        m.mA8 = v;
+        return;
+    }
+    if (name == "flows") {
+        p.m604->m529 = uint8_t(v);
+        return;
+    }
+    for (int i = 0; i < 3; ++i)
+        if (name == std::string("flow") + "xyz"[i]) {
+            p.m604->m51C[i] = albw_f32_from_bits(v);
+            return;
+        }
+    if (SwimAction* const swims = std::get_if<SwimAction>(m.slot)) {
+        if (name == "edge" || name == "stroke")
+            (name == "edge" ? swims->m70 : swims->m74) = int32_t(v);
+        else if (name == "dashed")
+            swims->m78 = uint8_t(v);
     }
     SwordAction* const sword = std::get_if<SwordAction>(m.slot);
     if (!sword)
@@ -414,14 +433,21 @@ std::string asked(GameHost& host, const std::string& what, const std::vector<std
         host.call4EB5E8(sound);
         sound->player = &p;
     } else if (what == "act") {
-        SwordAction& action = *std::get_if<SwordAction>(m.slot);
-        action.frame(m.current, x(0));
+        if (auto* const swims = std::get_if<SwimAction>(m.slot))
+            swims->frame(m.current, x(0));
+        else
+            std::get<SwordAction>(*m.slot).frame(m.current, x(0));
     } else if (what == "enters") {
         albw::player::StateChange change;
-        change.from = m.current;
+        auto* const swims = std::get_if<SwimAction>(m.slot);
+        change.from = w.size() > 1 ? int16_t(x(1)) : m.current;
         change.to = int16_t(x(0));
-        change.fromKind = change.toKind = 2;
-        std::get_if<SwordAction>(m.slot)->enter(change);
+        change.toKind = swims ? 8 : 2;
+        change.fromKind = w.size() > 2 ? uint8_t(x(2)) : change.toKind;
+        if (swims)
+            swims->enter(change);
+        else
+            std::get<SwordAction>(*m.slot).enter(change);
     } else if (what == "numbered") {
         p.playNumberedSound(x(0), nullptr);
     } else if (what == "swung") {

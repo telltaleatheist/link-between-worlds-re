@@ -156,7 +156,7 @@ def places_scenes():
         ([op for kind in ('7 0', '25 0', '2 0') for good in (0, 1, 2, 3, 4, 5, 6) for state in (0x2A, 0x2E, 0x2F) for op in ['lf room ' + kind] + level(good or 2) + ask(state)], None),
         (level(3) + [op for state in STATES for op in ask(state, *frames(2), put(aty=UP, ground=0, speedy=-0.2, groundis=0), *frames(2))], None)] + [
         (level(3) + ask(state, 'la pad 2 0', *frames(state not in (0x2C, 0x2D)), put(groundis=0x80, groundkind=kind), *frames(2)), stop) for state in STATES[:-1]
-         for kind, stop in ((0xC, 'notported@2dd468'), (0xB, 'notported@365c84'), (6, 'notported@365c84'))]
+         for kind, stop in ((0xC, None), (0xB, 'notported@365c84'), (6, 'notported@365c84'))]
 
 
 def ends_scenes():

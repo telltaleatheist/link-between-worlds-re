@@ -2222,7 +2222,7 @@ each ball at the walls and floors of the player's files, what his listener makes
 
 His frame, `link_walks_house`, `link_walks_field`, `link_walks_pool`, and each with `_drawn` (`tests/differential/test_link_walks.py`): in his house, before it, and in the water dungeon's first room, a frame at a time as the world runs an actor's (`0x0014DDEC`, and `0x001DE420` when it says so), with the stick held.
 Every byte of him and of his parts is compared after each frame. His machine's frame is his own, with all it asks of the game and what is shown of him. Answered are only what isn't ported and he goes on after (a footstep's sound), and the
-search for a wall to go into, which finds none. A walk ends where he does what isn't ported: he goes into deep water (`0x002DD468`, the states of swimming) or is hurt by a fall (`0x00365C84`).
+search for a wall to go into, which finds none. A walk ends where he does what isn't ported: he is hurt by a fall (`0x00365C84`).
 
 **His last place has to be kept up** (+0x368): the feet's ball starts there, and a way cut into steps ends at the first that touches, the floor too. When it is left where it was, he gets a step or two away from it and is put back (seen in both). In play every actor's step does it before the actor's own (`src/game/actor/actor.cpp`, where the actor may move).
 
@@ -2367,7 +2367,6 @@ him by the stick and the buttons, and every call of a function that isn't ported
 | 2 | something before him that can be used (a pot) | `0x00361FA4` | 352 | at every step: his receiver's note of it. Then the thing's own slot +0x4C, `0x0052F888` for a pot's class, and +0x50, `0x001E4694`, once he does it |
 | 3 | the action button | kind 16, Grab | 3,444 | with nothing before him too: `0x002DCA80` (96), `0x002DBC50` (2,092), `0x002DC598` (1,256); then `0x004D80EC` (340), the way to what he takes |
 | 4 | he falls off | kind 1, DamageFall | 8,200 | `0x00363A0C` (3,512), `0x00364A34` (4,688) |
-| 5 | he goes into deep water | kind 8 | 2,508 | `0x002DD468` (44), `0x002DD494` (28), `0x002DCAE4` (344), `0x002DCC3C` (2,092): the states of swimming |
 
 **His items**, each on the first button:
 
@@ -2480,6 +2479,29 @@ from 0 to 3 here (`0x00537B48`), for the levels 2 to 5 of the item 0, and is 4 f
 
 How it was compared: `link_sword` runs each state from its start to its end on Link's own machine, in his house, with his effects made from a made-up file that has their names; `link_sword_blast` and `link_sword_told` run the blast. Not
 checked: how it looks and sounds.
+
+### Swimming
+
+Kind 8 (`src/game/player/action_swim.cpp`), 2,508 bytes, and the ball that looks for an edge (`0x00377288`, 116). Walking into deep water asks for SwimWait when he has the flippers, and for DamageDrown without them
+(`0x002D55E8`). "Deep water" here is ground with 0x80 in the flags at his +0x604's +0x328 and the kind 0xC at +0x33C.
+
+| state | what he does | ends |
+|---|---|---|
+| 0x3F, SwimWait | floats, or goes as the stick says, 0.075 a step at most; the faster he goes, the faster he paddles | a stroke with the pad's bit 1 (value 2), a dive with bit 0 (value 1); on ground that is no deep water, after 15 frames, standing or walking |
+| 0x40, SwimAccel | a stroke: for 15 steps 0.0125 is added to his speed the way he faces; only then does the stick turn him again | in SwimWait from frame 29 on; a dive at any time |
+| 0x41, SwimLand | out of the water: turned to the floor he leaves by, up for 11 frames, up and forward for 10 more | from frame 21 on, once he stands: standing or walking, or SwimWait when it is deep water again |
+| 0x42, SwimDive | under the water, steered as before for its first 200 frames | with its motion, in SwimWait; out of deep water at once |
+| 0x43, SwimFlowing | a current has him: he is turned the way it goes (+0x51C), a fiftieth of what is left a step | 6 steps after the last in which one had him (+0x529) |
+
+- **Out of the water.** A ball 0.4 wide is sent half a unit ahead of him, and from there a tenth down. Where water meets a floor he can climb onto, the wall between them is marked: ground 0x13 ("Jump"), kind 2. In SwimWait the stick must be
+  pushed further than 0.8, and the ball must meet something for ten steps: such a wall in the first, anything in the others (+0x70 counts, and is not set back by a step that meets nothing). A stroke's first 5 frames take him out at once.
+  Unlike the ball of a leap ("Off a ledge") this one passes over a marked wall that faces the way he goes.
+- **After a dash** (from DashShot, 0x45) a stroke pushes him 1.4 times as hard, and the stick does not turn him in it at all.
+- **The current** (`0x002915C0`, 264 bytes, not ported) is one thing's doing (`0x001C9098`, 1,284, at `0x001C9584`; what it is, not looked at). It asks for SwimFlowing in most states, but not in a dive nor without hearts, and gives him the
+  way it goes at every step from then on.
+
+How it was compared: `link_swim` has him walk into the pool of the water dungeon's first room, swim, dive and leave it on both sides, and runs each state's frame alone with every number it looks at put: also against the room's walls, which are no way out, and at a ledge of
+the field before Link's house, marked as the walls round the water are but of kind 4. Not checked: how it looks and sounds.
 
 ### What stands elsewhere
 

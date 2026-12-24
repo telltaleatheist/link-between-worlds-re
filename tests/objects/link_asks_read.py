@@ -10,7 +10,7 @@ floats their bits.
   frames n      his frame, n times, as the world runs an actor's: 0x0014DDEC, which keeps his last place, then 0x001DE420
   spawn v       what the actors asked for from here on get: none (0) or one (1); each is said, and none is made
   hurts v       what hurts him from here on is so much (0x0052E7D8, not ported: until then both sides stop there); it is said
-  set k v ..    a number of the action of the sword (while it is his), of his things or of his machine's: PUTS
+  set k v ..    a number of the action of the sword or of swimming (while it is his), of his things or of his machine's: PUTS
   ask what ..   one of the game's answers by itself, with what its callers give it: `_asked` says which function each is
 
 'frames' and 'ask' compare what link_made_read.py does, with what was answered, in order; his state, his place and his speed. 'frames' adds what
@@ -34,7 +34,7 @@ STOPS = (
     0x00147DBC, 0x00148354, 0x00148724, 0x001DD3A0, 0x001E5FC4, 0x001E6778, 0x0029218C, 0x002C1658, 0x004D80EC, 0x004E2880,
     0x00510288, 0x00510388, 0x0052E2B8, 0x0052E7D8, 0x0053F2D4, 0x005416A0, 0x00556068, 0x00361FA4, 0x00361B04, 0x00361BEC, 0x00362198)
 KINDS = (
-    0x00347950, 0x00366FC8, 0x002DD468, 0x002D6F2C, 0x003782D4, 0x0038EFE8, 0x002DCA80, 0x00379068, 0x0028F108, 0x002DBAF4,
+    0x00347950, 0x00366FC8, 0x002D6F2C, 0x003782D4, 0x0038EFE8, 0x002DCA80, 0x00379068, 0x0028F108, 0x002DBAF4,
     0x0038DF24, 0x002567B0, 0x00365C84)
 HURT = 0x0052E7D8
 NUMBERS = 0x005E3350   # run as the game starts: the numbers his actions share, 0x00711D50 to 0x00711D54 among them
@@ -44,7 +44,10 @@ EFFECTS, SWINGS = 0x0070A518, 0x34 + 8 * 4 + 4   # the effects' holder, and in i
 PUTS = {'falls': ('a', 0x155, 1), 'soft': ('a', 0x156, 1), 'turns': ('a', 0x158, 1), 'still': ('a', 0x160, 4), 'pushx': ('a', 0x180, 4), 'pushy': ('a', 0x184, 4),
         'pushz': ('a', 0x188, 4), 'held': ('a', 0x17C, 4), 'stands': ('a', 0x1BC, 4), 'began': ('a', 0x1C8, 4), 'row': ('a', 0x74, 1), 'over': ('a', 0x148, 4),
         'cuts': ('a', 0x15C, 4), 'level': ('p', 0x40C + 0x28, 4), 'spin': ('p', 0x40C + 0x28 + 4 * 0x2C, 4), 'since': ('m', 0xA4, 4), 'age': ('m', 0x44, 4),
-        'taken': ('g', 0x168, 1), 'swingid': ('a', 0x190, 4), 'spinid': ('a', 0x198, 4), 'chargeid': ('a', 0x1A0, 4), 'chargedid': ('a', 0x1A8, 4)}
+        'taken': ('g', 0x168, 1), 'swingid': ('a', 0x190, 4), 'spinid': ('a', 0x198, 4), 'chargeid': ('a', 0x1A0, 4), 'chargedid': ('a', 0x1A8, 4),
+        'edge': ('w', 0x70, 4), 'stroke': ('w', 0x74, 4), 'dashed': ('w', 0x78, 1), 'afloat': ('m', 0xA8, 4), 'flows': ('g', 0x529, 1),
+        'flowx': ('g', 0x51C, 4), 'flowy': ('g', 0x520, 4), 'flowz': ('g', 0x524, 4)}
+ACTIONS = {'a': SWORD, 'w': 0x006DD7E0}   # a number of the sword's action, or of the one of swimming
 AT = arm_original.HEAP + 0x3BF000   # past link_step_read.py's
 BLASTED = 0x750   # how much of an actor a blast looks at
 NAME, TEXT, THING = AT, AT + 8, AT + 0x100   # a sead::SafeString and its text, and what else is asked about
@@ -294,14 +297,15 @@ class LinkAsksOps:
                 put(sound + 0x58, 0)
             run(0x004EB5E8, sound)
             put(sound + 0x58, him)
-        elif what == 'act':   # the frame of the sword's action alone, as if nothing else ran
+        elif what == 'act':   # the frame of his action alone, as if nothing else ran
             machine = u(him + 0x614)
             action = u(machine + 0x48)
             run(u(u(action) + 0x14), action, struct.unpack('<h', o.o.read(machine + 0x42, 2))[0] & 0xFFFFFFFF, x(0))
-        elif what == 'enters':   # the start of a state of the same action, alone
+        elif what == 'enters':   # the start of a state of the action he has, alone; and as if from another state and kind
             action, state = u(u(him + 0x614) + 0x48), u(him + 0x614) + 0x42
+            own = {at: kind for kind, at in ((2, ACTIONS['a']), (8, ACTIONS['w']))}[u(action)]
             o.o.write(THING, bytes(0x40))
-            o.o.write(THING, bytes(o.o.read(state, 2)) + struct.pack('<H2B', x(0), 2, 2))
+            o.o.write(THING, (struct.pack('<H', x(1)) if len(w) > 1 else bytes(o.o.read(state, 2))) + struct.pack('<H2B', x(0), x(2) if len(w) > 2 else own, own))
             run(u(u(action) + 0x10), action, THING)
         elif what == 'numbered':   # a sound of his by its number in the archive
             run(0x00150C80, him, x(0), 0)
@@ -368,9 +372,9 @@ class LinkAsksOps:
         if verb == 'set':
             for name, v in zip(w[::2], w[1::2]):
                 part, at, size = PUTS[name]
-                if part == 'a' and u(u(u(him + 0x614) + 0x48)) != SWORD:
+                if part in ACTIONS and u(u(u(him + 0x614) + 0x48)) != ACTIONS[part]:
                     continue
-                base = {'p': him, 'm': u(him + 0x614), 'g': u(him + 0x604), 'a': u(u(him + 0x614) + 0x48)}[part]
+                base = {'p': him, 'm': u(him + 0x614), 'g': u(him + 0x604)}.get(part, u(u(him + 0x614) + 0x48))
                 o.o.write(base + at, struct.pack('<I', int(v, 16))[:size])
             return '-', [], False
         if verb == 'ask':

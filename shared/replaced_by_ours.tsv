@@ -969,6 +969,8 @@ address	upstream_source	left_out	ours	story
 002DA4B8	src/work7/ds3/func_002DA4B8.cpp	yes	src/game/player/action_scene.cpp	ALBW-502
 002DADA4	src/work8/lead/matched_1020/002DADA4_replace_flags_1128.c	yes	src/game/player/action_door.cpp	ALBW-245
 002DAE04	src/work8/audit_reloc/fix/src/002DAE04.cpp	yes	src/game/player/action_door.cpp	ALBW-245
+002DD468	src/work7/gpt17/func_002DD468.cpp	yes	src/game/player/action_swim.cpp	ALBW-528
+002DD494	src/work7/gpt17/func_002DD494.cpp	yes	src/game/player/action_swim.cpp	ALBW-528
 002DE970	src/work8/lead/matched_1020/002DE970_replace_pragma1126.c	yes	src/game/player/action_talk.cpp	ALBW-244
 002DE9CC	src/work8/sol1/002DE9CC.cpp	yes	src/game/sound/sound_pause.cpp	ALBW-341
 002DEA2C	src/work8/lead/matched_1020/002DEA2C.cpp	yes	src/game/sound/sound_pause.cpp	ALBW-341

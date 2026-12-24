@@ -32,6 +32,7 @@
 #include "game/player/action_scene.h"
 #include "game/player/action_stage.h"
 #include "game/player/action_sword.h"
+#include "game/player/action_swim.h"
 #include "game/player/action_talk.h"
 #include "game/player/action_wait.h"
 #include "game/player/effect_slots.h"
@@ -62,7 +63,7 @@ using albw::Object70BB18Entry;
 // The actions, one alternative per kind (the empty one only before the machine's constructor builds the first).
 using ActionSlot = std::variant<std::monostate, WaitAction, StandInAction<1>, SwordAction, ShieldAction,
                                 FireRodAction, BowAction, StandInAction<6>, StandInAction<7>,
-                                StandInAction<8>, StandInAction<9>, BoomerangAction, StandInAction<11>,
+                                SwimAction, StandInAction<9>, BoomerangAction, StandInAction<11>,
                                 SandRodAction, IceRodAction, StageAction, StandInAction<15>,
                                 StandInAction<16>, StandInAction<17>, DoorAction, StandInAction<19>,
                                 SceneAction, TalkAction, StandInAction<22>, StandInAction<23>,

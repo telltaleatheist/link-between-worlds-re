@@ -1847,12 +1847,16 @@ void BallShape::updateBox() {}
 void CylinderShape::updateBox() {}
 CollisionTarget::~CollisionTarget() {}
 
-// The sword's kind here is only told of, as those that are not ported are: startup_cli tries it whole.
+// The kinds of the sword and of swimming here are only told of, as those that are not ported are: startup_cli tries them whole.
 namespace player {
 SwordAction::SwordAction(Player* player_, StateMachine* machine_) : StateAction(player_, machine_), sword(nullptr) { g_standInLog->built(0x0032079C); }
 SwordAction::~SwordAction() { g_standInLog->left(0x003209BC); }
 void SwordAction::enter(const StateChange& change) { g_standInLog->entered(0x0031E54C, change); }
 void SwordAction::frame(int16_t state, uint32_t flag) { g_standInLog->framed(0x0031F000, state, flag); }
+SwimAction::SwimAction(Player* player_, StateMachine* machine_) : StateAction(player_, machine_) { g_standInLog->built(0x002DD468); }
+SwimAction::~SwimAction() { g_standInLog->left(0x002DD494); }
+void SwimAction::enter(const StateChange& change) { g_standInLog->entered(0x002DCAE4, change); }
+void SwimAction::frame(int16_t state, uint32_t flag) { g_standInLog->framed(0x002DCC3C, state, flag); }
 }  // namespace player
 bool CollisionTarget::touchedBy(float*, CollisionQuery&) { return false; }
 bool CollisionTarget::meets(LineAnswer*, const CollisionQuery&) const { return false; }

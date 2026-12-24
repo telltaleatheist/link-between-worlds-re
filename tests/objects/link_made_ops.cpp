@@ -275,7 +275,7 @@ void sword(BlockImage& img, const Writer& w, const SwordAction& s) {
     w.f32(0x1C8, s.m1C8);
 }
 
-// The action of the state he is in, in its block: what every kind has, and what kinds 0, 2, 14 and 20 have of their own.
+// The action of the state he is in, in its block: what every kind has, and what kinds 0, 2, 8, 14 and 20 have of their own.
 void action(BlockImage& img, const StateMachine& m, const Player& p) {
     const Writer w = cleared(img.block(m.slot), 0x1CC);
     constexpr uint32_t kTables[25] = {0x006E3098, 0x006E4984, 0x006E0754, 0x006E30C8, 0x006E49B4, 0x006DA434, 0x006E3038, 0x006E4A14, 0x006DD7E0, 0x006DD6F0, 0x006E6D18, 0x006E58E0, 0x006E49E4,
@@ -373,6 +373,10 @@ void action(BlockImage& img, const StateMachine& m, const Player& p) {
         w.u8(0x12C, s.m12C);
     } else if (const auto* const cuts = std::get_if<SwordAction>(m.slot)) {
         sword(img, w, *cuts);
+    } else if (const auto* const swims = std::get_if<SwimAction>(m.slot)) {
+        w.u32(0x70, uint32_t(swims->m70));
+        w.u32(0x74, uint32_t(swims->m74));
+        w.u8(0x78, swims->m78);
     }
 }
 

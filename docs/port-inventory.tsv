@@ -8831,10 +8831,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002DC598	1256	unmatched		player	sandwich: 7 unlabelled between 002DB3E0 and 002DCAE4						
 002DCA80	96	unmatched		player	sandwich: 7 unlabelled between 002DB3E0 and 002DCAE4						
 002DCAE0	4	honest	src/work8/audit_reloc/fix/src/002DCAE0.cpp	player	sandwich: 7 unlabelled between 002DB3E0 and 002DCAE4				free		
-002DCAE4	344	unmatched		player	vtable: 1 labelled in its table(s) agree						
-002DCC3C	2092	unmatched		player	string: SE_PL_SWIM_WAVE (1)						
-002DD468	44	honest	src/work7/gpt17/func_002DD468.cpp	unknown	no evidence				layout		
-002DD494	28	honest	src/work7/gpt17/func_002DD494.cpp	unknown	no evidence				layout		
+002DCAE4	344	unmatched		player	vtable: 1 labelled in its table(s) agree	src/game/player/action_swim.cpp albw::player::SwimAction::enter	link_swim				
+002DCC3C	2092	unmatched		player	string: SE_PL_SWIM_WAVE (1)	src/game/player/action_swim.cpp albw::player::SwimAction::frame	link_swim				
+002DD468	44	honest	src/work7/gpt17/func_002DD468.cpp	unknown	no evidence	src/game/player/action_swim.cpp albw::player::SwimAction::SwimAction	link_swim		layout		
+002DD494	28	honest	src/work7/gpt17/func_002DD494.cpp	unknown	no evidence	src/game/player/action_swim.cpp albw::player::SwimAction::~SwimAction	link_swim		layout		
 002DD4B0	256	unmatched		unknown	no evidence	src/game/player/action_talk.cpp albw::player::TalkAction::playAnim	link_talk_enter,link_talk_flow				
 002DD5B0	836	unmatched		unknown	no evidence	src/game/player/action_talk.cpp albw::player::TalkAction::enter	link_talk_enter				
 002DD8F4	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2		free		
@@ -11040,7 +11040,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00376DF8	676	unmatched		unknown	no evidence	src/game/player/link_leap.cpp albw::player::LeapProbe::goes	link_leap_field,link_leap_pool				
 0037709C	388	unmatched		unknown	no evidence	src/game/player/link_leap.cpp albw::player::LeapProbe::counts	link_leap_counts				
 00377220	104	unmatched		unknown	no evidence	src/game/player/link_leap.cpp albw::player::LeapProbe::begin	link_leap_counts,link_leap_field				
-00377288	116	unmatched		unknown	no evidence						
+00377288	116	unmatched		unknown	no evidence	src/game/player/link_leap.cpp albw::player::LeapProbe::beginFacing	link_swim				
 003772FC	12	honest	src/work5/templater/gen/func_003772FC.cpp	unknown	no evidence	src/game/player/player_door.cpp albw::player::StateMachine::arrive	link_door_places		free		
 00377308	76	honest	src/work7/ds4/f_377308.cpp	unknown	no evidence	src/game/player/player_door.cpp albw::player::StateMachine::countHeartsGone	link_asks_each,link_asks_walks,link_safe_ground		layout		
 00377354	16	honest	src/work7/gpt18/func_00377354.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::StateMachine	link_machine_build		free		

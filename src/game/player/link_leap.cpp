@@ -47,6 +47,13 @@ void LeapProbe::begin(uint32_t number_, float radius_, bool edgesOnly_, bool not
     facing = 0;
 }
 
+// 0x00377288
+void LeapProbe::beginFacing(uint32_t way_) {
+    begin(0, 0.0f, false, false);
+    way = way_;
+    facing = 1;
+}
+
 // 0x0037709C
 int32_t LeapProbe::counts(const LineAnswer* answer) {
     const uint32_t type = answer->type();

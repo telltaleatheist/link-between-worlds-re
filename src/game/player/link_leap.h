@@ -21,6 +21,8 @@ public:
 
     // 0x00377220: `number` is whose it is.
     void begin(uint32_t number, float radius_, bool edgesOnly_, bool notWalls_);
+    // 0x00377288: one for which an edge marked "Jump" that faces the way `way_` doesn't count.
+    void beginFacing(uint32_t way_);
     // 0x00376DF8: the ball goes from one place to the other, two of its radii at a time. Whether something that counts moved it.
     bool goes(const float from[3], const float to[3]);
     // +0x00 (0x0037709C): whether what the ball meets counts. The edges marked for leaping ("Jump") do, as does what is not flat.

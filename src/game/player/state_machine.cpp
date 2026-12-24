@@ -127,7 +127,6 @@ void StandInAction<Kind>::hit() {
 template class StandInAction<1>;
 template class StandInAction<6>;
 template class StandInAction<7>;
-template class StandInAction<8>;
 template class StandInAction<9>;
 template class StandInAction<11>;
 template class StandInAction<15>;
