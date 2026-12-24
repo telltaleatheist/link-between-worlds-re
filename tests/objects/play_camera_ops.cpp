@@ -116,7 +116,11 @@ void words(const Writer& w, uint32_t off, const uint32_t* v, uint32_t n) {
 }
 
 uint32_t rowAddress(const CameraRow* r) {
-    return !r ? 0 : kValues + (r == &gValues.now ? 0x10 : r == &gValues.flatOwn ? 0x538 : r == &gValues.flat ? 0x560 : 0x588);
+    const CameraValues* const made = CameraValues::sInstance;   // the game's own, or the test's
+    const bool own = made && made != &gValues && (r == &made->now || r == &made->flatOwn || r == &made->flat || r == &made->flatField);
+    const CameraValues& v = own ? *made : gValues;
+    const uint32_t at = own ? a3(made) : kValues;
+    return !r ? 0 : at + (r == &v.now ? 0x10 : r == &v.flatOwn ? 0x538 : r == &v.flat ? 0x560 : 0x588);
 }
 
 void projection(const Writer& w, const albw::display::PerspectiveProjection& p, uint32_t vtable) {

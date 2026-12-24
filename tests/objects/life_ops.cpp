@@ -459,7 +459,7 @@ void world(BlockImage& img, const World& m, bool whole) {
     t.u32(0x50, profileWord(m.m3DBDC));
     t.u32(0x54, m.m3DBE0);
     t.u32(0x58, a3(m.placeFlags));
-    t.u32(0x5C, m.m3DBE8);
+    t.u32(0x5C, a3(m.stageShared));
     t.u32(0x60, m.m3DBEC);
     if (m.begin) {
         const Writer table = img.block(m.begin);
@@ -468,6 +468,13 @@ void world(BlockImage& img, const World& m, bool whole) {
             if (m.begin[i])
                 actor(img, m.begin[i]);
         }
+    }
+    if (m.stageShared) {
+        const Writer s = img.block(m.stageShared);
+        for (uint32_t i = 0; i < 4; ++i)
+            s.u32(4 * i, m.stageShared->m00[i]);
+        s.u32(0x10, m.stageShared->number);
+        s.u32(0x14, m.stageShared->m14);   // and nothing past it
     }
     if (m.placeFlags) {
         const Writer g = img.block(m.placeFlags);

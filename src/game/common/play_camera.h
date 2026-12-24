@@ -54,6 +54,10 @@ struct CameraValues {
     // through null.
     CameraValues(sead::Heap* disposerHeap, uint32_t address3ds);
 
+    // 0x003280C4 (world_stage.cpp), as a stage is made ready: `now` is the row of the room the world is in. FIX (A): with no
+    // object, no world or no row for the room the original reads through null.
+    static void takeStage(CameraValues* self);
+
     sead::SingletonDisposer<CameraValues> singletonDisposer;   // +0x00 (vtable 0x006EF7CC)
     CameraRow now;         // +0x10: the stage's
     sead::ObjArray<CameraRow> rows[0x40];   // +0x38: by the kind of place and the room's number

@@ -95,7 +95,7 @@ def request_cases(case):
     # the change to its end: the old task goes once the screen is covered, and only then the new one is made, and uncovered
     case(READY + ['pqfollow', 'pqask 1 2 5 0'] + ['pqstep'] * 40 + ['pqnew'] + ['pqstep'] * 60)
     for fade in (0, 5):
-        case(READY + ['pqask 5 2 %x 0' % fade] + ['pqstep'] * 50, 'notported@518ccc')
+        case(READY + ['pqask 5 2 %x 0' % fade] + ['pqstep'] * 50, 'notported@1dcd9c')
     # the three places kept, and what is remembered of the stages
     for to in ('3c', '24', '30'):
         ops = READY + ['pqstates 3 2 0 5']

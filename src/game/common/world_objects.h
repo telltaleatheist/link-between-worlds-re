@@ -409,6 +409,8 @@ struct Object0070C8E0 {
     // 0x004AB5F8: the kind's state given back: its stages', the floors visited, its course (MapKind::dropCourse) and each list of
     // place flags. The current kind stays the current one.
     void dropKind();
+    // 0x004AD918 (world_stage.cpp): the demos' model file let go, what a dungeon's place flags hold cleared, and no stage.
+    void dropStage();
     // 0x0027A4DC: the kind's extra model file loaded: vr_Omote for Hyrule (0), vr_Ura for Lorule (1), the audience for the
     // battles (0x18 to 0x1A), none for another.
     static void loadKindModel(int32_t kind);

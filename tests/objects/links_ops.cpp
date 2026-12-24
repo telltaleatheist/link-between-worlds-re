@@ -639,7 +639,7 @@ void linksImage(BlockImage& img) {
     const void* const words[] = {s->pool40, s->groups, s->materials, s->options, s->lights, s->m24};
     for (uint32_t i = 0; i < 6; ++i)
         w.u32(4 * i, a3(words[i]));
-    w.u32(0x18, s->m28);
+    w.u32(0x18, 0x006E36FC);
     w.u32(0x1C, a3(s->common));
     w.u32(0x20, a3(s->pool48));
     w.u32(0x24, a3(s->materialsByNumber));

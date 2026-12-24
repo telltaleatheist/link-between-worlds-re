@@ -123,6 +123,8 @@ public:
     // both planes given their colors, the first two of the scene's third list. FIX (A): with no singleton the original
     // reads +0x150 through null.
     static void step(ShadowShapes* self);
+    // 0x001B966C, as a stage is dropped: the shapes past the first five, which are a stage's own, forgotten.
+    void dropStage() { shapes[5] = shapes[6] = shapes[7] = nullptr; }
 
     sead::SingletonDisposer<ShadowShapes> singletonDisposer;   // +0x000 (vtable 0x006EF64C)
     BchModel* shapes[8] = {};                                   // +0x010: the first five set

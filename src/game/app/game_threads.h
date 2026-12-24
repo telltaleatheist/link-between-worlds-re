@@ -45,7 +45,7 @@ public:
     uint8_t waiting = 0;      // +0x8E: waiting on +0xA8
     uint8_t waitAfterWork = 0;   // +0x8F
     sead::TListNode<GameThread> node90{this};   // +0x90: its place in 0x007125B0's list at +0x10
-    sead::ListNode node98;    // +0x98: in its list at +0x20
+    sead::TListNode<GameThread> node98{this};   // +0x98: in its list at +0x20
     nn::os::LightEvent eventA0;   // +0xA0: what a parked thread waits on
     nn::os::LightEvent eventA8;   // +0xA8: what a thread waits on after its work
 };

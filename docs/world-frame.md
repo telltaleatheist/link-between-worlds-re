@@ -266,11 +266,26 @@ ready, then makes the task of the stage under itself. In order:
 
 Nothing in it waits for a later frame: each file is there when its read returns.
 
-**A stage made ready** (`0x00518C54`, `0x004EE8DC`): the memory for the stage, then Link's models, the stage's archive, its light, the camera areas, the
-stage itself (`0x004ABA98`, ported: docs/stages.md, "A place comes into being, ported"), Link put at his door (`0x001DB8D8`), the camera put on him, a cutscene if one starts here, the menus and the sound.
+**A stage made ready** (`0x00518C54`, `0x004EE8DC`; `world_stage.cpp`). The task's prepare first cuts the resource root's memory for the stages' files
+(`0x001E18A8`): two halves "Res:Stage0" and "Res:Stage1" and 0x50000 bytes for what comes and goes, for a field that is walked between, else one heap,
+"Res:StageHead", for both. Each time the other half becomes the current one. Then, in this order:
+
+1. +0x60 is set. The place asked for (+0x48) becomes the current one, if there is one.
+2. The stage's own memory, out of all that is left in the task's heap: two halves, "TaskStage0" and "TaskStage1", or one, "TaskStage01". The first is the current heap
+   for all that follows, and +0x6A is 0.
+3. Whether the fissures are open (docs/collision.md, "That byte is the fissures").
+4. Link's models for the stage (`0x001DCD9C`), the stage's archive as record 4, its light (`0x0027170C`), the battle against a Shadow Link if there is a StreetPass's part
+   (`0x004C65B8`), the block the stage's actors share (`0x004C457C`, 0x18 bytes), the camera areas emptied, and the stage's camera values taken (`0x003280C4`).
+5. The stage itself (`0x004ABA98`: docs/stages.md, "A place comes into being, ported"), then Link put at his door (`0x001DB8D8`), the camera put on him (`0x004ED2F4`), and the Shadow Link put there (`0x004C6838`).
+6. In kinds 8 and 0x26 a cutscene (`0x004B1A6C`, `0x004B0A0C`). The camera's pitch set back, the menus (`0x00519594`), and in room 8 of kind 8 the save kept
+   (`0x004C40E8`).
+7. The effects' and sounds' links run from here on (`0x004C8DE8`), and the sound is told (`0x004E9C00`).
+8. Two places are told apart by number. In room 0x2A of kind 0 the bottom screen is cleared to a color each frame instead of drawn, and in room 9 of kind 5 the two planes the shadows are
+   drawn with are left out.
+
 At the end +0x60 is cleared and +0x65 set, and the next calc runs the world.
 
-**Then the enters**: the scene's `0x001E3134`, the kind's `0x0014B0C0` and the stage's `0x00518C2C`. The last starts the room's music.
+**Then the enters**: the scene's `0x001E3134`, the kind's `0x0014B0C0` and the stage's `0x00518C2C`. The last clears the engine's +0x24 and starts the room's music.
 
 **The camera's object** is 0x100 bytes. Its constructor `0x004ED898` makes the view and puts its handle at +0x18. The scene makes it once. Each kind
 (`0x004ED394`), each stage (`0x004ED2F4`) and each step over (`0x004ED4B0`) only sets it back or places it. Until it is made `0x00708998` holds 0. The
@@ -304,8 +319,14 @@ go of the two eyes' views (`0x0012F62C`, docs/startup-world.md), which the tests
 
 W3, in `src/game/common/world_kind.cpp`, with the kind's parts in `map_course.cpp`, `effect_holder.cpp` and `msg_mgr.cpp`: a kind made ready and dropped, the task's prepare, enter and exit
 (`0x0014B0D0`, `0x0014B0C0`, `0x0014B08C`) and the maker of the stage's task (`0x00688770`). `KindParts` names what is not ported: the menus (`0x0051A350`,
-`0x00518D08`), the actors' end (`0x004C45C4`), what Link holds (`0x002D455C`) and the stage's task (`0x00518CCC`). The sound's three
+`0x00518D08`) and what Link holds (`0x002D455C`). The actors' end (`0x004C45C4`) and the stage's task (`0x00518CCC`) are W4's. The sound's three
 (`0x004EA08C`, `0x004E985C`, `0x004E977C`) are W14's. The world calls these functions as its task of the kind is made and ended.
+
+**W4**, in `src/game/common/world_stage.cpp`: the task "TaskStage" (`0x00518CCC`) with its prepare, enter, calc and exit, the stage made ready and dropped, and what each of the objects it goes through does
+for it. `ArrivalParts` names what it calls that is not ported, each a stop: Link's models (`0x001DCD9C`), the menus' two (`0x00519594`, `0x0051C900`), the cutscene's three
+(`0x004B1A6C`, `0x004B0A0C`, `0x00122DC0`), the Shadow Link's three (`0x004C65B8`, `0x004C6838`, `0x004C77C8`), the save kept (`0x004C40E8`) and a thread's end (`0x0025D4F4`). It names five that are ported too, for the tests to note
+when they come: the stage itself, Link put at his door and the sound's three. Tests: `world_stage`, `world_stage_fields`, `world_stage_made`, `world_stage_alone`, `world_stage_stops` and `world_stage_gone` (`tests/differential/test_world_stage.py`,
+`tests/objects/world_stage_read.py`): at each of the sixteen both sides note how everything these functions write stands at that moment, so the order of the rest is compared too.
 
 W15, in `src/game/player/link_models.cpp`: Link's models and motions, made with the world, and what a new kind of place asks of the player (`0x005183A4`). docs/link-models.md has what each table holds and
 when each file is read. The items' models and a stage's own motions are read by W4's `0x001DCD9C`, which isn't ported.
@@ -315,7 +336,7 @@ its first part. It took five functions that the list below leaves out or gives t
 of a stage's environment (`0x00387E0C`, `0x00387D10`). `0x00270E38`, which gives an area its lights, came after it (docs/lighting-setup.md, "An area's lights").
 
 **W17**, in `src/game/common/place_request.cpp` ("Asking for another place", below), with the stage's and its rooms' destructors in `stage_object.cpp`. `PlaceParts` names what it calls that the tests answer: the two calls that tell the
-music (`0x004EAD1C`, `0x004EB254`, W14's), the room a way in leads to made ready (`0x002769DC`) and its light (`0x002724E0`), which are ported, and one that is not: where the camera is when Link is flat (`0x0034F08C`). The new stage's task is a stop too (`0x00518CCC`, in `KindParts`). Whether Link may leave (`0x0053FD30`) is
+music (`0x004EAD1C`, `0x004EB254`, W14's), the room a way in leads to made ready (`0x002769DC`) and its light (`0x002724E0`), which are ported, and one that is not: where the camera is when Link is flat (`0x0034F08C`). The new stage's task (`0x00518CCC`) is made through `KindParts`. Whether Link may leave (`0x0053FD30`) is
 asked of Link's machine (`StateMachine::check53FD30`). Tests: `place_request`, `place_request_walk`, `place_request_maps` and `place_request_down` (`tests/differential/test_place_request.py`, `tests/objects/place_request.py`).
 
 **Into the next room** (the section of that name): `askRoom` and `askFlatRoom` in `place_request.cpp`, the rooms in `stage_object.cpp`, the collision's list in `collision_mgr.cpp`, the light in `src/game/graphics/place_light.cpp` and the
@@ -429,7 +450,7 @@ The task being replaced runs its exit, then its memory goes, and with it every o
 **The stage** (`0x00518BCC`, `0x004EFCE8`). Ran, when the room behind the file select changed:
 
 1. +0x60 is set, so the world's step stops.
-2. The shadows, then the running effect and sound links.
+2. Three of the shadows' shapes are forgotten, then the running effect and sound links stop.
 3. The lights.
 4. The list that counts down is emptied.
 5. **Everything alive**, each with its own destructor (`0x004C5AF0`).
@@ -437,8 +458,9 @@ The task being replaced runs its exit, then its memory goes, and with it every o
    The stage object itself goes later, with its memory (below).
 7. The events: those that go with the stage are dropped from both queues and the current one is ended if it is one of them; then the next one starts (`0x004CD4D4`).
 8. The sound, the menus, and a cutscene if there is one.
-9. Something about the models' loading (`0x0026110C`), not read closely.
+9. Every kind of actor whose models came with the stage forgets them (`0x0026110C`): the files' memory goes with the stage's.
 10. The stage's memory is forgotten (+0x6C, +0x70), all effects stop, and three switches of the picture go back.
+11. Every thread in the list at `0x007125B0` +0x20 is ended (`0x001E252C`), the engine's +0x24 is 1 until the next stage's enter, and the screens are cleared to a color each frame (`0x0014A998`).
 
 **The stage object's own end** (`0x0027735C`) comes as the memory it is in is emptied, or its heap goes. It clears +0x3C of `0x0070C8E0`, then its 64 rooms go, the last first (`0x0016F13C`). A room leaves the collision's list at +0xBF3C if it is in it, and
 does nothing else: the blocks it holds lie in the same memory. **What still points to it after that:** `0x0070C8E0`'s +0x38, and each camera area's room. So nothing may ask for the stage before the next one is there, on the 3DS as here. The collision's object is the scene's, and outlives every stage.
@@ -538,7 +560,7 @@ In porting order. Where "ran" is less than "bytes", the rest is reached only by 
 | W1 (ported) | The world object, the scene that makes it, and the holders it makes | 5,500 | 34 | 5,416 | the place the rest of the game stands on | the scene's prepare with the other makers answered: every object made compared; its enter and exit | the start-up's stories |
 | W2 (ported) | What is read once: each stage's camera values, the effects' and sounds' links, the race object | 3,332 | 12 | 3,128 | cameras framed as each place wants; actions find their effects and sounds | the makers called on the player's files, the tables compared | W1, M1, M2 |
 | W3 (ported) | A kind of place made ready and dropped: its memory, messages, effects | 5,412 | 31 | 4,368 | a dungeon, a field or a house brings its own text and effects | `0x004EECD4` for every kind with a course, then `0x004EE5AC`; the objects compared after each | W1, W5, L9 |
-| W4 | A stage made ready and dropped | 3,044 | 19 | 3,044 | you arrive somewhere, and it is cleared away when you leave | `0x004EE8DC` on a stage of each kind, one block of memory and two, then `0x00518BCC`; the calls' order and the objects compared | W1, W5, W8, W14, W15, L8, L10 |
+| W4 (ported) | A stage made ready and dropped | 3,044 | 19 | 3,044 | you arrive somewhere, and it is cleared away when you leave | `0x004EE8DC` on a stage of each kind, one block of memory and two, then `0x00518BCC`; the calls' order and the objects compared | W1, W5, W8, W14, W15, L8, L10 |
 | W5 | The place's light made ready and dropped | 7,058 | 21 | 7,050 | light, fog and color are right the moment you arrive | `0x0027170C` over the player's environments, after K4's set-up | K4, L6 |
 | W6 (ported) | The world's step, and the events' queue in it | 3,040 | 19 | 2,936 | everything in a place moves, in the original's order; scenes and doors wait their turn | the step with made-up events in both queues and the actors answered; the flags +0x60, +0x65 to +0x68 each way | W1 |
 | W7 (ported) | The event that brings Link into a place, or over into the next stage | 3,220 | 17 | 1,464 | the short walk in, and the glide when you cross an edge | the event run from its start to its end on a made-up path | W6, W9, P2 |

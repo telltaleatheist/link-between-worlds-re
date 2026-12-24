@@ -41,6 +41,9 @@ public:
     // is there (0x0058080C).
     void unpark(GameThread* thread);
 
+    // 0x001E252C, as a stage is left (world_stage.cpp): each thread of the list at +0x20 taken off and ended (0x0025D4F4).
+    void endThreads();
+
     sead::SingletonDisposer<Singleton007125B0> singletonDisposer;   // +0x00
     sead::ListImpl list10;                                          // +0x10
     int32_t nodeOffset1C = 0x90;                                    // +0x1C: where an element's node is

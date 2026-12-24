@@ -286,7 +286,7 @@ and the links and rails of made-up entries are read into a record by themselves,
 
 ### A place comes into being, ported
 
-`src/game/common/stage_made.cpp` has L10: `Object0070C8E0::makeStage` (`0x004ABA98`) and what it calls. What asks for it is not ported: `0x004EE8DC`, for a place come to through a fade, and `0x004EF7EC`, for the next field
+`src/game/common/stage_made.cpp` has L10: `Object0070C8E0::makeStage` (`0x004ABA98`) and what it calls. Two ask for it: `0x004EE8DC` (ported: docs/world-frame.md), for a place come to through a fade, and `0x004EF7EC` (not ported), for the next field
 walked into. Both give it nothing but the map's object, so what differs is what that object holds: a stage already there or not, and which half of the memory is current. The loader (`0x002761A0`, with `0x0027B7B4` and
 `0x0027AE1C`) is not ported: ours stops there (`gStageParts`).
 

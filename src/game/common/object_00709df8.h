@@ -117,6 +117,13 @@ struct Object00709DF8 {
     void prepareKind();
     // 0x004EE5AC: all of it dropped again, but for what goes with a heap ("A kind dropped").
     void dropKind();
+    // 0x004EE8DC (world_stage.cpp), for a new stage: the place asked for becomes the current one, the memory for one stage or two
+    // is cut from the current heap, and in it the stage is made with all its objects need, Link put at his door and the camera
+    // placed (docs/world-frame.md, "A stage made ready").
+    void prepareStage();
+    // 0x004EFCE8: the actors, the lights, the sound and all that knows the stage let go of it ("A stage dropped"). Its memory goes with
+    // the task's heap.
+    void dropStage();
     // 0x004EE86C: whether `to` is a place that is walked between without a load: a room of Hyrule's or Lorule's field, but for a
     // few. FIX (A): with no room the original reads through null.
     static bool walkedBetween(const Room* to);
@@ -168,7 +175,7 @@ struct Object00709DF8 {
     uint8_t m66 = 0;                        // +0x66: the world's step does nothing: set by a loading fader that covers the screen (0x003AA330)
     uint8_t m67 = 0;                        // +0x67: the files of the stage that was left are to go
     uint16_t m68 = 0;                       // +0x68: the step over into the next stage is due
-    uint16_t m6A = 0;                       // +0x6A: each actor keeps its low byte (what writes it is not traced)
+    uint16_t m6A = 0;                       // +0x6A: which half of the stage's memory the stage is in; each actor keeps its low byte
     sead::Heap* memory[2] = {};                 // +0x6C: the stage's memory, in one block or two halves
     sead::FrameHeap* captureHeap = nullptr;  // +0x74: "CaptureDungeon", made for a dungeon and a battle; nothing else is known to read it
     uint32_t m78[5] = {};                   // +0x78: the first four count steps

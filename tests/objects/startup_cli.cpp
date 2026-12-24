@@ -93,6 +93,7 @@
 #include "links_ops.h"
 #include "world_kind_ops.h"
 #include "stage_made_ops.h"
+#include "world_stage_ops.h"
 #include "link_body_ops.h"
 #include "collision_ops.h"
 #include "link_motion_ops.h"
@@ -1924,6 +1925,8 @@ int main() {
             // a kind of place made ready and dropped (tests/objects/world_kind_read.py)
         } else if (objtest::stageMadeOp(text, answer, blocks, heaps)) {
             // a place coming into being (tests/objects/stage_made.py)
+        } else if (objtest::worldStageOp(text, fw, answer, blocks, heaps)) {
+            // a stage made ready and dropped (tests/objects/world_stage_read.py)
         } else if (objtest::linkMadeOp(text, answer, blocks, heaps)) {
             // Link made (tests/objects/link_made_read.py)
         } else if (objtest::enemyMadeOp(text, answer, blocks, heaps)) {

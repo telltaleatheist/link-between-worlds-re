@@ -228,6 +228,38 @@ ArchiveRecord* ResourceRoot::makeRecord(const sead::ResourceLoadArg& arg, sead::
     return record;
 }
 
+// 0x001E18A8; the heaps' names are at 0x001E1A74 and in the table at 0x00712548.
+void ResourceRoot::openStages(bool two) {
+    using namespace sead;
+    static const char* const kStages[2] = {"Res:Stage0", "Res:Stage1"};
+    closeSlots(3);
+    openSlots(3);
+    const auto give = [](ResourceSlot& s, Heap* heap) {
+        s.heap = heap;
+        s.subHeap = heap;
+        s.archiveHeap = nullptr;
+        s.resources.ptrNum = 0;
+    };
+    if (two) {
+        ResourceSlot& left = slots[6];
+        left.heap = ExpHeap::create(0x50000, "Res:Temp", currentHeap, 1, false);
+        left.resources.ptrNum = 0;
+        if (!currentHeap)
+            originalFaults(0x001E1928, "no current heap for the stages: its vtable is read through null");
+        const uint32_t each = (currentHeap->getMaxAllocatableSize(0x80) >> 1) - 0x80;
+        for (int32_t i = 0; i < 2; ++i)
+            give(slots[4 + i], ExpHeap::create(each, kStages[i], currentHeap, 1, false));
+    } else {
+        for (int32_t i = 0; i < 2; ++i)
+            give(slots[4 + i], slot(current).heap);
+    }
+    m1FA0 = 1u - m1FA0;
+    current = static_cast<int32_t>(m1FA0 + 4u);
+    currentHeap = slot(current).heap;
+    currentResources = &slot(current).resources;
+    currentResources->ptrNum = 0;
+}
+
 // 0x001E1A88; the heaps' names are at 0x001E1D30 and 0x001E1D40.
 ArchiveRecord* ResourceRoot::readNextStage(const sead::ResourceLoadArg& arg, bool streamed) {
     using namespace sead;

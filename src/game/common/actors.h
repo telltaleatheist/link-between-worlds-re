@@ -348,6 +348,14 @@ struct PlaceFlagGroup {
     uint16_t m32 = 1;         // +0x32
 };
 
+// What a stage's actors share between them (0x18 bytes on the 3DS, no vtable; 0x004C457C makes it). None that uses it is ported.
+struct StageShared {
+    static constexpr uint32_t k3dsSize = 0x18;
+    uint32_t m00[4] = {};   // +0x00
+    uint32_t number = 0;    // +0x10: the number of the one actor that has something to itself; 0 for none
+    uint8_t m14 = 1;        // +0x14: turned round by each that asks for it
+};
+
 // 0x004AD590: a list put among those of the object at 0x0070C8E0, unless it is there or there is no room.
 void addPlaceFlags(Object0070C8E0* map, PlaceFlagList& list);
 
@@ -397,6 +405,14 @@ struct Object00706E20 {
     // 0x0052FBDC on +0x3DBBC: the first living actor whose entry's "UNQ" is `unique`, after `skip` of them; null for a
     // number of 0 or below, and when there is none.
     static Actor* findUnique(const Object00706E20* actors, int32_t unique, int32_t skip);
+
+    // These are in world_stage.cpp, as a stage is made ready and dropped.
+    // 0x004C457C: a new StageShared in the current heap. FIX (A): with no object the original writes through null.
+    static void makeStageShared(Object00706E20* self);
+    // 0x004C5AF0: every actor told to go, then those marked deleted at once, and the StageShared forgotten.
+    void dropStage();
+    // 0x004C45C4: the queue emptied, those not set up yet and those living that are gone (+0x2D7) deleted.
+    void deleteMarked();
 
     // These four are in actor_queue.cpp.
     // 0x004C43E0: the actor's model files loaded when one is not yet, then a copy of the record put last in the queue. A
@@ -459,7 +475,7 @@ struct Object00706E20 {
     const ActorProfile* m3DBDC = nullptr;   // +0x3DBDC
     uint32_t m3DBE0 = 0;                    // +0x3DBE0
     PlaceFlagGroup* placeFlags = nullptr;   // +0x3DBE4
-    uint32_t m3DBE8 = 0;                    // +0x3DBE8
+    StageShared* stageShared = nullptr;     // +0x3DBE8: in the stage's memory, so gone with it
     uint32_t m3DBEC = 0;   // +0x3DBEC: not 0, a heap is taken from the end of `massHeaps`
 
     static Object00706E20* sInstance;   // 0x00706E20

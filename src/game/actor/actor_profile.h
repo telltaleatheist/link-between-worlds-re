@@ -117,6 +117,8 @@ void loadActorModels(ActorProfile& profile, bool anyDevice, sead::Heap* heap);
 
 // 0x002610A0: the model files of every actor in `group` (the game's tables) loaded (0x0019B064).
 void loadActorGroup(int32_t group);
+// 0x0026110C: the model files of every actor in `group` forgotten by its profile (0x0019B4D4); nothing for the group 0.
+void dropActorGroup(int32_t group);
 
 }  // namespace albw
 

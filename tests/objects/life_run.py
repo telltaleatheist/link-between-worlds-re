@@ -280,6 +280,8 @@ class LifeOps:
                     self._actor(u(table + 4 * i), pieces)
         if u(world + 0x3DBE4):
             pieces.append((u(world + 0x3DBE4), bytes(o.o.read(u(world + 0x3DBE4), 0x34))))
+        if u(world + 0x3DBE8):
+            pieces.append((u(world + 0x3DBE8), bytes(o.o.read(u(world + 0x3DBE8), 0x18))))
         return pieces
 
     def _state(self, answer, whole=False):

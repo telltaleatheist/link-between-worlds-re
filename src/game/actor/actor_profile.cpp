@@ -112,4 +112,15 @@ void loadActorGroup(int32_t group) {
     static_cast<void>(nn::os::GetSystemTick() - start);
 }
 
+// 0x0026110C
+void dropActorGroup(int32_t group) {
+    if (group == 0)
+        return;
+    for (uint32_t id = 0; id < kActorIds; ++id)
+        if (gameTables().actorGroups[id] == group)   // 0x002E0168
+            if (ActorProfile* const p = actorProfile(id))
+                for (sead::LoadedResource*& model : p->models)
+                    model = nullptr;
+}
+
 }  // namespace albw

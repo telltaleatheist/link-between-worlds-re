@@ -41,6 +41,7 @@ namespace {
 using World = albw::Object00709DF8;
 
 int32_t gLeft;   // the answers left
+albw::KindParts gOwn;   // the game's own
 std::string gLog;
 albw::player::Player& gPart14 = *::new albw::player::Player;   // never taken out: his end tells the sound system
 MadeMachine gPart614;
@@ -117,6 +118,7 @@ void begin() {
     gPart14.part40C.m00 = &gPart14;
     albw::Object00711010::sInstance->m14 = &gPart14;
     gLeft = INT32_MAX;
+    gOwn = albw::gKindParts;
     albw::gKindParts = kAnswers;
     albw::gWorldParts.prepareCourse = [](albw::TaskCourse& t) { albw::prepareCourse(t); };
     albw::gWorldParts.enterCourse = [](albw::TaskCourse&) { albw::enterCourse(); };
@@ -258,6 +260,13 @@ albw::Room roomOf(uint32_t kind, uint32_t number, uint32_t m08 = 0, uint32_t m0A
 
 }  // namespace
 
+void noteKind(const std::string& text) { note(text); }
+
+void makeRealStages() {
+    albw::gKindParts.makeTaskStage = gOwn.makeTaskStage;
+    albw::gKindParts.dropActors = gOwn.dropActors;
+}
+
 bool worldKindOp(const std::string& text, const albw::AppFramework* framework, std::string& answer, std::string& blocks,
                  std::vector<const sead::Heap*>& heaps) {
     std::istringstream in(text);
@@ -343,6 +352,8 @@ bool worldKindOp(const std::string& text, const albw::AppFramework* framework, s
             task = albw::createTaskStage(const_cast<sead::TaskFactoryArg*>(&arg));
         }
         state(hex(a3(task)) + " ");
+    } else if (verb == "see") {
+        state();
     } else if (verb == "sleep") {
         albw::Singleton007125B0::sleepFor(int32_t(x(0)), x(1) != 0);
     } else if (verb == "left") {

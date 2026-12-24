@@ -166,7 +166,7 @@ inline void object70A500(BlockImage& img, const albw::Object70A500& o) {
     W w = img.block(&o);
     const uint32_t me = w.address();
     sound_image::disposer(w, 0x006F8070, o.singletonDisposer);
-    w.u32(0x28, o.m28);
+    w.u32(0x28, 0x006E36FC);
     w.u32(0x3C, me + 0x3C);
     w.u32(0x40, me + 0x3C);
     w.u32(0x44, uint32_t(o.list.count));

@@ -1569,8 +1569,8 @@ As Link goes from place to place the world tells the sound so, one call for each
 | the kind is dropped | `0x004E977C` `kindDropped` | the room's volumes let down over 30 frames; the heap taken back to depth 1, or to its start on the way to or from kinds 8 and 0x26 and out of the title. With the sound group 0x1A it stays as it is, unless +0x81 is set. In the room behind the file select too |
 
 `0x004EF418` decides between the two that ask: `0x004EE86C` says whether the two places belong together. `world_kind.cpp`
-calls the three about a kind. The callers of the others (`0x00518C2C`, `0x004EE8DC`, `0x004AD81C`, `0x004EF418`,
-`0x004EFCE8`) are not ported, so nothing in the game reaches those yet.
+calls the three about a kind, and `world_stage.cpp` the three about a stage (`0x00518C2C`, `0x004EE8DC`, `0x004EFCE8`).
+`0x004AD81C` calls the world's frame, `0x004EF418` the two that ask.
 
 **Whether the music goes on** (`0x00537F50`, which runs on into `0x00537F54`). The place asked for has music of its own or
 not (`0x0053900C`, "Room music" above, with its flag 1). In order:

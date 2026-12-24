@@ -123,6 +123,10 @@ public:
     void setSecondDisplayMode(uint8_t second);
     // 0x0014A980: the framework's +0x18B set to `on`.
     void setM18B(uint8_t on);
+    // 0x0014AC28: whether the bottom screen is cleared to a color each frame (bit 2 of the framework's +0x168); 0x0014A998: the same
+    // for all three pictures (bits 0 to 2).
+    void clearBottom(bool on);
+    void clearScreens(bool on);
     // 0x0014ABEC: the scene after the first (0x00688340's task) asked for with fader 0.
     void requestNextScene();
     // 0x0014AA1C: the scene of class `id` asked for, the current one (+0x28) fading out by fader `fader` of the set. Some

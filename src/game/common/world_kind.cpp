@@ -3,6 +3,7 @@
 #include "game/common/world_kind.h"
 
 #include <cstring>
+#include <new>
 
 #include "game/app/engine_singleton.h"
 #include "game/app/game_threads.h"
@@ -15,6 +16,7 @@
 #include "game/common/object_00709df8.h"
 #include "game/common/play_camera.h"
 #include "game/common/world_objects.h"
+#include "game/common/world_stage.h"
 #include "game/common/world_start.h"
 #include "game/effect/effect_holder.h"
 #include "game/graphics/asset_singleton.h"
@@ -34,11 +36,11 @@ KindParts gKindParts = {
     [](Object007142C8*) { notPorted(0x0051A350); },
     [](const Room& room) { sound::SoundSystem::kindMade(sound::SoundSystem::sInstance, room); },
     [] { sound::SoundSystem::kindEntered(sound::SoundSystem::sInstance); },
-    [](Object00706E20&) { notPorted(0x004C45C4); },
+    [](Object00706E20& actors) { actors.deleteMarked(); },
     [] { sound::SoundSystem::kindDropped(sound::SoundSystem::sInstance); },
     [](Object007142C8*) { notPorted(0x00518D08); },
     [](void*, int32_t) { notPorted(0x002D455C); },
-    [](void*, const sead::TaskFactoryArg&) -> sead::TaskBase* { notPorted(0x00518CCC); },
+    [](void* block, const sead::TaskFactoryArg& arg) -> sead::TaskBase* { return new (block) TaskStage(arg, sead::Heap::address3ds(block)); },
 };
 
 namespace {
@@ -177,7 +179,7 @@ void player::PlayerItems::dropKind() {
 void Object00706E20::dropKind() {
     sendAway(0, 0);
     gKindParts.dropActors(*this);
-    m3DBE8 = 0;
+    stageShared = nullptr;
     placeFlags = nullptr;
     for (sead::Heap** const heap : {&massUnits, &massHeaps})
         if (*heap) {
@@ -235,7 +237,7 @@ void exitCourse() {
 // 0x00688770
 void* createTaskStage(void* arg) {
     const auto* const a = static_cast<const sead::TaskFactoryArg*>(arg);
-    void* const block = sead::allocFromHeap(0xBC, a->make->heapForIndex(), 4, sizeof(sead::Task48D088));   // 0x0010CF28
+    void* const block = sead::allocFromHeap(TaskStage::k3dsSize, a->make->heapForIndex(), 4, sizeof(TaskStage));   // 0x0010CF28
     return block ? gKindParts.makeTaskStage(block, *a) : nullptr;
 }
 

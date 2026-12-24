@@ -221,6 +221,12 @@ public:
     // or room for files the original reads through null.
     static void leave(Object70A500* self);
 
+    // 0x004C8DE8 and 0x004C90CC (world_stage.cpp), as a stage is made ready and dropped: its links are stepped from here on
+    // (+0x298), or not. With `keepCounters`, which the game never asks for, the first pool's counters stand still and tell the
+    // one at +0x28; stopLinks lets them run. FIX (A): with no singleton or pool the original goes through null.
+    static void startLinks(Object70A500* self, bool keepCounters);
+    static void stopLinks(Object70A500* self);
+
     // 0x004A7528, from the render task's calc: the first pool's counters stepped when it has them (0x004A3B14). FIX (A):
     // with no singleton or no pool the original reads through null.
     static void stepCounters(Object70A500* self);
@@ -247,7 +253,9 @@ public:
     NameList* options = nullptr;           // +0x1C
     NameList* lights = nullptr;            // +0x20
     uint32_t* m24 = nullptr;               // +0x24: a 4-byte object, its vtable 0x006D2490 (none with no room)
-    uint32_t m28 = 0x006E36FC;             // +0x28: an object's vtable
+    struct Quiet final : PoolCounters::Told {
+        void added(PoolCounters::Counter&) override {}   // 0x0035971C
+    } quiet;                               // +0x28 (vtable 0x006E36FC): does nothing with what it is told
     CommonEffects* common;                 // +0x2C: left as the heap's memory was until readLinks
     Pool48* pool48 = nullptr;              // +0x30
     NameList* materialsByNumber = nullptr; // +0x34

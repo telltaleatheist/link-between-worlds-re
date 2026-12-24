@@ -46,7 +46,7 @@ PREPARE, DROP, ENTER, EXIT, PREPARE_TASK, FACTORY, MAKE_STAGE, LINK_DROP, PREPAR
 KILL, MAKE_TASK, MAKE_ARG, SLEEP, BASE_TASK, STAGE_NAME = 0x0049D774, 0x0049D4A8, 0x001031B4, 0x001E256C, 0x0048D088, 0x006A4C28
 LINKS_MODELS, MENUS, SOUND, STAGE, ENTER_SOUND, ACTORS_GONE, SOUND_GONE, MENUS_GONE, TELL694 = PARTS = (
     0x005183A4, 0x0051A350, 0x004EA08C, 0x00518CCC, 0x004E985C, 0x004C45C4, 0x004E977C, 0x00518D08, 0x002D455C)
-PORTED = (LINKS_MODELS, SOUND, ENTER_SOUND, SOUND_GONE)   # answered in this module's cases, run as they are in the others'
+PORTED = (LINKS_MODELS, SOUND, STAGE, ENTER_SOUND, ACTORS_GONE, SOUND_GONE)   # answered in this module's cases, run as they are in the others'
 STATE_CALL, LOAD = 0x0016B1D4, 0x003AE758
 LOADER, LOADER_CODE = AT + 0x20C0, AT + 0x2120   # what the loading thread is asked, after the actors' table
 FRAMEWORK, ENGINE, ROOT, SAVE, WORLD, MAP, ACTORS_PTR, LINKS, MENUS_PTR, EVENTS, MESSAGES, EFFECTS, ASSETS, RENDER, CAMERA, WAITS, BUSY = (
@@ -70,6 +70,7 @@ class WorldKindOps:
     def __init__(self, orig):
         from unicorn import UC_HOOK_CODE
         self.orig, self.left, self.log, self.after, self.course = orig, None, [], [], 0
+        self.stage_is_real = False   # the stage's task is the game's own, and the actors' end (world_stage_read.py)
         for at in PARTS + (STATE_CALL,):
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._answer, None, at, at))
 
@@ -77,6 +78,8 @@ class WorldKindOps:
         o, A = self.orig, self.orig.A
         r = [o.reg(i) for i in range(4)]
         u = o.u32
+        if self.stage_is_real and pc in (STAGE, ACTORS_GONE):
+            return None
         if self.left is None:
             return o._not_ported(uc, pc, size, user) if pc in PARTS and pc not in PORTED else None
         if pc == STATE_CALL:   # what 0x003CBCDC leaves unset: the stack's leftovers (docs/fixes.md), cleared, as ours are 0

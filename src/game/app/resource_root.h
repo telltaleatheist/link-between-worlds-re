@@ -120,6 +120,11 @@ public:
     // 0x001E1750, first in a scene's prepare: slot 1 closed and opened again, then three heaps made in it: "Res:Get",
     // "Res:PlayerItem" and "Res:LinkAnm2", each into a slot of its own.
     void openScene();
+    // 0x001E18A8, first in a stage's prepare: slot 3 closed and opened again, and from what it has free the slots of a stage: with
+    // `two`, slot 6 for what a stage that is left has in VRAM ("Res:Temp") and slots 4 and 5 for two stages, a half each
+    // ("Res:Stage0", "Res:Stage1"); else both are slot 3's own heap. The one not in use last becomes the current one. FIX (A):
+    // with no current heap the original reads through null.
+    void openStages(bool two);
     // 0x001E0AF4, once the stage that was walked out of may go: each of its files told (NamedResource::letGo), then all of them
     // and their heap's blocks dropped at once. FIX (A): with no root, a file missing or no heap the original reads through null.
     static void dropLeftStage(ResourceRoot* self);

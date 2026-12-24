@@ -2559,13 +2559,13 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0014A898	232	honest	src/work8/lead/matched_1020/0014A898.cpp	unknown	no evidence	src/game/app/engine_singleton.cpp albw::EngineSingleton::~EngineSingleton and deleteSingleton_ (the deleting destructor)	startup_boot		layout		
 0014A980	12	honest	src/work5/templater/gen/func_0014A980.cpp	unknown	no evidence	src/game/app/engine_singleton.cpp albw::EngineSingleton::setM18B	startup_first_scene_slots,startup_first_scene_start		layout		
 0014A98C	12	honest	src/work5/templater/gen/func_0014A98C.cpp	unknown	no evidence	src/work5/templater/gen/func_0014A98C.cpp (upstream source, built natively)	upstream_unknown_2		free		
-0014A998	28	honest	src/work7/gpt15/variants/0014A998/v6.cpp	unknown	no evidence				layout		
+0014A998	28	honest	src/work7/gpt15/variants/0014A998/v6.cpp	unknown	no evidence	src/game/app/engine_singleton.cpp albw::EngineSingleton::clearScreens	world_stage,world_stage_fields,world_stage_made,world_stage_alone,world_stage_stops,world_stage_gone		layout		
 0014A9B4	20	honest	src/work7/gpt15/func_0014A9B4.cpp	unknown	no evidence	src/game/app/engine_singleton.cpp albw::EngineSingleton::setM28	startup_boot		layout		
 0014A9C8	84	honest	src/work8/lead/matched_1020/0014A9C8.cpp	unknown	no evidence				layout		
 0014AA1C	464	unmatched		unknown	no evidence	src/game/app/engine_singleton.cpp albw::EngineSingleton::requestScene	startup_first_scene_slots,startup_first_scene_start,title_scene				
 0014ABEC	48	honest	src/work8/lead/matched_1020/0014ABEC.cpp	unknown	no evidence	src/game/app/engine_singleton.cpp albw::EngineSingleton::requestNextScene	startup_first_scene_slots,startup_first_scene_start		layout		
 0014AC1C	12	honest	src/work5/templater/gen/func_0014AC1C.cpp	unknown	no evidence	src/work5/templater/gen/func_0014AC1C.cpp (upstream source, built natively)	upstream_unknown_2		free		
-0014AC28	28	honest	src/work7/gpt15/variants/0014AC28/v5.cpp	unknown	no evidence				layout		
+0014AC28	28	honest	src/work7/gpt15/variants/0014AC28/v5.cpp	unknown	no evidence	src/game/app/engine_singleton.cpp albw::EngineSingleton::clearBottom	world_stage,world_stage_fields,world_stage_made,world_stage_alone,world_stage_stops,world_stage_gone		layout		
 0014AC44	296	unmatched		unknown	no evidence	src/game/app/engine_singleton.cpp albw::EngineSingleton::step	startup_root_step,startup_main_loop				
 0014AD6C	72	honest	src/work7/gpt23/func_0014AD6C.cpp	unknown	no evidence				layout		
 0014ADB4	104	honest	src/work8/lead/matched_1020/0014ADB4.c	unknown	no evidence	src/game/app/engine_singleton.cpp albw::EngineSingleton::startFirstScene	startup_first_scene,startup_root_prepare		layout		
@@ -4289,7 +4289,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001B9374	104	unmatched		enemies	callers: all 4 callers are enemies						
 001B93DC	52	honest	src/work7/gpt16/func_001B93DC.cpp	unknown	no evidence	src/game/graphics/shadow_shapes.cpp ShadowShapes::deleteSingleton_			layout		
 001B9410	604	unmatched		unknown	no evidence	src/game/graphics/shadow_shapes.cpp albw::display::ShadowShapes::step	startup_calc_input				
-001B966C	24	honest	src/work7/gpt16/func_001B966C.cpp	unknown	no evidence				free		
+001B966C	24	honest	src/work7/gpt16/func_001B966C.cpp	unknown	no evidence	src/game/graphics/shadow_shapes.h albw::display::ShadowShapes::dropStage	world_stage,world_stage_fields,world_stage_made,world_stage_alone,world_stage_stops,world_stage_gone		free		
 001B9684	4	honest	src/work8/audit_reloc/fix/src/001B9684.cpp	unknown	no evidence				free		
 001B9688	212	unmatched		unknown	no evidence	src/game/common/world_start.cpp albw::makeMapSquares	world_start				
 001B975C	540	unmatched		unknown	no evidence						
@@ -4924,7 +4924,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001E14F8	600	unmatched		engine	sandwich-wide: 14 unlabelled between 001E06D0 and 001E1A88	src/game/app/resource_root.cpp albw::ResourceRoot::readStreamed	startup_neighbor_read				
 001E1750	264	unmatched		engine	sandwich-wide: 14 unlabelled between 001E06D0 and 001E1A88	src/game/app/resource_root.cpp albw::ResourceRoot::openScene	startup_first_scene_slots				
 001E1858	80	honest	src/work8/lead/matched_1020/001E1858_replace_prov1.cpp	engine	sandwich-wide: 14 unlabelled between 001E06D0 and 001E1A88				layout		
-001E18A8	480	unmatched		engine	sandwich-wide: 14 unlabelled between 001E06D0 and 001E1A88						
+001E18A8	480	unmatched		engine	sandwich-wide: 14 unlabelled between 001E06D0 and 001E1A88	src/game/app/resource_root.cpp albw::ResourceRoot::openStages	world_stage,world_stage_fields,world_stage_made,world_stage_alone,world_stage_stops,world_stage_gone				
 001E1A88	700	unmatched		engine	string: ArcHeap (1)	src/game/app/resource_root.cpp albw::ResourceRoot::readNextStage	startup_neighbor_read				
 001E1D44	320	unmatched		engine	sandwich: 4 unlabelled between 001E1A88 and 001E1EDC	src/game/app/resource_root.cpp albw::ResourceRoot::changeStages	startup_neighbor_leave				
 001E1E84	36	honest	src/work4/agent3/func_001E1E84.cpp	engine	sandwich: 4 unlabelled between 001E1A88 and 001E1EDC	src/game/app/resource_root.cpp albw::ResourceRoot::emptyLinkAnm2	link_stage_motions		layout		
@@ -4932,7 +4932,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001E1ECC	16	honest	src/work4/agent3/func_001E1ECC.cpp	engine	sandwich: 4 unlabelled between 001E1A88 and 001E1EDC	src/game/player/player_door.cpp albw::player::Player::putAtDoor	link_door_places		layout		
 001E1EDC	1384	unmatched		engine	string: %s/%s (1)	src/game/app/resource_root.cpp albw::ResourceRoot::load	startup_resource_load,startup_render_setup				
 001E2444	232	unmatched		unknown	no evidence	src/game/app/resource_root.cpp albw::ResourceRoot::findDevice	startup_resource_load				
-001E252C	64	honest	src/work4/agent1/func_001E252C.cpp	unknown	no evidence				free		
+001E252C	64	honest	src/work4/agent1/func_001E252C.cpp	unknown	no evidence	src/game/common/world_stage.cpp albw::Singleton007125B0::endThreads	world_stage,world_stage_fields,world_stage_made,world_stage_alone,world_stage_stops,world_stage_gone		free		
 001E256C	172	unmatched		unknown	no evidence	src/game/app/main_singletons.cpp albw::Singleton007125B0::sleepFor	read_ahead				
 001E2618	76	honest	src/work8/lead/matched_1020/001E2618_replace_prov1.cpp	unknown	no evidence				layout		
 001E2664	104	honest	src/work4/gpt/swap/func_001E2664.cpp	unknown	no evidence	src/game/app/game_threads.cpp albw::GameThread::park (inlined)	startup_engine_prepare		layout		
@@ -6795,7 +6795,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00260E30	372	unmatched		unknown	no evidence	src/game/common/world_start.cpp albw::Object00706CC8::step	world_start				
 00260FA4	252	unmatched		objects	callers: all 2 callers are objects						
 002610A0	108	honest	src/work7/ds3/func_002610A0.cpp	unknown	no evidence	src/game/actor/actor_profile.cpp loadActorGroup	startup_world_singletons		free		
-0026110C	76	honest	src/work7/ds3/func_0026110C.cpp	world	callers: all 2 callers are world				free		
+0026110C	76	honest	src/work7/ds3/func_0026110C.cpp	world	callers: all 2 callers are world	src/game/actor/actor_profile.cpp albw::dropActorGroup	world_stage,world_stage_fields,world_stage_made,world_stage_alone,world_stage_stops,world_stage_gone		free		
 00261158	8	honest	src/work4/agent5/b6/func_001E6948.cpp	enemies	vtable: 1 labelled in its table(s) agree	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_enemies_4		free		
 00261160	88	hack	src/work8/permuter_match/00261160.cpp	enemies	sandwich: 4 unlabelled between 00261158 and 002612E8				layout		
 002611B8	4	honest	src/work4/agent1/func_001E2800.cpp	enemies	sandwich: 4 unlabelled between 00261158 and 002612E8				free		
@@ -9934,7 +9934,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00327C50	252	unmatched		unknown	no evidence						
 00327D4C	884	unmatched		unknown	no evidence						
 003280C0	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
-003280C4	80	honest	src/work8/lead/matched_1020/003280C4_replace_pragma1126.c	world	callers: all 2 callers are world				layout		
+003280C4	80	honest	src/work8/lead/matched_1020/003280C4_replace_pragma1126.c	world	callers: all 2 callers are world	src/game/common/world_stage.cpp albw::CameraValues::takeStage	world_stage,world_stage_fields,world_stage_made,world_stage_alone,world_stage_stops,world_stage_gone		layout		
 00328114	100	honest	src/work7/ds3/func_00328114_nw.cpp	unknown	no evidence	src/game/common/world_start.cpp albw::CameraValues::createInstance	world_start		layout		
 00328178	52	honest	src/work7/gpt17/func_00328178.cpp	unknown	no evidence	src/game/common/play_camera.cpp albw::CameraValues::deleteSingleton_	world_start		layout		
 003281AC	1144	unmatched		unknown	no evidence	src/game/common/world_start.cpp albw::CameraValues::CameraValues	world_start				
@@ -16870,7 +16870,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004AD77C	36	honest	src/work7/gpt20/func_004AD77C.cpp	unknown	no evidence				layout		
 004AD7A0	124	unmatched		unknown	no evidence	src/game/common/numeric_leaves.cpp grid_cell_index	leaf_grid_cell_index				
 004AD81C	252	unmatched		unknown	no evidence	src/game/common/world_step.cpp albw::Object0070C8E0::step, albw::MapEntry1C::step	world_step				
-004AD918	208	unmatched		world	callers: all 2 callers are world						
+004AD918	208	unmatched		world	callers: all 2 callers are world	src/game/common/world_stage.cpp albw::Object0070C8E0::dropStage	world_stage,world_stage_fields,world_stage_made,world_stage_alone,world_stage_stops,world_stage_gone				
 004AD9E8	348	unmatched		unknown	no evidence	src/game/common/kind_ready.cpp albw::Object0070C8E0::setFlag	kind_flags,kind_story				
 004ADB44	612	unmatched		unknown	no evidence	src/game/common/world_start.cpp albw::Object0070C8E0::Object0070C8E0	world_start				
 004ADDA8	308	unmatched		unknown	no evidence	src/game/message/msg_mgr.cpp albw::MsgMgr::dropKind	world_kind				
@@ -17178,8 +17178,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004C4268	252	unmatched		unknown	no evidence	src/game/app/save_data.cpp albw::SaveData::SaveData	startup_save_data				
 004C4364	124	honest	src/work8/lead/matched_1020/004C4364_replace_flags_1128.c	unknown	no evidence	src/game/common/world_kind.cpp albw::Object00706E20::dropKind	world_kind		casts		
 004C43E0	412	unmatched		unknown	no evidence	src/game/common/actor_queue.cpp albw::Object00706E20::queueRecord	stage_entries				
-004C457C	72	honest	src/work8/lead/matched_1020/004C457C_replace_pragma1126.c	unknown	no evidence				layout		
-004C45C4	176	unmatched		unknown	no evidence						004C4674
+004C457C	72	honest	src/work8/lead/matched_1020/004C457C_replace_pragma1126.c	unknown	no evidence	src/game/common/world_stage.cpp albw::Object00706E20::makeStageShared	world_stage,world_stage_fields,world_stage_made,world_stage_alone,world_stage_stops,world_stage_gone		layout		
+004C45C4	176	unmatched		unknown	no evidence	src/game/common/world_stage.cpp albw::Object00706E20::deleteMarked	world_stage,world_stage_fields,world_stage_made,world_stage_alone,world_stage_stops,world_stage_gone				004C4674
 004C4674	148	unmatched		unknown	no evidence	src/game/common/actor_queue.cpp albw::Object00706E20::deleteGone	stage_actors				
 004C4708	256	unmatched		unknown	no evidence	src/game/common/actors_start.cpp albw::Object00706E20::makeKindHeaps	actor_life				
 004C4808	104	excluded_library		unknown	no evidence	src/game/common/actors_start.cpp albw::Object00706E20::createInstance	actor_life				
@@ -17197,7 +17197,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004C5080	128	unmatched		unknown	no evidence	src/game/common/actors_start.cpp albw::Object00706E20::deleteAll (its two lists)	actor_life				
 004C5100	2032	unmatched		unknown	no evidence	src/game/common/actor_queue.cpp albw::Object00706E20::frame	stage_actors				
 004C58F0	512	unmatched		unknown	no evidence	src/game/common/actors_start.cpp albw::Object00706E20::makeHeaps	actor_life				
-004C5AF0	60	honest	src/work7/ds6/func_004C5AF0.cpp	unknown	no evidence				free		
+004C5AF0	60	honest	src/work7/ds6/func_004C5AF0.cpp	unknown	no evidence	src/game/common/world_stage.cpp albw::Object00706E20::dropStage	world_stage,world_stage_fields,world_stage_made,world_stage_alone,world_stage_stops,world_stage_gone		free		
 004C5B2C	340	unmatched		unknown	no evidence	src/game/common/actors_start.cpp albw::Object00706E20::Object00706E20	actor_life				
 004C5C80	168	unmatched		unknown	no evidence	src/game/common/actors_start.cpp albw::Object00706E20::deleteAll	actor_life				
 004C5D28	84	honest	src/work7/ds6/func_004C5D28.cpp	unknown	no evidence	src/game/actor/area_change_clip.cpp albw::AreaLoad::inside	read_ahead_strip,read_ahead		layout		
@@ -17251,12 +17251,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004C870C	1008	unmatched		unknown	no evidence	src/game/common/object_0070a500.cpp albw::Object70A500::setUp	startup_h_tasks				
 004C8AFC	320	unmatched		unknown	no evidence						
 004C8C3C	428	unmatched		unknown	no evidence	src/game/common/object_0070a500.cpp albw::Object70A500::readLinks	effect_links,title_made,startup_scene_change				
-004C8DE8	40	honest	src/work8/nm2/c004C8DE8/vA.cpp	unknown	no evidence				layout		
+004C8DE8	40	honest	src/work8/nm2/c004C8DE8/vA.cpp	unknown	no evidence	src/game/common/world_stage.cpp albw::Object70A500::startLinks	world_stage,world_stage_fields,world_stage_made,world_stage_alone,world_stage_stops,world_stage_gone		layout		
 004C8E10	192	unmatched		unknown	no evidence	src/game/common/object_0070a500.cpp albw::Object70A500::createInstance	startup_h_tasks				
 004C8ED0	52	honest	src/work7/gpt20/func_004C8ED0.cpp	unknown	no evidence				layout		
 004C8F04	416	unmatched		unknown	no evidence	src/game/common/object_0070a500.cpp albw::Object70A500::stepLinks	startup_calc_input				
 004C90A4	40	honest	src/work7/gpt28/func_004C90A4.cpp	unknown	no evidence	src/game/common/object_0070a500.cpp albw::Object70A500::leave	world_start,title_made		layout		
-004C90CC	28	honest	src/work7/gpt28/func_004C90CC.cpp	unknown	no evidence				layout		
+004C90CC	28	honest	src/work7/gpt28/func_004C90CC.cpp	unknown	no evidence	src/game/common/world_stage.cpp albw::Object70A500::stopLinks	world_stage,world_stage_fields,world_stage_made,world_stage_alone,world_stage_stops,world_stage_gone		layout		
 004C90E8	224	unmatched		unknown	no evidence						
 004C91C8	244	unmatched		unknown	no evidence						
 004C92BC	48	honest	src/work8/lead/matched_1020/004C92BC.cpp	unknown	no evidence				layout		
@@ -17856,7 +17856,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004EE5AC	284	honest	src/work8/lead/matched_1020/004EE5AC_replace_pragma1126.c	unknown	no evidence	src/game/common/world_kind.cpp albw::Object00709DF8::dropKind	world_kind		layout		
 004EE6C8	420	unmatched		unknown	no evidence	src/game/common/world_start.cpp albw::Object00709DF8::make	world_start,title_made,startup_scene_change				
 004EE86C	112	honest	src/work8/sol1/004EE86C.cpp	unknown	no evidence	src/game/common/world_start.cpp albw::Object00709DF8::walkedBetween	world_start		free		
-004EE8DC	1016	unmatched		world	string: TaskStage0 (3)						
+004EE8DC	1016	unmatched		world	string: TaskStage0 (3)	src/game/common/world_stage.cpp albw::Object00709DF8::prepareStage	world_stage,world_stage_fields,world_stage_made,world_stage_alone,world_stage_stops,world_stage_gone				
 004EECD4	716	unmatched		world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30	src/game/common/world_kind.cpp albw::Object00709DF8::prepareKind	world_kind				
 004EEFA0	100	honest	src/work8/audit_reloc/fix/src/004EEFA0.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30	src/game/common/world_start.cpp albw::Object00709DF8::createInstance	world_start,title_made,startup_scene_change		layout		
 004EF004	104	honest	src/work8/game_re2/float/barrier/pass/dehacked/004EF004.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30	src/game/common/way_in_event.cpp albw::Object00709DF8::dropOldField	way_in,way_in_parts		layout		
@@ -17874,7 +17874,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004EFAF4	28	honest	src/work7/gpt28/func_004EFAF4.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30	src/work7/gpt28/func_004EFAF4.cpp (upstream source, built natively)	upstream_world_1		free		
 004EFB10	400	hack	src/work8/opus1/004EFB10.c	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30	src/game/common/world_step.cpp albw::Object00709DF8::step	world_step				
 004EFCA0	72	honest	src/work7/ds6/func_004EFCA0.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30	src/game/common/world_start.cpp albw::Object00709DF8::leave	world_start,title_made		layout		
-004EFCE8	364	honest	src/work8/lead/matched_1020/004EFCE8.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30				layout		
+004EFCE8	364	honest	src/work8/lead/matched_1020/004EFCE8.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30	src/game/common/world_stage.cpp albw::Object00709DF8::dropStage	world_stage,world_stage_fields,world_stage_made,world_stage_alone,world_stage_stops,world_stage_gone		layout		
 004EFE54	420	unmatched		world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30	src/game/common/world_start.cpp albw::Object00709DF8::Object00709DF8	world_start				
 004EFFF8	48	honest	src/work7/gpt28/func_004EFFF8.cpp	world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30	src/work7/gpt28/func_004EFFF8.cpp (upstream source, built natively)	upstream_world_1		free		
 004F0028	460	unmatched		world	sandwich-wide: 35 unlabelled between 004EE8DC and 004F0B30						
@@ -18517,11 +18517,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00518694	840	unmatched		unknown	no evidence	src/game/graphics/shadow.cpp ShadowDraw::draw	startup_shadow				
 005189DC	352	unmatched		unknown	no evidence	src/game/graphics/shadow_shapes.cpp ShadowDraw::ShadowDraw	startup_world_singletons				
 00518B3C	128	honest	src/work8/lead/matched_1020/00518B3C.cpp	unknown	no evidence	src/game/common/place_request.cpp albw::giveWay	place_request		layout		
-00518BBC	16	honest	src/work8/audit_reloc/fix/src/00518BBC.cpp	unknown	no evidence				layout		
-00518BCC	96	honest	src/work7/ds6/func_00518BCC.cpp	unknown	no evidence				layout		
-00518C2C	40	honest	src/work7/gpt28/func_00518C2C.cpp	unknown	no evidence				layout		
-00518C54	120	honest	src/work8/lead/matched_1020/00518C54_replace_pragma1126.c	unknown	no evidence				casts		
-00518CCC	56	honest	src/work7/ds6/func_00518CCC.cpp	world	string: TaskStage (1)				layout		
+00518BBC	16	honest	src/work8/audit_reloc/fix/src/00518BBC.cpp	unknown	no evidence	src/game/common/world_stage.cpp albw::TaskStage::slot58	world_stage,world_stage_fields,world_stage_made,world_stage_alone,world_stage_stops,world_stage_gone		layout		
+00518BCC	96	honest	src/work7/ds6/func_00518BCC.cpp	unknown	no evidence	src/game/common/world_stage.cpp albw::TaskStage::exit	world_stage,world_stage_fields,world_stage_made,world_stage_alone,world_stage_stops,world_stage_gone		layout		
+00518C2C	40	honest	src/work7/gpt28/func_00518C2C.cpp	unknown	no evidence	src/game/common/world_stage.cpp albw::TaskStage::enter	world_stage,world_stage_fields,world_stage_made,world_stage_alone,world_stage_stops,world_stage_gone		layout		
+00518C54	120	honest	src/work8/lead/matched_1020/00518C54_replace_pragma1126.c	unknown	no evidence	src/game/common/world_stage.cpp albw::TaskStage::prepare	world_stage,world_stage_fields,world_stage_made,world_stage_alone,world_stage_stops,world_stage_gone		casts		
+00518CCC	56	honest	src/work7/ds6/func_00518CCC.cpp	world	string: TaskStage (1)	src/game/common/world_stage.cpp albw::TaskStage::TaskStage	world_stage,world_stage_fields,world_stage_made,world_stage_alone,world_stage_stops,world_stage_gone		layout		
 00518D04	4	honest	src/work8/audit_reloc/fix/src/00518D04.cpp	unknown	no evidence				free		
 00518D08	628	unmatched		unknown	no evidence						
 00518F7C	20	honest	src/work5/templater/gen/func_00518F7C.cpp	unknown	no evidence				layout		

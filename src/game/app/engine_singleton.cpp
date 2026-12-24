@@ -204,6 +204,18 @@ void EngineSingleton::setSecondDisplayMode(uint8_t second) {
 // 0x0014A980
 void EngineSingleton::setM18B(uint8_t on) { frameworkOf(this, 0x0014A984).m18B = on; }
 
+// 0x0014AC28
+void EngineSingleton::clearBottom(bool on) {
+    int32_t& cleared = frameworkOf(this, 0x0014AC30).m168;
+    cleared = on ? cleared | 4 : cleared & ~4;
+}
+
+// 0x0014A998
+void EngineSingleton::clearScreens(bool on) {
+    int32_t& cleared = frameworkOf(this, 0x0014A9A0).m168;
+    cleared = on ? cleared | 7 : cleared & ~7;
+}
+
 // 0x0014ABEC
 void EngineSingleton::requestNextScene() {
     sead::TaskClassId id;

@@ -38,6 +38,7 @@
 #include "game/common/play_camera.h"
 #include "game/common/stage_object.h"
 #include "game/common/world_objects.h"
+#include "game/common/world_stage.h"
 #include "game/common/world_start.h"
 #include "game/common/world_step.h"
 #include "game/demo/demo.h"
@@ -235,8 +236,8 @@ void image(BlockImage& img, const World& o) {
     w.bytes(0x60, bytes, 8);
     w.u16(0x68, o.m68);
     w.u16(0x6A, o.m6A);
-    w.u32(0x6C, a3(o.memory[0]));
-    w.u32(0x70, a3(o.memory[1]));
+    for (uint32_t i = 0; i < 2; ++i)
+        w.u32(0x6C + 4 * i, o.memory[i] ? o.memory[i]->objectAddress3ds : 0);
     w.u32(0x74, o.captureHeap ? o.captureHeap->objectAddress3ds : 0);
     for (uint32_t i = 0; i < 5; ++i)
         w.u32(0x78 + 4 * i, o.m78[i]);
@@ -632,9 +633,10 @@ void whole(const sead::TaskMgr& mgr, std::string& blocks) {
     }
     clear(img.block(&course), 0xC0);
     writeSceneTask(img, course, 0x006C7C44, 0x006A48C4).u32(0xBC, a3(course.stage));
-    if (course.stage) {   // with the base's slots, as world_kind_read.py makes it
+    if (course.stage) {   // with the base's slots, as world_kind_read.py makes it, or its own
         clear(img.block(course.stage), 0xBC);
-        writeSceneTask(img, static_cast<const sead::Task48D088&>(*course.stage), 0x006F52FC, 0x006A4C28);
+        writeSceneTask(img, static_cast<const sead::Task48D088&>(*course.stage),
+                       dynamic_cast<const albw::TaskStage*>(course.stage) ? 0x006EF524 : 0x006F52FC, 0x006A4C28);
     }
     actorsImage(img, *albw::Object00706E20::sInstance);
     cameraAreasImage(img);
