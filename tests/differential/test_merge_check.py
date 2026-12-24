@@ -17,8 +17,9 @@ from check import test
 ROOT = native.ROOT
 sys.path.insert(0, str(ROOT / 'tools'))
 import merge_check  # noqa: E402
+import test_helpers  # noqa: E402
 
-SRC = ['tests/differential/test_merge_check.py', 'tools/merge_check.py', 'tools/test_programs.py', 'tests/objects/build_cache.py', 'tools/port_progress.py', 'tools/replaced_by_ours.py', 'tools/rea_session.py']
+SRC = ['tests/differential/test_merge_check.py', 'tools/merge_check.py', 'tools/test_programs.py', 'tests/objects/build_cache.py', 'tools/port_progress.py', 'tools/replaced_by_ours.py', 'tools/rea_session.py', 'tools/test_helpers.py']
 NOREPLY = merge_check.GAME['noreply']
 PASSED = [sys.executable, '-c', "print('  t1: passed on this code 2026 (fingerprint a)'); print('  t2: passed on this code 2026 (fingerprint b)')"]
 
@@ -64,7 +65,7 @@ def _each(c):
 
         ok = fresh({'src/b.cpp': 'int b = 1;  // fine\n'})
         code, v, out = check(repo, ok, base, extra=[])
-        c.check(code == 0 and set(v.values()) == {'pass'} and len(v) == 19, 'a clean commit passes every check: %s' % v)
+        c.check(code == 0 and set(v.values()) == {'pass'} and len(v) == 20, 'a clean commit passes every check: %s' % v)
         c.check('all 2 tests passed' in out, 'the ledger line counts the passes')
 
         # fast-forward: two commits, and a commit not on the base
@@ -432,6 +433,40 @@ def _file_lists(c):
                            ('src/game/graphics/bch_file.cpp', '#include "platform/assets/bch_lists.h"\n')):
             v, out = verdict({path: '\n' + text})
             c.check(v == 'fail' and path + ':2:' in out, 'an include somewhere else fails, naming its line: %s' % out)
+
+
+@test('merge_check_helpers', sources=SRC)
+def _helpers(c):
+    """An op module that changes something not its own as it is imported or made fails (ALBW-472)."""
+    with tempfile.TemporaryDirectory() as repo:
+        git(repo, 'init', '-q', '-b', 'main')
+        run = 'import near\nimport hooks\n\n\nclass _Original:\n    def __init__(self):\n        self.near = near.Ops(self)\n        self.hook = hooks.Ops(self)\n'
+        near = "OPS = ('near',)\nTABLE = {}\nfor i in range(3):\n    TABLE[i] = 2 * i\n\n\nclass Ops:\n    def __init__(self, o):\n        self.o = o\n"
+        hooks = "OPS = ('hook',)\n\n\nclass Ops:\n    def __init__(self, o):\n        o.uc.hook_add(4, self.seen, None, 8, 8)\n"
+        files = {'tests/objects/startup_run.py': run, 'tests/objects/near.py': near, 'tests/objects/hooks.py': hooks, 'tests/objects/table.py': 'T = {}\n'}
+
+        def verdict(changed):
+            sha = commit(repo, dict(files, **changed))
+            return report(merge_check.check_helpers, merge_check.Git(repo), sha, merge_check.GAME)
+        v, out = verdict({})
+        c.check(v == 'pass', 'a module that works out its own table, one whose constructor puts a hook on and one with no ops pass: %s' % out)
+        for line, text in ((10, near + '        o.near = 1\n'), (10, near + '        o.list.append(self)\n'), (2, near.replace('TABLE = {}', 'import table; TABLE = table.T')),
+                           (3, near.replace('for i', 'print(1)\nfor i')), (7, near.replace('class Ops:', '@print\nclass Ops:'))):
+            v, out = verdict({'tests/objects/near.py': text})
+            c.check(v == 'fail' and 'tests/objects/near.py: line ' in out and 'hooks.py' not in out, 'one that does more fails, with its name and line: %s' % out)
+        v, out = verdict({'tests/objects/hooks.py': hooks + '        o.more = 1\n'})
+        c.check(v == 'fail' and 'tests/objects/hooks.py: line 7: o.more = 1' in out, 'one that does more than put a hook on fails: %s' % out)
+        was = dict(test_helpers.COUNT_FOR_ALL)
+        try:
+            test_helpers.COUNT_FOR_ALL['near'] = 'a reason'
+            v, out = verdict({'tests/objects/near.py': near + '        o.near = 1\n'})
+            c.check(v == 'pass', 'one with a reason passes: %s' % out)
+            v, out = verdict({})
+            c.check(v == 'fail' and 'take it off' in out, 'a reason no longer needed fails: %s' % out)
+        finally:
+            test_helpers.COUNT_FOR_ALL.clear()
+            test_helpers.COUNT_FOR_ALL.update(was)
+    c.check(all(test_helpers.COUNT_FOR_ALL.values()), 'every module on the list has a reason')
 
 
 @test('merge_check_programs', sources=SRC)

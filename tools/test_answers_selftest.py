@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-COPIED = ('tools/test_ledger.py', 'tools/test_answers.py', 'tools/blocks_passed.c', 'tools/cxx_standard.py', 'tools/source_closure.py', 'tools/test_jobs.py',
+COPIED = ('tools/test_ledger.py', 'tools/test_answers.py', 'tools/test_helpers.py', 'tools/filled_memory.py', 'tools/blocks_passed.c', 'tools/cxx_standard.py', 'tools/source_closure.py', 'tools/test_jobs.py',
           'tests/differential/run_capped.py', 'tests/differential/run_tests.py', 'tests/differential/check.py',
           'tests/objects/build_cache.py')
 
@@ -86,6 +86,7 @@ import startup_near
 import startup_far
 import startup_hook
 import startup_code
+import startup_loops
 _exe = []
 LITS = ['']
 CLI_SOURCES = ['tests/objects/cli.cpp', 'src/game/near.cpp', 'src/game/far.cpp']
@@ -109,6 +110,12 @@ class _Original:
         self.far = startup_far.FarOps(self)
         self.hook = startup_hook.HookOps(self)
         self.code = startup_code.CodeOps(self)
+        self.loops = startup_loops.LoopsOps(self, 4)
+
+    def begin(self):
+        self.start += 0
+        self.loops.reset()
+        self.start -= 0
 
     def op(self, kind, rest):
         if kind in startup_near.OPS:
@@ -119,6 +126,8 @@ class _Original:
             return self.hook.op(kind, rest)
         if kind in startup_code.OPS:
             return self.code.op(kind, rest)
+        if kind in startup_loops.OPS:
+            return self.loops.op(kind, rest)
         return 0
 
 
@@ -134,6 +143,7 @@ def ours(ops):
 def run(c, name, cases, waive=(), functions=None, dead=(), start=()):
     for answers, ops in cases:
         o = _Original()
+        o.begin()
         theirs = []
         for x in ops:
             kind, _, rest = x.partition(' ')
@@ -146,13 +156,14 @@ def run(c, name, cases, waive=(), functions=None, dead=(), start=()):
     return len(cases)
 ''',
     'tests/objects/startup_near.py': '''OPS = {'near', 'stop'}
+TABLE = {}
 
 
 class NearOps:
     """The near ops."""
 
     def __init__(self, o):
-        self.o = o
+        self.o, self.more = o, []
 
     def op(self, kind, rest):
         self.o.uc.run(0x00400000 if kind == 'near' else 0x000FFFF8, 16)
@@ -269,6 +280,55 @@ class CodeOps:
     def op(self, kind, rest):
         return self.seen
 ''',
+    # one that works out its tables as it is imported and sets itself up in more than one way, all its own
+    'tests/objects/names.txt': '1 2\n',
+    'tests/objects/watch.py': '''class Watch:
+    def __init__(self, o, ranges):
+        self.o, self.ranges = o, list(ranges)
+''',
+    'tests/objects/startup_loops.py': '''import pathlib
+import startup_side
+import watch
+OPS = {'loops'}
+NAMES = [int(x) for x in (pathlib.Path(__file__).resolve().parent / 'names.txt').read_text().split()]
+FIELDS = {'a': 1}
+for _i, _c in enumerate('xyz'):
+    FIELDS.update({_c: _i})
+FIELDS['b'] = 2
+
+
+def _spans(*pairs):
+    out = set()
+
+    def add(a, b):
+        out.update(range(a, b))
+    for a, b in pairs:
+        add(a, b)
+    return out
+
+
+LEFT = _spans((0, 2), (4, 6))
+
+
+class LoopsOps:
+    def __init__(self, o, n):
+        self.o, self.n = o, n
+        self.watch = watch.Watch(o.uc, [(n, 4)])
+        self.reset()
+
+    def close(self):
+        for h in self.hooks:
+            self.o.uc.hook_del(h)
+        self.hooks = []
+
+    def reset(self):
+        self.hooks = []
+        self.seen = 0
+
+    def op(self, kind, rest):
+        self.o.uc.run(0x00430000, 4)
+        return rest + self.seen + len(LEFT) + FIELDS['z'] + len(NAMES)
+''',
     'tests/objects/cli.cpp': '''#include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -286,6 +346,7 @@ int main() {
         else if (!strcmp(word, "shape")) { printf("%d\\n", (int)sizeof(Shape)); }
         else if (!strcmp(word, "stop")) { printf("%d\\n", 0x00100000); fflush(stdout); fprintf(stderr, "0x%08X is not ported yet", 0x00100000); return 90; }
         else if (!strcmp(word, "hook")) printf("%d\\n", n);
+        else if (!strcmp(word, "loops")) printf("%d\\n", n + 8);
         SPARE
     }
     return 0;
@@ -363,6 +424,7 @@ BODIES = {
     't_far': "startup_run.run(c, 'a run', [((), ['far 1', 'far 2']), ((), ['shape 0'])])",
     't_ten': "startup_run.run(c, 'a run', [((), ['far 3'])])",
     't_hook': "startup_run.run(c, 'a run', [((), ['hook 5'])])",
+    't_loops': "startup_run.run(c, 'a run', [((), ['loops 5'])])",
     't_stopped': "startup_run.run(c, 'a run', [((), ['near 1', 'stop 0', 'near 5'])])",
     't_leaf': "leaf_run.run(c, 0, 'far', [], [1, 2], theirs=lambda x: x * 10)",
     't_leaf2': "leaf_run.run(c, 0, 'far', [], [2, 3], theirs=lambda x: x * 10)",
@@ -456,7 +518,7 @@ def selftest(tmp, check):
     back()
     check('answers: the code put back is passed again, without building', names() == set() and 'building' not in said[0], said[0])
     near, far = {'t_near', 't_stopped', 't_draws', 't_again'}, {'t_far', 't_ten'}
-    started = near | far | {'t_hook'}
+    started = near | far | {'t_hook', 't_loops'}
     for what, f, a, b, want in (
             ('function', 'src/game/near.cpp', 'n + step()', 'n + step() + 1', near),
             ('inline function', 'src/game/near.h', 'return 1', 'return 2', near),
@@ -495,7 +557,7 @@ def selftest(tmp, check):
     # what a run ran, of helpers and of the test modules
     side, code, late = 'tests/objects/startup_side.py', 'tests/objects/startup_code.py', root / 'tests/objects/startup_more.py'
     late.write_text('import startup_side\nnothing = 5\n\n\ndef more():\n    return nothing\n')   # a name another module has too
-    toy_file = 'tests/differential/test_toy.py'
+    toy_file, loops = 'tests/differential/test_toy.py', 'tests/objects/startup_loops.py'
     for what, f, a, b, want in (
             ('a helper\'s function reruns the tests that run it', side, "return n - TABLE['a']", "return 0 + n - TABLE['a']", {'t_far'}),
             ('one that is only named, and never runs, reruns none', side, 'def unused(n):\n    return n', 'def unused(n):\n    return n + 1', set()),
@@ -515,8 +577,49 @@ def selftest(tmp, check):
             ('one on a range reruns the tests that came to any of it', code, 'FIRST, LAST = 0x00510000, 0x00510FFF', 'FIRST, LAST = 0x0040FF00, 0x00410000', far),
             ('one on every address reruns all', code, 'FIRST, LAST = 0x00510000, 0x00510FFF', 'FIRST, LAST = 1, 0', started),
             ('one whose address can\'t be told reruns all', code, '(AT, AT + 8)', '(AT, o.start)', started),
+            ('one put on by a function the constructor calls reruns all', code, 'FIRST, LAST))\n', 'FIRST, LAST))\n        self.more(o)\n\n    def more(self, o):\n        o.uc.hook_add(4, self._seen, None, 8, 8)\n', started),
             ('one that a constructor puts on only sometimes reruns all', code, '        for at in (AT, AT + 8):\n', '        for at in (AT, AT + 8) if o.start is None else ():\n', started),
             ('one no test runs reruns none', side, 'return 3', 'return 4', set()),
+            ('a loop that fills a module\'s own table reruns the tests that use the module', loops, '{_c: _i}', '{_c: _i, _c + _c: _i}', {'t_loops'}),
+            ('a line set there by its key, too', loops, "FIELDS['b'] = 2", "FIELDS['b'] = 3", {'t_loops'}),
+            ('a function of its own that runs at import, too', loops, 'range(a, b)', 'range(a, 0 + b)', {'t_loops'}),
+            ('a file it reads at import, too', 'tests/objects/names.txt', '1 2', '1  2', {'t_loops'}),
+            ('its constructor, too', loops, 'self.o, self.n = o, n', 'self.o, self.n = o, n + 0', {'t_loops'}),
+            ('what its constructor calls on itself, too', loops, 'self.seen = 0', 'self.seen = 0 * 1', {'t_loops'}),
+            ('what it is made with, too', 'tests/objects/startup_run.py', 'LoopsOps(self, 4)', 'LoopsOps(self, 5)', {'t_loops'}),
+            ('where the runner sets it up again, too', 'tests/objects/startup_run.py', '        self.loops.reset()\n        self.start -= 0\n',
+             '        self.start -= 0\n        self.loops.reset()\n', {'t_loops'}),
+            ('that call taken out, too', 'tests/objects/startup_run.py', '        self.loops.reset()\n', '', {'t_loops'}),
+            ('a constructor that puts something in another op module\'s object reruns the tests of both', loops, 'self.o, self.n = o, n',
+             'self.o, self.n = o, n\n        o.near.more.append(self)', near | {'t_loops'}),
+            ('an import that puts something in another op module\'s table, too', loops, "FIELDS['b'] = 2", "import startup_near\nstartup_near.TABLE['b'] = 2", near | {'t_loops'}),
+            ('a constructor that fills a table it made itself, too', loops, 'self.o, self.n = o, n', 'self.o, self.n = o, n\n        self.own = {1: 2}\n        self.own.update({2: 3})', {'t_loops'}),
+            ('one that reads by a name it puts together, too', loops, 'self.o, self.n = o, n', "self.o, self.n = o, n\n        self.k = getattr(o.uc, 'r' + 'un')", {'t_loops'}),
+            ('a base whose constructor its own calls, too', loops, 'class LoopsOps:\n    def __init__(self, o, n):\n',
+             'class Under:\n    def __init__(self, o):\n        self.under = [o]\n\n\nclass LoopsOps(Under):\n    def __init__(self, o, n):\n        super().__init__(o)\n', {'t_loops'}),
+            ('a base of another module by another name, too', loops, 'class LoopsOps:\n    def __init__(self, o, n):\n',
+             'import watch as seen\n\n\nclass LoopsOps(seen.Watch):\n    def __init__(self, o, n):\n        super().__init__(o.uc, [])\n', {'t_loops'}),
+            ('and a base whose constructor changes the runner reruns all', loops, 'class LoopsOps:\n    def __init__(self, o, n):\n',
+             'class Under:\n    def __init__(self, o):\n        o.start = o.start\n\n\nclass LoopsOps(Under):\n    def __init__(self, o, n):\n        super().__init__(o)\n', started),
+            ('one that runs a method the class puts over its own, too', loops, 'class LoopsOps:\n    def __init__(self, o, n):\n',
+             'class Under:\n    def __init__(self, o):\n        self.reset()\n\n    def reset(self):\n        self.under = 1\n\n\nclass LoopsOps(Under):\n    def __init__(self, o, n):\n        super().__init__(o)\n', started),
+            ('one that fills a table it was given, too', loops, 'self.o, self.n = o, n', 'self.o, self.n = o, n\n        self.own = startup_side.TABLE\n        self.own.update({2: 3})', started),
+            ('one that reads a property, too', loops, '        self.reset()\n\n', '        self.reset()\n        self.half\n\n    @property\n    def half(self):\n        self.o.start = 8\n        return 4\n\n', started),
+            ('and an import that changes another module\'s table reruns all', loops, "FIELDS['b'] = 2", "startup_side.TABLE['b'] = 2", started),
+            ('one that changes it by another name, too', loops, "FIELDS['b'] = 2", "T = startup_side.TABLE\nT.update({'b': 2})", started),
+            ('one that adds to it by another name, too', loops, "FIELDS['b'] = 2", "T = startup_side.TABLE\nT |= {'b': 2}", started),
+            ('one that a function fills once it was given another\'s, too', loops, 'LEFT = _spans((0, 2), (4, 6))',
+             'LEFT = _spans((0, 2), (4, 6))\nT = {}\n\n\ndef _other():\n    global T\n    T = startup_side.TABLE\n\n\n_other()\nT.update({1: 2})', started),
+            ('one that calls what is not known, too', loops, 'LEFT = _spans((0, 2), (4, 6))', 'LEFT = _spans((0, 2), (4, 6))\nstartup_side.nothing()', started),
+            ('one that hands on what is not known, too', loops, "FIELDS['b'] = 2", 'MORE = list(map(startup_side.unused, (1, 2)))', started),
+            ('a constructor that changes the emulator\'s side, too', loops, 'self.o, self.n = o, n', 'self.o, self.n = o, n\n        o.start = 0x00500000', started),
+            ('one that does so in what it calls on itself, too', loops, 'self.seen = 0', 'self.seen = 0\n        self.o.start = 0x00500000', started),
+            ('one that does so through a class of a helper, too', 'tests/objects/watch.py', 'list(ranges)', 'list(ranges)\n        o.on = o.on', started),
+            ('one that depends on another\'s member, too', loops, '        self.reset()\n\n', '        self.reset()\n        while o.start is None:\n            pass\n\n', started),
+            ('a loop over a member that is no longer always empty, in what the runner calls, too', loops, 'self.hooks = []\n        self.seen = 0',
+             'self.close()\n        self.hooks = [self.n]\n        self.seen = 0', started),
+            ('while the same loop over one that is always empty reruns the tests that use it', loops, 'self.hooks = []\n        self.seen = 0',
+             'self.close()\n        self.hooks = []\n        self.seen = 0', {'t_loops'}),
             ('a new function in a helper reruns none', side, 'def unused(n):', 'def unused2(n):\n    return 7\n\n\ndef unused(n):', set()),
             ('a new helper, imported by another, reruns none', side, 'import functools\n', 'import functools\nimport startup_more\n', set()),
             ('a new test in a module reruns no other', toy_file, "@test('t_near'", "@test('t_newer', sources=S)\ndef t_newer(c):\n    c.check(True, '')\n\n\n@test('t_near'", set()),
@@ -526,6 +629,57 @@ def selftest(tmp, check):
         why = due()
         check('answers: a change to ' + what, set(why) - files == want and all('the original\'s side changed, in what it ran' in why[t] for t in want), said[0])
         back()
+    back = edit(loops, '_spans(', '_ranges(')
+    check('answers: a function that ran as a module was imported, given another name, reruns the tests that use the module', names() - files == {'t_loops'}, said[0])
+    back()
+    # a new op module, with all that adding one takes
+    (root / 'tests/objects/startup_dummy.py').write_text('''OPS = {'dummy'}
+
+
+class DummyOps:
+    def __init__(self, o):
+        self.o = o
+
+    def op(self, kind, rest):
+        return rest
+''')
+    runner, undo = 'tests/objects/startup_run.py', []
+    for a, b in (('import startup_near\n', 'import startup_near\nimport startup_dummy\n'),
+                 ('        self.near = ', '        self.dummy = startup_dummy.DummyOps(self)\n        self.near = '),
+                 ('        if kind in startup_near.OPS:', '        if kind in startup_dummy.OPS:\n            return self.dummy.op(kind, rest)\n        if kind in startup_near.OPS:')):
+        undo.append(edit(runner, a, b))
+    check('answers: a new op module, with its import, its object and its dispatch, reruns none', names() - files == set(), said[0])
+    back = edit('tests/objects/startup_dummy.py', 'self.o = o', 'self.o = o\n        o.start += 0')
+    check('answers: one whose constructor changes the emulator\'s side reruns all, and status names it with the line', names() - files == started and
+          'HELPER startup_dummy counts for every start-up test' in said[0] and 'line 7: o.start += 0' in said[0], said[0])
+    back()
+    check('answers: status names the toy module that puts itself in the runner\'s list, and no quiet one', 'HELPER startup_hook ' in said[0] and
+          said[0].count('HELPER') == 2, said[0])
+    for back in reversed(undo):
+        back()
+    # another rule for what counts: the passes made by the old one
+    was = {'ALBW_TEST_LEDGER': str(tmp / 'answers-rule.jsonl')}
+    shutil.copytree(root / 'tools', tmp / 'answers-new' / 'tools')
+    old_rule = edit('tools/test_helpers.py', "['order', [", "['orders', [")
+    tool('run', '--tests', ','.join(sorted(started | {'t_leaf'})), '--reason', 'by another rule', **was)
+    stale = edit('tests/objects/startup_near.py', 'rest + 1', '1 + rest')   # what did not pass there is not carried
+    new_answers = tmp / 'answers-new/tools/test_answers.py'
+    text = new_answers.read_text()
+    new_answers.write_text(text.replace('rows.append([kind, name, got[0]])', "rows.append([kind, name, got[0]] + [1] * (t == 't_loops'))"))
+    dry = subprocess.run([sys.executable, str(tmp / 'answers-new/tools/test_ledger.py'), 'carry-rule', '--at', str(root), '--reason', 'the rule', '--dry-run'],
+                         capture_output=True, text=True, env=dict(env, **was)).stdout
+    new_answers.write_text(text)
+    check('carry-rule: a pass whose answers are others when the new rule asks is not carried', 't_loops: not carried: our program answers otherwise' in dry and
+          dry.count('answers otherwise') == 1 + dry.count('1 our program answers otherwise') and '%d carried' % len(far | {'t_hook', 't_leaf'}) in dry, dry)
+    carried = subprocess.run([sys.executable, str(tmp / 'answers-new/tools/test_ledger.py'), 'carry-rule', '--at', str(root), '--reason', 'the rule'],
+                             capture_output=True, text=True, env=dict(env, **was)).stdout
+    stale()
+    old_rule()
+    check('carry-rule: a pass by another rule\'s name for what counts is one by this rule\'s, and only a pass', names(**was) & (started | {'t_leaf'}) == near and
+          '%d carried' % len(far | {'t_hook', 't_loops', 't_leaf'}) in carried and '%d no pass there' % (len(near) + 1) in carried, carried + said[0])
+    back = edit(loops, 'self.seen = 0', 'self.seen = 0 * 1')
+    check('carry-rule: and a change since then makes the tests that use it due', names(**was) & (started | {'t_leaf'}) == near | {'t_loops'}, said[0])
+    back()
     lists = {r['test']: r.get('ran') for r in rows() if 'theirs' in r}
     check('answers: a test that ran after another in its process has no list of what it ran', lists['t_leaf'] and not lists['t_leaf2'] and
           all(lists[t] for t in started), lists)
@@ -654,7 +808,7 @@ def selftest(tmp, check):
         subprocess.run(['git', '-C', str(root)] + c, check=True, capture_output=True)
     n = len(old.read_text().splitlines())
     r = tool('carry-answers', '--reason', 'the rule', '--dry-run', ALBW_TEST_LEDGER=str(old))
-    check('carry-answers: a dry run counts and writes nothing', '5 carried' in r.stdout and '2 its numbers depended' in r.stdout and len(old.read_text().splitlines()) == n, said[0])
+    check('carry-answers: a dry run counts and writes nothing', '6 carried' in r.stdout and '2 its numbers depended' in r.stdout and len(old.read_text().splitlines()) == n, said[0])
     r = tool('carry-answers', ALBW_TEST_LEDGER=str(old))
     check('carry-answers: needs a reason', r.returncode == 2, said[0])
     other = tmp / 'answers-tool'

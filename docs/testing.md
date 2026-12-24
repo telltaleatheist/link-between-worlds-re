@@ -399,13 +399,13 @@ as passed: nothing they listed had changed. A fingerprint now covers:
 The start-up tests and the leaf tests each ask one program of ours (`startup_cli`, `leaf_cli`) that is built from nearly
 all of `src/game`. By the rule above, any change to a game source marked all of them "not run", some four hours of
 tests, though most changes alter nothing they compare. They now count by the two sides they compare
-(`tools/test_answers.py`):
+(`tools/test_answers.py`, with `tools/test_helpers.py` for the first):
 
 - **The original's side**: the Python that can run for the test, without its comments and docstrings. Of the start-up
   tests' helpers (`tests/objects/startup_run.py` and the modules with an `OPS` table) only the parts its operations can
   reach count: the branches of an `op()` for the operations its inputs give, and the functions, constants and members
-  those name, and so on from there. So a new operation, with functions of its own, sends no other test back. What a
-  helper does when it is imported or when its object is made counts for every start-up test. **A helper that puts hooks
+  those name, and so on from there. So a new operation, with functions of its own, sends no other test back, and neither
+  does a new helper module or a change to one ("A helper module's set-up" below says what it takes). **A helper that puts hooks
   on the emulator does it in its first operation, not in its constructor**: in the constructor it changes the run of
   every test that comes to the hook's address, and they are all due. Everything else a test lists or imports counts by
   its contents, as before.
@@ -473,7 +473,7 @@ enters, whole. Two more things then count only for the tests whose original came
 - **a stop**, put into `NOT_PORTED` or taken out of it. A test that stops at a stop came to it: its block was entered.
 - **a hook that a helper's constructor puts on.** One on a range counts for a test that came to any address in it. Recording a checkout's
   inputs makes one object of each such helper, with a stand-in for the emulator, to see where its hooks go. That is only done for a
-  constructor that does nothing but set its own members to plain values and put code hooks on, with no `if` or comparison; when an
+  constructor that does nothing but set its own members up and put code hooks on, with no `if` or comparison; when an
   address comes from the emulator's side, or the constructor or the module does anything else, the helper counts for every start-up test.
 
 A test that would come to a new stop only because our program answers otherwise needs no rule of its own. The original is given the test's
@@ -496,6 +496,43 @@ The lists are in `<ledger>.answers/ran/`, about 12 KB each, the last 3,000 used.
 part of a second however long the run is; the block hook costs too little to measure. `status` takes about 0.1 s for each test whose files changed.
 
 `test_ledger.py selftest` checks these on a small project of its own (`tools/test_answers_selftest.py`).
+
+#### A helper module's set-up
+
+`startup_run.py` imports every helper module with operations (an `OPS` table) and makes its object for every start-up test, used or not. So
+a module counts only for the tests that use it as long as those two things **change nothing but the module's own names and the object's own
+members**: a test that uses neither cannot tell what is in them. `Still` in `tools/test_helpers.py` reads the code for that. It knows:
+
+- tables worked out at import: loops, `TABLE.update(...)` on a table the module made itself, calls of the module's own functions;
+- a file read at import (`startup_title.py` reads the addresses in `src/game/common/file_select_list.h`): it counts with the module;
+- in a constructor: its own members and the tables they hold, its base's constructor, an object of a class of `tests/objects` for which all this holds too (`block_compare.BlockWatch`, another
+  module's operations), `self.reset()`, and code hooks, which count by their addresses (above);
+- `self.x.reset()` and `self.x.close()` on a module's object, as `startup_run.py` calls them for every case. A loop there over a member that is
+  always empty until an operation runs (`for h in self.hooks`) does nothing;
+- something put in another such module's table or in a list of its object (`orig.life.more.append(...)`), when that one has no `reset` or `close`:
+  the module then counts for the tests that use either;
+- the lines that adding a module takes in `startup_run.py` or `startup_render.py`: the import, the object, `if kind in M.OPS`, and those calls.
+
+Every statement and every call must be of a kind it knows. Anything else makes the module count for every start-up test at each change to it:
+a member of the runner's set, a call of the emulator, a `while`, a function handed on that isn't known. A module that needs such a thing does it
+**in its first operation**. The snapshots keep the test side's objects and the modules' tables, so a case that begins from a kept state has what
+that state had.
+
+`merge_check.py`'s `helpers` check fails for a module that counts for every start-up test, with the line that does it, and `status` prints a
+`HELPER` line for it. One that must count is in `COUNT_FOR_ALL` (`tools/test_helpers.py`) with its reason: what every case runs names it. Even
+then a new operation, function or constant in it sends no test back that doesn't use it.
+
+A test that counts by its files (above) has no such rule: one that imports `startup_run.py`, even for its list `GAME` alone, is due at each
+change to a helper module.
+
+**What this can't see:** an import or a constructor that raises an error stops every start-up test, whoever uses the module. The passes of the others
+stay, since what they compared is as it was, and the next run of any start-up test shows the error.
+
+**A change to the rule itself** gives what counts for a test another name, so every start-up test would be due. `test_ledger.py carry-rule --at
+<checkout> --reason "..."`, with the new tool on a checkout of the commit that has the passes, writes each pass that checkout has by its own tools again
+under the new name: the same code, the same list of what the test ran, the same answers. One whose answers are others when the new tool asks
+(it may fill new memory otherwise) is not carried. What changed since that commit is then for `status` to find,
+as for any pass. Only the lead runs it; `--dry-run` counts.
 
 ## Drawing: what our renderer is told, against the 3DS's own words
 

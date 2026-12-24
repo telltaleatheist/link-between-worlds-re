@@ -408,6 +408,10 @@ class Judge:
         return [] if not self.extra or any(r.get('stops') == self.stops_id and 'addresses' in r for r in rows) else \
             [{'stops': self.stops_id, 'addresses': sorted(self.stops)}]
 
+    def tell_loud(self, say=print):
+        for m, why in self.rule.loud:
+            say('HELPER %s counts for every start-up test, used or not: %s (docs/testing.md, "A helper module\'s set-up")' % (m, why))
+
     def tell_unsteady(self, say=print):
         for t, inputs in sorted(self.rule.unsteady.items()):
             say('UNSTEADY %s: our program answers the same input differently from one time to the next (input%s %s): it has a fault, '
@@ -523,6 +527,7 @@ def cmd_status(args, root):
     for run, n, of, commit, when in unended_runs(rows, {(t, fps[t]) for t in requested}):
         print('run %s at %s has no end marker (stopped, or still going): %d of its %d tests recorded, the last %s'
               % (run, commit, n, of, when))
+    judge.tell_loud()
     judge.tell_unsteady()
     return 0
 
@@ -652,7 +657,7 @@ def run_due(args, root, reason, path, rows_before, tests, judge, requested):
 # under the fingerprint the ledger's code at the base makes (fingerprints_at: ALBW-211 changed what a fingerprint
 # covers), and as that code made it before ALBW-201 (run_capped.py in the hash). Each test is refused if any file its
 # fingerprint covers now, newly covered ones included, reads differently at the base.
-LEDGER_CODE = ('test_ledger', 'source_closure', 'cxx_standard', 'test_answers')   # the files that make a fingerprint
+LEDGER_CODE = ('test_ledger', 'source_closure', 'cxx_standard', 'test_answers', 'test_helpers', 'filled_memory')   # the files that make a fingerprint
 
 
 def fingerprints_at(root, tests, old_tree):
@@ -665,7 +670,7 @@ def fingerprints_at(root, tests, old_tree):
     try:
         for n in LEDGER_CODE:
             data = old_tree.read('tools/%s.py' % n)
-            if data is None and n == 'test_answers':   # before ALBW-398
+            if data is None and n in ('test_answers', 'test_helpers', 'filled_memory'):   # from before this file was
                 continue
             if data is None:
                 die('carry refused: %s has no tools/%s.py to fingerprint its passes with' % (old_tree.commit, n))
@@ -781,6 +786,54 @@ def carry_answers(root, reason, repo, dry_run=False):
     print('test_ledger: carry-answers at %s%s: %s; %d count by their files as before' % (
         commit, ' (dry run: nothing written)' if dry_run else '', ', '.join('%d %s' % (n, k) for k, n in sorted(counts.items())),
         len(tests) - len(judge.extra)))
+    return 0
+
+
+def carry_rule(root, reason, repo, dry_run=False):
+    """The passes a checkout has by its own tools' rule, as passes by this one's: for a change of what counts for a test that counts by
+    answers (the lead runs it, on a checkout of the commit whose passes are worth it). A pass is carried only when our program gives this
+    tool the answers it passed with: the two may ask in another way (what new memory is filled with, say). The code, the lists of what each test ran and our
+    answers are that checkout's on both sides, so only the name of what counts is made anew: whether a later commit changed any of it is
+    then for `status` there to say, as for a pass of its own."""
+    if not reason:
+        die('carry-rule needs --reason (it goes on every carried row)')
+    rows, tests = read_ledger(ledger_path(root)), list_tests(root)
+    saved, path = {n: sys.modules.pop(n) for n in LEDGER_CODE if n in sys.modules}, list(sys.path)
+    try:   # the ledger as that checkout has it
+        sys.path.insert(0, str(root / 'tools'))
+        spec = importlib.util.spec_from_file_location('test_ledger_of_checkout', root / 'tools/test_ledger.py')
+        then = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(then)
+    finally:
+        for n in LEDGER_CODE:
+            sys.modules.pop(n, None)
+        sys.modules.update(saved)
+        sys.path[:] = path
+    old = then.Judge(root, tests, sorted(tests), rows)
+    old.rule.close()
+    passed = {t: r for t, r in ((t, old.last(t)) for t in old.extra) if r and r['result'] == 'ok'}
+    judge = Judge(root, tests, sorted(tests), rows, ask=passed)
+    judge.rule.close()
+    counts, out = collections.Counter(), []
+    commit, now = git(root, 'rev-parse', '--short=12', 'HEAD'), local_now()
+    for t in sorted(judge.extra):
+        r = passed.get(t)
+        side = r and r.get('ran') and judge.followed(t, r['ran'])
+        why = 'no pass there' if not r else 'our program gave no answers' if not judge.extra[t]['ours'] else \
+            'already passed' if judge.last(t) and (judge.last(t).get('followed') == side or not side) else \
+            'our program answers otherwise when this rule asks' if judge.extra[t]['ours'] != r['ours'] else \
+            'what it ran cannot be followed' if r.get('ran') and not side else None
+        counts[why or 'carried'] += 1
+        if why:
+            print('  %s: not carried: %s' % (t, why)) if why != 'already passed' else None
+            continue
+        out.append({'test': t, 'repo': repo, 'fingerprint': judge.fps[t], 'result': 'ok', 'time': now, 'commit': commit, 'carried': True,
+                    'from': r.get('commit'), 'from_fingerprint': r['fingerprint'], 'reason': reason, **judge.extra[t],
+                    **({'ran': r['ran'], 'followed': side} if side else {})})
+    if not dry_run:
+        append_ledger(ledger_path(root), judge.stops_row(rows) + out)
+    print('test_ledger: carry-rule at %s%s: %s' % (commit, ' (dry run: nothing written)' if dry_run else '',
+                                                  ', '.join('%d %s' % (n, k) for k, n in sorted(counts.items()))))
     return 0
 
 
@@ -1138,7 +1191,7 @@ def carry_selftest(tmp, check):
         (root / d).mkdir(parents=True)
     here = Path(__file__).resolve()
     shutil.copy(here.parent.parent / 'tests/differential/run_capped.py', root / 'tests/differential/run_capped.py')
-    for helper in ('test_ledger.py', 'cxx_standard.py', 'source_closure.py', 'test_jobs.py', 'test_answers.py'):
+    for helper in ('test_ledger.py', 'cxx_standard.py', 'source_closure.py', 'test_jobs.py', 'test_answers.py', 'test_helpers.py', 'filled_memory.py'):
         shutil.copy(here.parent / helper, root / 'tools' / helper)
     (root / RUNNER).write_text(SELF_RUNNER)
     for n in ('test_a.py', 'test_b.py', 'test_d.py'):
@@ -1281,7 +1334,7 @@ def submodule_selftest(tmp, check):
         (root / d).mkdir(parents=True)
     here = Path(__file__).resolve()
     shutil.copy(here.parent.parent / 'tests/differential/run_capped.py', root / 'tests/differential/run_capped.py')
-    for helper in ('test_ledger.py', 'cxx_standard.py', 'source_closure.py', 'test_jobs.py', 'test_answers.py'):
+    for helper in ('test_ledger.py', 'cxx_standard.py', 'source_closure.py', 'test_jobs.py', 'test_answers.py', 'test_helpers.py', 'filled_memory.py'):
         shutil.copy(here.parent / helper, root / 'tools' / helper)
     (root / RUNNER).write_text(SELF_RUNNER)
     for n in ('test_a.py', 'test_b.py', 'test_d.py'):
@@ -1356,7 +1409,7 @@ def selftest():
         env = dict(os.environ, ALBW_TEST_LEDGER=str(tmp / 'ledger.jsonl'), ALBW_CODE_BIN=str(fake))
         quiet = dict(capture_output=True, text=True, cwd=str(root), env=env)
         # the ledger finds the project from its own place: copy it in
-        for helper in ('test_ledger.py', 'cxx_standard.py', 'source_closure.py', 'test_jobs.py', 'test_answers.py'):
+        for helper in ('test_ledger.py', 'cxx_standard.py', 'source_closure.py', 'test_jobs.py', 'test_answers.py', 'test_helpers.py', 'filled_memory.py'):
             shutil.copy(Path(__file__).resolve().parent / helper, root / 'tools' / helper)
         me = [sys.executable, str(root / 'tools/test_ledger.py')]
 
@@ -1469,22 +1522,24 @@ def main():
     p.add_argument('--reason', help='written on every carried row (required)')
     p.add_argument('--repo', help='the repo name for the ledger (default: the checkout\'s folder)')
     p.add_argument('--dry-run', action='store_true', help='say what would be carried, write nothing')
-    p = sub.add_parser('carry-answers', help='give the passes a checkout has by its files to the same tests by its answers (the lead runs it)')
-    p.add_argument('--at', type=Path, default=TOOL_ROOT, help='the checkout (default: this one)')
-    p.add_argument('--reason', help='written on every carried row (required)')
-    p.add_argument('--repo', help='the repo name for the ledger (default: the checkout\'s folder)')
-    p.add_argument('--dry-run', action='store_true', help='say what would be carried, write nothing')
+    for name, what in (('carry-answers', 'give the passes a checkout has by its files to the same tests by its answers (the lead runs it)'),
+                       ('carry-rule', 'give the passes a checkout has by its own tools\' rule the names this one\'s has for them (the lead runs it)')):
+        p = sub.add_parser(name, help=what)
+        p.add_argument('--at', type=Path, default=TOOL_ROOT, help='the checkout (default: this one)')
+        p.add_argument('--reason', help='written on every carried row (required)')
+        p.add_argument('--repo', help='the repo name for the ledger (default: the checkout\'s folder)')
+        p.add_argument('--dry-run', action='store_true', help='say what would be carried, write nothing')
     sub.add_parser('selftest')
     args = ap.parse_args()
     if args.cmd == 'run' and args.jobs < 1:
         die('--jobs is at least 1')
     if args.cmd == 'selftest':
         return selftest()
-    if args.cmd == 'carry-answers':
+    if args.cmd in ('carry-answers', 'carry-rule'):
         root = args.at.resolve()
         announce(root)
         check_submodules(root)
-        return carry_answers(root, (args.reason or '').strip(), repo_name(root, args.repo), args.dry_run)
+        return (carry_answers if args.cmd == 'carry-answers' else carry_rule)(root, (args.reason or '').strip(), repo_name(root, args.repo), args.dry_run)
     if args.cmd == 'carry':
         announce(TOOL_ROOT)
         base = git(TOOL_ROOT, 'rev-parse', '--verify', args.base + '^{commit}') or die('not a commit: %s' % args.base)

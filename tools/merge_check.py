@@ -40,6 +40,9 @@ code is 1 when any check fails, else 0; `look` alone does not fail. The checks, 
                  he would be destroyed as the tests' program ends, and his end stops it, failing tests far from the one that
                  added him (ALBW-473). Kept<> and Bare<> (tests/objects/made_player.h), references, pointers, locals that are
                  not static and members of what is made with new are fine
+  helpers        no op module of tests/objects counts for every start-up test (tools/test_helpers.py, Still): one whose import or whose
+                 object changes something not its own makes them all due at each change to it, and fails with the line. One that
+                 must is in COUNT_FOR_ALL there, with its reason
   addresses      3DS code addresses as data in src (not in comments, notPorted(), noLibrary() or originalFaults()):
                  look. A named constant, define or enumerator set to one is a look of its own kind (an enum of vtable
                  addresses once slipped past as a "named constant": ALBW-221), and so is a name like Vtable6E88C4 or
@@ -453,6 +456,29 @@ def check_tests_apart(git, rep, sha, game):
         rep.add("tests-apart", "pass", "no include of tests/ in %s, and only targets named _tests have its files" % game["code_dirs"])
 
 
+def check_helpers(git, rep, sha, game):
+    """No op module counts for every start-up test, but those test_helpers.COUNT_FOR_ALL has a reason for."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import test_helpers
+    folder = test_helpers.OBJECTS
+    names = [n[len(folder):-3] for n in git("ls-tree", "--name-only", sha, folder, check=False).stdout.splitlines() if n.endswith(".py")]
+    if folder + "startup_run.py" not in [folder + n + ".py" for n in names]:
+        rep.add("helpers", "pass", "no start-up tests")
+        return
+    texts = {}
+
+    def read(path):
+        if path not in texts:
+            shown = git("show", "%s:%s" % (sha, path), check=False)
+            texts[path] = None if shown.returncode else shown.stdout.encode()
+        return texts[path]
+    lines = ["%s%s.py: %s" % (folder, m, why) for m, why in test_helpers.loud_helpers(read, names)]
+    if lines:
+        rep.add("helpers", "fail", 'a test helper counts for every start-up test, used or not (docs/testing.md, "A helper module\'s set-up")', lines)
+    else:
+        rep.add("helpers", "pass", "every op module counts only for the tests that use it, but for %s" % ", ".join(sorted(test_helpers.COUNT_FOR_ALL)))
+
+
 def build_errors(log):
     """What the compiler or linker said of each step that failed, without its command line; a log with none gives its end."""
     lines, out, i = log.splitlines(), [], 0
@@ -843,6 +869,7 @@ def run(argv=None, repo=None, status_cmd=None):
     check_tests_apart(git, rep, sha, game)
     check_file_lists(git, rep, sha, game)
     check_link_at_exit(git, rep, sha, game)
+    check_helpers(git, rep, sha, game)
     if a.no_audit:
         rep.add("functions", "look", "not checked (--no-audit)")
     else:
