@@ -404,6 +404,9 @@ public:
     bool slipsAtWalls() const;       // 0x0053F6D8: held by a wall with no floor under him he is let down a little, but in some states
     bool strikes() const;            // 0x0053FD00: three of a weapon's, in which the ball at his head goes with it
     // What is asked before a place is kept that he can be put back at (0x0034097C; player_good_place.cpp).
+    // 0x002914B0, as a stage is made ready: +0xD0, whether the good places he stands on are kept there (PlayerPart604::ballsAndEdge); not
+    // in 0 2, 0xF, 0x11 and 0x24, nor in 1 8, 0x11 and 0x1A. FIX (A): without a world its room is read through null.
+    void takeStage();
     bool keepsNoPlace();             // 0x0053FC7C: not in this state, or not yet, or he is in deep water
     bool staysPut();                 // 0x0053FF58: asked nothing on firm ground, he stays exactly where he is; not when hurt, pushing or pulling
     // 0x0053FD30 (11 callers)

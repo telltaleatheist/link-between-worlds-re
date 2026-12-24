@@ -450,6 +450,8 @@ address	upstream_source	left_out	ours	story
 001DC844	src/work8/lead/matched_1020/001DC844_replace_prov1.cpp	yes	src/game/player/player_scene.cpp	ALBW-502
 001DC928	src/work8/lead/matched_1020/001DC928_replace_prov1.cpp	yes	src/game/player/link_shown.cpp	ALBW-460
 001DCD60	src/work4/agent2/func_001DCD60.cpp	yes	src/game/player/link_walk.cpp	ALBW-475
+001DCD9C	src/work4/agent2/func_001DCD9C.cpp	yes	src/game/player/link_models.cpp	ALBW-526
+001DCDA4	src/work4/agent2/func_001DCDA4.cpp	yes	src/game/player/link_models.cpp	ALBW-526
 001DCE44	src/work4/gpt/swap/func_001DCE44.cpp	yes	src/game/player/player_frame.cpp	ALBW-461
 001DCF58	src/work8/lead/matched_1020/001DCF58_replace_prov1.cpp	yes	src/game/player/player_frame.cpp	ALBW-461
 001DD0C0	src/work8/lead/matched_1020/001DD0C0_replace_prov1.cpp	yes	src/game/graphics/area_change.cpp	ALBW-355
@@ -735,6 +737,7 @@ address	upstream_source	left_out	ours	story
 0028D580	src/work8/lead/matched_1020/0028D580_replace_pragma1126.c	yes	src/game/player/link_motion.cpp	ALBW-441
 0028D7A4	src/work5/templater/gen/func_0028D7A4.cpp	yes	src/game/player/link_walk.cpp	ALBW-475
 0028D7B4	src/work7/gpt25/best/func_0028D7B4.cpp	yes	src/game/player/link_motion.cpp	ALBW-441
+0028D7DC	src/work8/permuter_match/0028D7DC.c	yes	src/game/player/player_model.cpp	ALBW-526
 0028E064	src/work7/gpt25/func_0028E064.cpp	yes	src/game/player/link_models.cpp	ALBW-410
 0028E3D0	src/work8/lead/matched_1020/0028E3D0.cpp	yes	src/game/player/action_items.cpp	ALBW-232
 0028F1FC	src/work7/gpt17/func_0028F1FC.cpp	yes	src/game/player/link_walk.cpp	ALBW-475
@@ -1020,6 +1023,7 @@ address	upstream_source	left_out	ours	story
 002FEA3C	src/work8/lead/matched_1020/002FEA3C_replace_pragma1126.c	yes	src/game/graphics/render_singleton.cpp	ALBW-354
 002FEA9C	src/work8/lead/matched_1020/002FEA9C_replace_pragma1126.c	yes	src/game/graphics/render_singleton.cpp	ALBW-155
 002FF5BC	src/work5/templater/gen/func_002FF5BC.cpp	yes	src/game/graphics/holder_2c3034.cpp	ALBW-376
+002FF73C	src/work5/templater/gen/func_002FF73C.cpp	yes	src/game/graphics/holder_2c3034.cpp	ALBW-526
 00300218	src/work5/templater/gen/func_00300218.cpp	yes	src/game/player/link_shown.cpp	ALBW-460
 003057B4	src/work7/gpt25/best/func_003057B4.cpp	yes	src/game/player/action_stage.cpp	ALBW-252
 0030D008	src/work8/lead/matched_1020/0030D008.cpp	yes	src/game/message/talk.cpp	ALBW-431

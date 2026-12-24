@@ -129,6 +129,12 @@ struct BchReleased {
     uint32_t offset = 0;
 };
 
+// A number the game wrote over a word of a prepared file that the relocation had rewritten (#847).
+struct BchGiven {
+    BchRef at;
+    uint32_t value = 0;
+};
+
 struct H3dResource {
     static constexpr uint32_t k3dsSize = 0x34;
     bool filled = false;                    // ours: whether 0x003FCCF8 set +0x00 to +0x1C and +0x28 to +0x30
@@ -148,6 +154,7 @@ struct H3dResource {
     std::vector<BchBinding> bindings;       // the words 0x003FC460 wrote, in its order (a word's last one holds)
     std::vector<BchTextureList> textureLists;   // what 0x003FC354 wrote, in its order
     std::vector<BchReleased> released;          // the words 0x003FD0C8 wrote, in its order
+    std::vector<BchGiven> given;                // each word once, with the last number written
     std::shared_ptr<const albw_gfx::record::FileLists> lists;   // ours: what the file's own command lists say, read when it was first prepared
 };
 
@@ -237,6 +244,8 @@ uint32_t bchWordValue(const H3dResource& h3d, BchRef at, uint32_t faultAt);
 // The number the original reads in a word of the file, a GPU form included: as bchWordValue, but a word the relocation
 // made a GPU form (types 5 to 8 and 10 to 14) reads as that form (an index stream's address, 0x005688C0).
 uint32_t bchWordAsRead(const H3dResource& h3d, BchRef at, uint32_t faultAt);
+// `value` written over the word at `at`, which bchWordAsRead reads from then on, until the file is let go of or prepared again.
+void bchGive(H3dResource& h3d, BchRef at, uint32_t value);
 
 // Where entry `i` of one of the contents' lists is (the list's pointer at the contents' `listAt`: +0x00 the models,
 // +0x60, +0x6C and +0x78 the animations), the list read as create_ reads it (`faultAt`).

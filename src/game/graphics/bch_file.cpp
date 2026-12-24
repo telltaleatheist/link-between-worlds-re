@@ -145,6 +145,7 @@ int32_t prepareBch(H3dResource* h3d, uint8_t* file, uint32_t fileSize, const Bch
     if (h3d) {
         h3d->relocations = std::move(relocations);
         sortRelocations(*h3d);
+        h3d->given.clear();
         h3d->appended = std::move(appended);
     }
     if (int32_t(r.error) < 0)
@@ -818,7 +819,20 @@ uint32_t unrelocateBch(H3dResource& h, Written& now) {
 
 }  // namespace
 
+void bchGive(H3dResource& h, BchRef at, uint32_t value) {
+    for (BchGiven& g : h.given) {
+        if (g.at.section == at.section && g.at.offset == at.offset) {
+            g.value = value;
+            return;
+        }
+    }
+    h.given.push_back({at, value});
+}
+
 uint32_t bchWordAsRead(const H3dResource& h, BchRef at, uint32_t faultAt) {
+    for (const BchGiven& g : h.given)
+        if (g.at.section == at.section && g.at.offset == at.offset)
+            return g.value;
     for (const BchBinding& b : h.bindings)
         if (b.at.section == at.section && b.at.offset == at.offset)
             return bchWordValue(h, at, faultAt);
@@ -924,6 +938,7 @@ uint32_t releaseBch(H3dResource* h3d) {
     h.relocations.clear();
     h.relocationsByPlace.clear();
     h.textureLists.clear();
+    h.given.clear();
     return error;
 }
 

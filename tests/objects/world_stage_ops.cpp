@@ -171,7 +171,10 @@ uint32_t is(const T* o) {
 }
 
 const albw::ArrivalParts kAnswers = {
-    [](albw::Object00711010* o) { answered(0x001DCD9C, {is(o)}); },
+    [](albw::Object00711010* o) {
+        if (!answeredPorted(0x001DCD9C, {is(o)}))
+            gOwn.makeLinkModels(o);
+    },
     [](albw::StreetPassMgr* o) { answered(0x004C65B8, {o == albw::StreetPassMgr::sPlay}); },
     [](Map* o) {
         if (!answeredPorted(0x004ABA98, {is(o)}))

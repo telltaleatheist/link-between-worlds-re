@@ -28,7 +28,7 @@
 namespace albw {
 
 ArrivalParts gArrivalParts = {
-    [](Object00711010*) { notPorted(0x001DCD9C); },
+    Object00711010::makeModels,
     [](StreetPassMgr*) { notPorted(0x004C65B8); },
     [](Object0070C8E0* map) { map->makeStage(); },
     Object00711010::putLink,

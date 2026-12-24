@@ -498,6 +498,38 @@ void EyeView::layUnder() const {
     }
 }
 
+// 0x002FF73C
+void FollowingView::clearInstances(FollowingView* self) {
+    if (!self)
+        originalFaults(0x002FF740, "no view: what its picture is taken of cleared through null");
+    self->m178.ptrNum = 0;
+    self->instance = nullptr;
+}
+
+// 0x002FF74C
+void FollowingView::addInstance(FollowingView* self, const ModelInstance* of, bool first) {
+    if (!self)
+        originalFaults(first ? 0x002FF754 : 0x002FF758, "no view: an instance given to it through null");
+    if (first)
+        self->instance = of;
+    if (self->m178.indexOf(of) >= 0)
+        return;
+    self->m178.pushBack(const_cast<ModelInstance*>(of));
+    if (!first && !self->instance)
+        self->instance = of;
+}
+
+// 0x002FF7D0
+void FollowingView::dropInstance(FollowingView* self, const ModelInstance* of) {
+    if (!self)
+        originalFaults(0x002FF7D8, "no view: an instance taken out of it through null");
+    const int32_t at = self->m178.indexOf(of);
+    if (at >= 0)
+        self->m178.erase(at, 1);   // 0x0048C320
+    if (self->instance == of)
+        self->instance = self->m178.ptrNum != 0 ? static_cast<const ModelInstance*>(self->m178.ptrs[0]) : nullptr;
+}
+
 // 0x002FFDE8
 void FollowingView::step() {
     if (flags & kStill)

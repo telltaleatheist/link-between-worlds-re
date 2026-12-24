@@ -47,6 +47,12 @@ struct FollowingView : sead::IDisposer {
     // from one unit away in the direction the turn +0x168 gives; with flag 8, once, its projection made again. FIX (A): with
     // no viewport the original reads it through null.
     void step();
+    // The instances its picture is taken of. 0x002FF73C: none any more, and none followed. 0x002FF74C: `of` one of them, when there is
+    // room and it is not one already; followed when `first`, or when nothing is. 0x002FF7D0: `of` no longer one, and when it was
+    // followed, the first left is. FIX (A): no view is used through null.
+    static void clearInstances(FollowingView* self);
+    static void addInstance(FollowingView* self, const ModelInstance* of, bool first);
+    static void dropInstance(FollowingView* self, const ModelInstance* of);
 
     enum : uint32_t {
         kNewProjection = 8,         // the projection is to be made again
@@ -67,7 +73,7 @@ struct FollowingView : sead::IDisposer {
     sead::ScreenSetup setup;                 // +0x3C: the picture's 3DS address first
     uint8_t* picture = nullptr;              // ours: its memory, null in VRAM
     uint32_t pictureBytes = 0;               // +0x84
-    float m88[4] = {};                       // +0x88
+    float m88[4] = {};                       // +0x88: the color the picture is cleared to (0x002FF4C0)
     const Viewport* viewport = nullptr;      // +0x98: a RenderViewport
     float inverse[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};   // +0x9C: the camera's view inverted
     LookAtCamera camera;                     // +0xCC
@@ -75,8 +81,8 @@ struct FollowingView : sead::IDisposer {
     float m164 = 1.1f;                       // +0x164: the projection is 2 over this high
     uint32_t turn = 0x80000000;              // +0x168: about the instance's y axis; half a turn (0x0070BBF8)
     float offset[3] = {0.0f, 0.89f, 0.0f};   // +0x16C: from the instance, in its own axes (0x0074F6D0)
-    sead::PtrArrayImpl m178{0, 0, nullptr};  // +0x178
-    const ModelInstance* instance = nullptr; // +0x184
+    sead::PtrArrayImpl m178{0, 0, nullptr};  // +0x178: the instances its picture is taken of
+    const ModelInstance* instance = nullptr; // +0x184: the one it follows
     uint32_t flags = 0;                      // +0x188
 
 private:

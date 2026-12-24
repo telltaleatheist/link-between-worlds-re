@@ -323,13 +323,18 @@ W3, in `src/game/common/world_kind.cpp`, with the kind's parts in `map_course.cp
 (`0x004EA08C`, `0x004E985C`, `0x004E977C`) are W14's. The world calls these functions as its task of the kind is made and ended.
 
 **W4**, in `src/game/common/world_stage.cpp`: the task "TaskStage" (`0x00518CCC`) with its prepare, enter, calc and exit, the stage made ready and dropped, and what each of the objects it goes through does
-for it. `ArrivalParts` names what it calls that is not ported, each a stop: Link's models (`0x001DCD9C`), the menus' two (`0x00519594`, `0x0051C900`), the cutscene's three
-(`0x004B1A6C`, `0x004B0A0C`, `0x00122DC0`), the Shadow Link's three (`0x004C65B8`, `0x004C6838`, `0x004C77C8`), the save kept (`0x004C40E8`) and a thread's end (`0x0025D4F4`). It names five that are ported too, for the tests to note
-when they come: the stage itself, Link put at his door and the sound's three. Tests: `world_stage`, `world_stage_fields`, `world_stage_made`, `world_stage_alone`, `world_stage_stops` and `world_stage_gone` (`tests/differential/test_world_stage.py`,
+for it. `ArrivalParts` names what it calls that is not ported, each a stop: the menus' two (`0x00519594`, `0x0051C900`), the cutscene's three
+(`0x004B1A6C`, `0x004B0A0C`, `0x00122DC0`), the Shadow Link's three (`0x004C65B8`, `0x004C6838`, `0x004C77C8`), the save kept (`0x004C40E8`) and a thread's end (`0x0025D4F4`). It names six that are ported too, for the tests to note
+when they come: Link's models (W16), the stage itself, Link put at his door and the sound's three. Tests: `world_stage`, `world_stage_fields`, `world_stage_made`, `world_stage_alone`, `world_stage_stops` and `world_stage_gone` (`tests/differential/test_world_stage.py`,
 `tests/objects/world_stage_read.py`): at each of the sixteen both sides note how everything these functions write stands at that moment, so the order of the rest is compared too.
 
 W15, in `src/game/player/link_models.cpp`: Link's models and motions, made with the world, and what a new kind of place asks of the player (`0x005183A4`). docs/link-models.md has what each table holds and
-when each file is read. The items' models and a stage's own motions are read by W4's `0x001DCD9C`, which isn't ported.
+when each file is read.
+
+**W16**, in `src/game/player/link_models.cpp` and `flat_link.cpp`: Link's models as a stage is made ready (`0x001DCD9C`, `Player::makeModels`; step 4 above). His items' models are read again when what he has of
+them changed. Then each of his 25 things lets go of the instances it had, which are made again as he is put at his door, and his painting gets the bodies for his clothes and his picture. The stage's own motions are
+given to both animators that move him. Last his machine notes whether the places he stands on are kept there (+0xD0, `0x002914B0`): they are, but in rooms 2, 0xF, 0x11 and 0x24 of kind 0 and rooms 8, 0x11 and 0x1A of
+kind 1. docs/link-models.md, "The painting", has the bodies. Test: `link_arrives` (`tests/differential/test_link_arrives.py`, `tests/objects/link_arrives_read.py`).
 
 W5, in `src/game/graphics/place_light.cpp` and `scene_env.cpp`: a place's light, made ready and dropped (docs/lighting-setup.md, "A place's light"). `0x00271494` in the table above is
 its first part. It took five functions that the list below leaves out or gives to L6 (`0x0016A91C`, `0x0016B2E4`, `0x001B78E0`, `0x001E0B94`, `0x0026FB30`) and the reset and read
@@ -572,7 +577,7 @@ In porting order. Where "ran" is less than "bytes", the rest is reached only by 
 | W13 | The camera that follows Link, 4 of 4: what never ran | 7,988 | 21 | 0 | the camera in the cases the runs did not meet | direct calls; first find which cases these are | W10 |
 | W14 (ported) | The world's part in the sound | 7,164 | 35 | 4,268 | a place's music starts, fades and changes with what happens | the calls the sound gets, in order, for each part of a visit | ALBW-324 |
 | W15 (ported) | Link's models and motions read | 5,696 | 12 | 5,696 | Link and what he holds can be drawn | the holder made, then a stage's files; the tables compared | M1, K6 |
-| W16 | The flat Link read | 4,204 | 13 | 3,764 | Link can become a painting | the same, for the flat Link's model and clips | W15, M2 |
+| W16 (ported) | The flat Link read | 4,204 | 13 | 3,764 | Link can become a painting | the same, for the flat Link's model and clips | W15, M2 |
 | W17 (ported) | Another place asked for | 2,756 | 20 | 976 | doors, stairs and warps lead somewhere | every answer of `0x004EF418`: refused, the same kind, another kind; both tasks' exits follow | W3, W4, W6, W14 |
 | W18 (ported) | The next stage read while you play | 4,260 | 12 | 3,460 | no wait at the edge of a field | `0x001E1A88` on two neighbors, the file's parts compared | none of these |
 | W19 | Walking over into the next stage | 4,952 | 20 | 4,204 | the fields are one piece of land | the walk both ways between two neighbors, then the old one dropped | W7, W17, W18, L10 |

@@ -51,6 +51,8 @@ public:
         void step(float wall, bool held);
         // 0x0028D700: every animation of it at the frame `at`, to go on by `rate` a step; at 0 with a rate below 0, at its end.
         void setFrame(float at, float rate);
+        // 0x0028D7DC: his motions as they are now (LinkModels::motions), once a stage's own are read. FIX (A): used through null when not there.
+        void takeMotions();
         void endFade();       // 0x0028D7B4: the motion that plays shown alone from now on
         float frame() const;       // 0x0053EE30: the frame it is at
         float lastFrame() const;   // 0x0053EDAC

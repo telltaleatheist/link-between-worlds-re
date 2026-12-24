@@ -11,12 +11,16 @@
 #include "game/common/object_00709df8.h"
 #include "game/common/world_objects.h"
 #include "game/graphics/bch_animation.h"
+#include "game/graphics/holder_2c3034.h"
 #include "game/graphics/model_instance.h"
 #include "game/graphics/render_mgr.h"
+#include "game/player/effect_slots.h"
+#include "game/player/flat_link.h"
 #include "game/player/hit_receiver.h"
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
 #include "game/player/player.h"
+#include "game/player/player_model.h"
 #include "game/player/state_machine.h"
 
 namespace albw {
@@ -290,6 +294,42 @@ GetItemTable::GetItemTable(const uint8_t* file, uint32_t size) {
         if (what >= 0 && what <= 3)
             row.mE8 = static_cast<uint8_t>(what);
     }
+}
+
+// --- a stage made ready ---
+
+// 0x001DCD9C
+void Object00711010::makeModels(Object00711010* self) { player::Player::makeModels(there(self, 0x001DCD9C).m14); }
+
+// 0x001DCDA4
+void player::Player::makeModels(Player* self) {
+    LinkModels& models = there(there(Object00711010::sInstance, 0x001DCDB4).models, 0x001DCDB8);
+    const bool again = models.readItems();   // slot +0x08
+    Player& player = there(self, 0x001DCDD0);
+    player.m6BE = again;
+    if (again)
+        for (EffectSlot* const slot : player.m630)
+            there(slot, 0x001DCDE0).clear();   // slot +0x0C
+    PlayerPart604::readFlat(player.m604, again);
+    if (models.readStageMotions()) {
+        there(player.model, 0x0028D800).upper.takeMotions();
+        player.model->lower.takeMotions();
+    }
+    there(player.m614, 0x002914B4).takeStage();
+}
+
+// 0x00341290
+void player::PlayerPart604::readFlat(PlayerPart604* self, bool again) {
+    if (again) {
+        sead::Heap* const heap = there(ResourceRoot::sInstance, 0x001E1ED4).m1950.heap;   // 0x001E1ECC
+        const sead::ScopedCurrentHeapSetter current(heap);
+        PlayerPart604& his = there(self, 0x003412CC);
+        display::FollowingView::clearInstances(his.picture);
+        FlatLink& flat = there(his.m28, 0x003412DC);
+        flat.picture = his.picture;
+        flat.readBody(there(there(Object00711010::sInstance, 0x003412EC).models, 0x003412F8).m430, heap);
+    }
+    there(there(self, 0x00341310).m28, 0x002D3050).readStageBody();
 }
 
 // --- a new kind of place ---

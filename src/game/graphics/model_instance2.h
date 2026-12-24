@@ -89,6 +89,9 @@ public:
     // Inlined where Link's painting is made: the size of its first texture, in the file (so for every instance of the model), as the
     // GPU takes it (0x82). FIX (A): with no such command the original writes at address 0, a fault at `faultAt`.
     void giveTextureSize(uint32_t size, uint32_t faultAt);
+    // Inlined where Link's painting is given its picture: where that texture is, as the GPU takes it (0x85: the physical address / 8),
+    // kept beside the file (docs/bch.md). FIX (A): the same.
+    void giveTextureAddress(uint32_t address, uint32_t faultAt);
 
     ThreeArrays<uint8_t*>* arrays = nullptr;   // +0x178: the first pass's three arrays, 0x5A each
     InstancePass passes[2];                    // +0x17C

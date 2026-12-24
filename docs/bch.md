@@ -758,7 +758,8 @@ is a `BchRelocation` record kept in the prepared file's object, in the table's o
 offset), what it names (part, offset) and its type, the form the GPU would read. Block A's list is kept the same way
 (`H3dResource::appended`). The later stories read a pointer of the file through these records (the word at a part
 and offset names that part and offset), never through the file's bytes, so the file stays as read and every pointer
-is a host pointer or a span.
+is a host pointer or a span. A relocated word the game writes over later is kept the same way (`H3dResource::given`, `bchGive`) and `bchWordAsRead` answers it:
+the address of the picture in the commands of the texture of Link's painting (docs/link-models.md, "The painting"). It is forgotten when the file is let go of or prepared again. Our renderer is not told of it.
 
 The 3DS forms (an address, a physical address, VRAM-relative) are not stored: our renderer is the platform's, not
 the 3DS GPU. The test writes them from the records.

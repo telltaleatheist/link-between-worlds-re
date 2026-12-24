@@ -101,6 +101,7 @@
 #include "link_shown_ops.h"
 #include "link_frame_ops.h"
 #include "link_door_ops.h"
+#include "link_arrives_ops.h"
 #include "link_touch_ops.h"
 #include "link_corner_ops.h"
 #include "follow_step_ops.h"
@@ -1961,6 +1962,8 @@ int main() {
             // what of him is shown (tests/objects/link_shown_read.py)
         } else if (objtest::linkDoorOp(text, answer, blocks, heaps)) {
             // how he comes in at a door (tests/objects/link_door_read.py)
+        } else if (objtest::linkArrivesOp(text, answer, blocks, heaps)) {
+            // his models as a stage is made ready (tests/objects/link_arrives_read.py)
         } else if (objtest::linkTouchOp(text, answer, blocks, heaps)) {
             // what he meets (tests/objects/link_touch_read.py)
         } else if (objtest::linkCornerOp(text, answer, blocks, heaps)) {

@@ -306,6 +306,12 @@ void ModelInstance2::giveTextureSize(uint32_t size, uint32_t faultAt) {
     albw_ctr::putLe32(const_cast<uint8_t*>(bchBytes(*texSize.file, texSize.at, 4, faultAt)), size);
 }
 
+void ModelInstance2::giveTextureAddress(uint32_t address, uint32_t faultAt) {
+    if (!texAddress.file)
+        originalFaults(faultAt, "a texture whose commands give no address: written through null");
+    bchGive(const_cast<H3dResource&>(*texAddress.file), texAddress.at, address);
+}
+
 // 0x004CE804. FIX (A): a material with no parameters is read by the original through null (docs/fixes.md).
 void ModelInstance::setStateNumber(uint32_t number, int32_t zero, int32_t force) {
     if (uint32_t(m15C) == number && force == 0)

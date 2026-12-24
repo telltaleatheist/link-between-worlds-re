@@ -124,7 +124,7 @@ def stops():
     """A stage made: each part that has no port is stopped at, and where the original faults ours stops with the same address."""
     out = []
     first = stage(2, 1)
-    for n, at in ((0, 0x001DCD9C), (1, 0x004C65B8), (4, 0x004C6838), (5, 0x004B1A6C), (6, 0x004B0A0C), (7, 0x00519594), (8, 0x004C40E8)):
+    for n, at in ((1, 0x004C65B8), (4, 0x004C6838), (5, 0x004B1A6C), (6, 0x004B0A0C), (7, 0x00519594), (8, 0x004C40E8)):
         out.append(case(first + ['ws next 8 8 0 0', 'ws left %x' % n, 'ws make'], 'notported@%x' % at))
     # the place itself, its loader the real one: this world's memory has no room for a stage object
     out.append(case(first + ['sm on', 'sm real', 'ws left 2', 'ws make'], 'fault@10b3b4'))

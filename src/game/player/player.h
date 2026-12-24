@@ -285,6 +285,10 @@ public:
     // 0x00552FC0: he stands on something.
     bool stands() const { return (ground.flags & 9) != 0 || m168 != 0; }
 
+    // 0x00341290, as a stage is made ready: with `again` the painting's bodies read for his clothes, in the heap of his items' models
+    // (LinkModels::m430), and shown his picture; then the stage's own (FlatLink::readStageBody). FIX (A): what is not there is used
+    // through null.
+    static void readFlat(PlayerPart604* self, bool again);
     void showPainting(int32_t shown);   // 0x002D16D0: him as a painting, shown or not
 
     // In link_touch.cpp. What a face or an actor he meets is to him (0x003427F0 for the delegate); whether it counts.
@@ -457,6 +461,9 @@ public:
 
     // 0x001DBD7C, when a kind of place is made ready. FIX (A): what is not there is used through null.
     static void prepareKind(Player* self);
+    // 0x001DCDA4, as a stage is made ready: his items' models read again when their levels changed (+0x6BE; putAtDoor then makes what each
+    // of his things holds anew), and with them his painting; and the stage's own motions. FIX (A): the same.
+    static void makeModels(Player* self);
     // 0x00292770, which runs on into 0x002927A0, as his world ends: the state 0 asked for, and a frame of his state machine.
     static void stand(Player* self);
     // 0x0052EB40: which of his button slots has the item `item`, or -1.

@@ -121,6 +121,13 @@ LinkModel::Motion::Motion(ModelInstance* of, bool isUpper) : upper(isUpper), ins
     animator->apply(*instance, 0);    // 0x00168E9C
 }
 
+// 0x0028D7DC
+void LinkModel::Motion::takeMotions() {
+    const LinkModels& models = linkModels(0x0028D7F0, 0x0028D7FC);
+    for (int32_t n = 0; n < kLinkMotions; ++n)
+        there(animator, 0x0016A2A8).set(uint32_t(n), models.motions[n]);   // 0x0016A2A4
+}
+
 // 0x0028C954
 LinkModel::LinkModel(uint32_t address3ds)
     : IDisposer(nullptr, HeapNullOption::CurrentHeap, address3ds),

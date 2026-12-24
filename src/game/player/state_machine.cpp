@@ -712,5 +712,17 @@ change:
         mBC[0xC4 - 0xBC] = (isRoom7Or25() || player->m6BD != 0) ? 0 : 1;
 }
 
+// 0x002914B0
+void StateMachine::takeStage() {
+    uint8_t& keeps = mBC[0xD0 - 0xBC];
+    keeps = 1;
+    if (!Object00709DF8::sInstance)
+        originalFaults(0x002914C4, "no world: its room read through null");
+    const Room& room = Object00709DF8::sInstance->room;
+    const auto in = [&room](int8_t kind, int32_t number) { return room.kind == kind && room.number == number; };
+    if (in(0, 2) || in(0, 0xF) || in(0, 0x11) || in(0, 0x24) || in(1, 8) || in(1, 0x11) || in(1, 0x1A))
+        keeps = 0;
+}
+
 }  // namespace player
 }  // namespace albw

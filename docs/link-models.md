@@ -91,10 +91,10 @@ address of the file's bytes, which are given back right after: nobody was found 
 |---|---|
 | the start-up, with the actors' files | Link's own files |
 | the world made (`0x004EE6C8` calls `0x005183CC`) | the holder: places 0 to 6, 13, 14 and 20 to 31, the first 151 motions, GetItem.byaml |
-| a stage made ready (`0x001DCD9C`, W4) | the items (`0x00345F20`), whose answer goes to the player's +0x6BE; then the flat Link (`0x00341290`, W16); then the stage's motions (`0x003459C8`) |
+| a stage made ready (`0x001DCD9C`, W4) | the items (`0x00345F20`), whose answer goes to the player's +0x6BE; then the flat Link (`0x00341290`, "The painting" below); then the stage's motions (`0x003459C8`), given to both of his animators when there are any (`0x0028D7DC`) |
 | `0x001DD34C` | the stage's motions again |
 
-Both heaps are the resource root's, made anew when a scene opens (`0x001E1750`). Until then neither can be read. The callers above are not ported.
+Both heaps are the resource root's, made anew when a scene opens (`0x001E1750`). Until then neither can be read. The last caller above is not ported.
 
 ## His body
 
@@ -133,11 +133,24 @@ object's +0x28), so it is all there before he first goes into a wall:
   animation "nrmMap" (+0x0C) stands at its first frame;
 - **his bow on the wall** (+0x10), `World/PlayerItem/FlatLightBow.bch`, hidden, with the animations "FlatLightBow_ArrowShoot" and "FlatLightBow_linevibrate" (+0x14, +0x18) and the number of its arrow's mesh (+0x1C). The light's state number
   (`0x00522DDC`) picks its materials' state;
-- **room for four bodies** (+0x28), each an instance with three animators and the numbers of some meshes and joints. They are empty: their files are read as a stage is made ready. The painting and those there are shown or hidden together (`0x002D16D8`).
+- **room for four bodies** (+0x28), each an instance with three animators and the numbers of some meshes and joints. They are empty until a stage is made ready, below. The painting and those there are shown or hidden together (`0x002D16D8`).
 
-**How the picture gets onto it** was read, not ported. `0x00341290` gives the flat Link the picture that his model has (+0x20, the 128 by 128 one of "His body"). `0x002D175C` reads the body for the level of item 0x1F
-(the names are at `0x00796078`), puts it and the bow in the picture's view, sets where the view looks, and writes the address of the picture's memory into the painting's texture. So what is drawn into the picture is
-that flat body and the bow, not the model of him that walks about. The triangles of the painting are written by the game (docs/discoveries.md, "FrescoBase").
+**How the picture gets onto it.** When his items' models were read again, `0x00341290` (`PlayerPart604::readFlat`) empties the picture that his model has (the 128 by 128 one of "His body") of what it was taken of and gives it
+to the flat Link (+0x20). Then `0x002D175C` (`FlatLink::readBody`) reads the bodies for the clothes he wears, into the heap of his items' models:
+
+- the file is `World/PlayerItem/FlatLinkLv1.bch` to `FlatLinkLv4.bch` (`0x00796078`), by +0x430 of his models: item 0x1F's level less 2, at least 0;
+- `0x002D1C78` (`makeBodies`) takes two models out of it, `FlatLinkSide` and `FlatLinkFront`. Each gets three animators: how it moves (from the side "walk", "ArrowShoot" and "ArrowWalk", from the front only "walk"), its outline
+  shivering ("linevibrate"), and its eyes ("eyeclose", "eyesurprise"), which stand still. It notes the places of four meshes, the hint glasses, two rings and the lamp, and the joints "kandelaar" and "armR". The two rings are noted the other way
+  round for the front;
+- the picture is cleared to the color 0.87, 0.85, 0.847 with an alpha of 0 (+0x88), is taken of the body he has (+0x24) and of the bow, and follows the body;
+- the address of the picture's memory is written into the painting's texture's commands, in the file (docs/bch.md).
+
+So what is drawn into the picture is that flat body and the bow, not the model of him that walks about.
+
+**The stage's own bodies** (`0x002D3040`, `readStageBody`) come with every stage: the last two of the four are let go of, and in rooms of the kinds 0xE and 0x14 the two of the next better clothes are read, into the stage's memory, when he
+wears the first or the second. `0x002D2A74` turns to them once he has those clothes, so he can change there without another reading.
+
+The picture itself is not drawn yet: the view's draw (`0x002FF5D0`) is not ported. The triangles of the painting are written by the game (docs/discoveries.md, "FrescoBase").
 
 What `Link_model_sl` is for is not answered by this: nothing here uses it.
 
@@ -159,7 +172,10 @@ The same kind asked for again changes nothing. No model is made here by what is 
 
 `tests/differential/test_link_models.py`, with `tests/objects/link_models_read.py` for the original's side: `link_models` (the holder from the player's files, every table and every
 motion's object whole, and the heaps; rows made up; each file missing; no room), `link_items` (each level of each item, read again and not), `link_stage_motions` (every stage in the table
-above and those next to it; an animation found and bound) and `link_kind`. The player and what hangs on him are the test's own, as the code that makes him is not ported.
+above and those next to it; an animation found and bound) and `link_kind`. The player and what hangs on him are the test's own.
+
+`tests/differential/test_link_arrives.py`, with `tests/objects/link_arrives_read.py`: `link_arrives`, on a Link made whole: stages come to one after another with clothes of every level, his items read again and not, compared with every byte
+of him, of the four bodies and their animators, of both his motions and of the picture; then each function by itself, and what is not there.
 
 `tests/differential/test_link_body.py`, with `tests/objects/link_body_read.py`: `link_body` makes his body from the player's files and compares the object, both instances with every joint, bit and
 material's state, the eight animators and the picture; then each part at five frames, what the model asks as its joints are placed, no room, and what is not there.

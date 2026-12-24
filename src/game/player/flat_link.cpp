@@ -7,11 +7,14 @@
 #include "game/common/not_ported.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/object_0070bb18.h"
+#include "game/graphics/holder_2c3034.h"
 #include "game/graphics/mesh_draw.h"
+#include "game/graphics/model_instance.h"
 #include "game/graphics/model_animator.h"
 #include "game/graphics/model_instance2.h"
 #include "game/graphics/render_mgr.h"
 #include "game/player/player.h"
+#include "game/sdk/gx.h"
 #include "game/sead/heap.h"
 
 namespace albw {
@@ -21,6 +24,7 @@ using display::AnimatorPlay;
 using display::AnimatorRequest;
 using display::BchModel;
 using display::BchResource;
+using display::FollowingView;
 using display::MeshDraw;
 using display::ModelAnimator;
 using display::ModelInstance;
@@ -58,20 +62,51 @@ struct File {
     BchModel* model;
 };
 
-// An animator of one animation, `file`'s `name`, started on `instance` at its first frame with no fade.
-ModelAnimator* animated(const BchResource* file, const char* name, uint32_t kind, ModelInstance* instance) {
+// An animator of `count` animations of `file`, started on `instance` at the first one's first frame with no fade.
+ModelAnimator* animated(const BchResource* file, const char* const* names, uint32_t count, uint32_t kind, ModelInstance* instance) {
     void* const block = sead::allocFromCurrentHeap(ModelAnimator::k3dsSize, sizeof(ModelAnimator));   // 0x0010BAB4
     ModelAnimator* made = nullptr;
     if (block) {
-        made = new (block) ModelAnimator(1, nullptr, 1);   // 0x0016A2FC
+        made = new (block) ModelAnimator(int32_t(count), nullptr, 1);   // 0x0016A2FC
         made->address3ds = sead::Heap::address3ds(block);
     }
-    display::BchAnimation* const animation = display::findAnimation(file, SafeString(name), kind);   // 0x00533304
-    there(made, 0x0016A2A8).set(0, animation);                                                       // 0x0016A2A4
-    made->setUp(-1, -1, instance);                                                                   // 0x0016A02C
-    made->playAgain(AnimatorRequest(0, 10, 0));                                                      // 0x0016898C
+    for (uint32_t i = 0; i < count; ++i) {
+        display::BchAnimation* const animation = display::findAnimation(file, SafeString(names[i]), kind);   // 0x00533304
+        there(made, 0x0016A2A8).set(i, animation);                                                           // 0x0016A2A4
+    }
+    made->setUp(-1, -1, instance);                 // 0x0016A02C
+    made->playAgain(AnimatorRequest(0, 10, 0));    // 0x0016898C
     return made;
 }
+ModelAnimator* animated(const BchResource* file, const char* name, uint32_t kind, ModelInstance* instance) {
+    return animated(file, &name, 1, kind, instance);
+}
+
+// `animator`'s animation held at its first frame; `at` is where the original writes that.
+void hold(const ModelAnimator& animator, uint32_t at) {
+    AnimatorPlay& play = there(animator.plays0.ptr, at);
+    play.m10 = 0.0f;
+    if (albw_fcmp_ne(play.m08, 0.0f)) {
+        play.m08 = 0.0f;
+        play.m26 = 1;
+    }
+}
+
+// The file of his bodies for `level`, read into `heap`, or the current heap when null.
+const BchResource* bodyFile(int32_t level, sead::Heap* heap) {
+    static const char* const kNames[] = {"PlayerItem/FlatLinkLv1.bch", "PlayerItem/FlatLinkLv2.bch", "PlayerItem/FlatLinkLv3.bch",
+                                         "PlayerItem/FlatLinkLv4.bch"};   // 0x00796078
+    if (level > 3)
+        originalFaults(0x0043719C, "a level past the names of the painting's bodies: what lies after them is read as one");
+    RenderMgr::LoadArg arg = RenderMgr::loadArg(SafeString(kNames[level]));   // 0x00504BC4
+    arg.arg.b35 = 0xFF;
+    arg.arg.b36 = 0xA;
+    arg.m4C = 0;
+    arg.heap = heap;
+    return static_cast<const BchResource*>(RenderMgr::load(RenderMgr::sInstance, arg));   // 0x00504D48
+}
+
+const float kPictureClear[4] = {0.87f, 0.85f, 0.847f, 0.0f};   // 0x00796098: the wall's color, and nothing of it
 
 }  // namespace
 
@@ -106,12 +141,7 @@ FlatLink::FlatLink(Player* of) : player(of) {
     painting->giveTextureSize(kPictureSize, 0x002D36E0);
 
     paintingLight = animated(fresco.file, "nrmMap", kMaterial, painting);
-    AnimatorPlay& play = there(paintingLight->plays0.ptr, 0x002D3790);
-    play.m10 = 0.0f;
-    if (albw_fcmp_ne(play.m08, 0.0f)) {
-        play.m08 = 0.0f;
-        play.m26 = 1;
-    }
+    hold(*paintingLight, 0x002D3790);
 
     const File bowFile("PlayerItem/FlatLightBow.bch", 0x002D37F4);
     ModelInstanceArg bowArg(bowFile.model);
@@ -126,6 +156,91 @@ FlatLink::FlatLink(Player* of) : player(of) {
     arrowMesh = bow->meshNamed(SafeString("mdl_FlatLightArrow"));              // 0x00584C14
     bowShoots = animated(bowFile.file, "FlatLightBow_ArrowShoot", kSkeletal, bow);
     bowShivers = animated(bowFile.file, "FlatLightBow_linevibrate", kMaterial, bow);
+}
+
+// 0x002D1C78
+void FlatLink::makeBodies(const BchResource* file, bool stage) {
+    // What differs between the two: the names begin with the model's, and the rings are the other way round.
+    struct Kind {
+        const char* model;
+        const char* moves[3];
+        uint32_t moveCount;
+        const char* shivers;
+        const char* eyes[2];
+        const char* rings[2];
+        uint32_t instanceAt, eyesAt;
+    };
+    static const Kind kKinds[2] = {
+        {"FlatLinkSide", {"FlatLinkSide_walk", "FlatLinkSide_ArrowShoot", "FlatLinkSide_ArrowWalk"}, 3, "FlatLinkSide_linevibrate",
+         {"FlatLinkSide_eyeclose", "FlatLinkSide_eyesurprise"}, {"mdl_FlatLink_ringR", "mdl_FlatLink_ringL"}, 0x002D1D24, 0x002D1FB8},
+        {"FlatLinkFront", {"FlatLinkFront_walk"}, 1, "FlatLinkFront_linevibrate",
+         {"FlatLinkFront_eyeclose", "FlatLinkFront_eyesurprise"}, {"mdl_FlatLink_ringL", "mdl_FlatLink_ringR"}, 0x002D2240, 0x002D247C},
+    };
+    Body* made = &bodies[stage ? 2 : 0];
+    for (const Kind& kind : kKinds) {
+        ModelInstanceArg arg(display::findModel(there(file, 0x0053340C), SafeString(kind.model)));   // 0x00533400
+        arg.modelName = SafeString(kind.model);
+        arg.type = 1;
+        arg.mode = 1;
+        arg.flags = 1;
+        made->instance = display::createModelInstance(arg);   // 0x002C2D00
+        ModelInstance& instance = there(made->instance, kind.instanceAt);
+        instance.flags |= 1;
+        instance.setStateNumber(uint16_t(Object70BB18::sInstance->stateNumber()), 0, 0);   // 0x00522DDC, 0x004CE804
+        made->animators[0] = animated(file, kind.moves, kind.moveCount, kSkeletal, &instance);
+        made->animators[1] = animated(file, kind.shivers, kMaterial, &instance);
+        made->animators[2] = animated(file, kind.eyes, 2, kMaterial, &instance);
+        hold(*made->animators[2], kind.eyesAt);
+        const char* const meshes[4] = {"mdl_FlatLink_hintglass", kind.rings[0], kind.rings[1], "mdl_FlatLink_kandelaar"};
+        for (int i = 0; i < 4; ++i)
+            made->meshes[i] = instance.meshNamed(SafeString(meshes[i]));   // 0x00584C14
+        made->joints[0] = int32_t(instance.joint(SafeString("kandelaar")));   // 0x00564A78
+        made->joints[1] = int32_t(instance.joint(SafeString("armR")));
+        ++made;
+    }
+}
+
+// 0x002D175C
+void FlatLink::readBody(int32_t level, sead::Heap* heap) {
+    mC8 = int8_t(level);
+    if (level < 0)
+        return;
+    for (Body& was : bodies) {
+        if (was.instance) {
+            FollowingView::dropInstance(picture, was.instance);
+            was.instance = nullptr;
+        }
+    }
+    const sead::ScopedCurrentHeapSetter current(heap);
+    makeBodies(bodyFile(level, heap), false);
+    if (!picture)
+        return;
+    for (int i = 0; i < 4; ++i)
+        picture->m88[i] = kPictureClear[i];
+    if (bodies[body].instance)
+        FollowingView::addInstance(picture, bodies[body].instance, true);
+    if (bow)
+        FollowingView::addInstance(picture, bow, false);
+    there(painting, 0x002D1884).giveTextureAddress(nn::gx::virtualToPhysical(picture->setup.m00) >> 3, 0x002D188C);   // 0x001139F8
+}
+
+// 0x002D3040
+void FlatLink::readStageBody() {
+    mC9 = -1;
+    for (Body* b : {&bodies[2], &bodies[3]}) {
+        b->instance = nullptr;
+        b->animators[0] = nullptr;
+        b->animators[1] = nullptr;
+    }
+    const int8_t kind = there(Object00709DF8::sInstance, 0x002D3078).room.kind;
+    if (kind != 0xE && kind != 0x14)
+        return;
+    if (mC8 == 0)
+        mC9 = 1;
+    else if (mC8 == 1)
+        mC9 = 2;
+    if (mC9 != -1)
+        makeBodies(bodyFile(mC9, nullptr), true);
 }
 
 // 0x002D16D8
