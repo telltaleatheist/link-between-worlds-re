@@ -452,6 +452,22 @@ With both as they were when the test passed, it cannot come out otherwise, so it
   their answers there, for the change from the one rule to the other. A test that drew shared numbers after others gets
   none: it runs once. Only the lead runs it; `--dry-run` counts.
 
+#### What a new pin of the setup kit costs
+
+The tests' programs read the player's dump through the setup kit's 3DS reader (`ds_dump.cpp`, `hash.cpp` and the kit's headers they include). When a
+pin changes one of these files:
+
+- **The start-up tests that count by answers stand.** The reader is on our side: our program is built again and asked, and it gives the same answers
+  as long as the reader does. Measured from 2d4c047 to 8d37ef5, with nothing else changed: both sides of all 513 tests that count by answers were the
+  same, 396 of them with the kit in their program. Asking for all of them took 51 and 88 minutes, one at a time on a busy machine; `status` asks only
+  for the tests with a pass on the same original's side.
+- **The tests that count by their files are due**, 170 then, about an hour: the sound library, the pictures, layouts, textures, fonts and messages, the
+  viewer, the file system's own tests and `setup_*`.
+- **A pin that leaves the reader's files alone** makes only the six `setup_*` tests due, which list all of the kit (8d37ef5 to 16d6736).
+  0091100, the pin now, is not one of those: it has a newer `ds_dump.cpp` and `hash.cpp` than 2d4c047, and a newer `sources.h` than 8d37ef5.
+
+So move the pin seldom, and all its steps at once.
+
 #### Counting by what a run ran
 
 By the rule above, the helpers without an `OPS` table and the test modules count whole, and an op module counts by what an operation could reach.
