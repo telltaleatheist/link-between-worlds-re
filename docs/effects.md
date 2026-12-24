@@ -919,9 +919,8 @@ its sounds name (`0x004A6568`), and a byte is set aside for each slot's call. A 
    memory, and the user's part of it, stay taken until the heap goes.
 4. The thing leaves the list of those stepped.
 
-What starts, steps and ends an effect or a sound is not ported, and each stops by its address (`EffectLinkParts`): `0x0010F958`, `0x00110DF0`,
-`0x00111008`, `0x00110848`, `0x003F7FA0` and `0x004A1F20` for effects, `0x0010F9AC`, `0x004A6784` and `0x004A6DE0` for sounds, and two that ask a
-model: `0x005229E8` for its clip's name, `0x00564A78` for a joint by its name.
+What starts, steps and ends a sound is not ported, and each stops by its address (`EffectLinkParts`): `0x0010F9AC`, `0x004A6784`, `0x004A6DE0`, and
+`0x004A6694`, the sound of an effect's name. An effect's own part is below, "An effect by its name".
 
 **Where an actor's places are** (`0x00544010`): with a model that has joints, the matrix of the joint of that name; with one that has none,
 the model's own; without a model, nowhere.
@@ -937,6 +936,65 @@ sound archive's answers are made up. An actor's end runs with effects and sounds
 Made-up files (`tests/objects/link_file.py`) have what the player's don't: another kind or version, no users, counts of 0 and below,
 names no list has, texts of a user's own, places for sounds, and each thing missing. After each step every user, link, list and entry is
 compared on both sides.
+
+## An effect by its name
+
+(`src/game/effect/effect_played.cpp`.) A thing calls a name out: "onInitialize", the name of its state, or the name of the clip its model starts
+(`0x0010DBB4`, at the end of each start of an animator whose +0xA4 names the thing's links). Its effects' link looks for a **slot** of that name in its user's part of
+the file. A slot is a stretch of values, and each value says: from this frame (+0x10) until that one (+0x14), start the effects of this group (+0x08).
+
+A link has three lists: 0 for what its clip calls for, 1 for its state, 2 for what is called out once. Each is at one slot and one frame.
+
+**A slot is played** (`0x0010F958`, `0x0010F970`, `0x0010FD9C`) in a list, from a frame:
+
+1. The slot is looked for by halves (`0x001102AC`): the file has them in the order of their names. With no such slot the list ends up with none.
+2. No value of the slot counts as started any more (+0xC of the link's own four words for it).
+3. Each value the frame is in is started. When the file gives it a number (+0x04, not 0) and a value of the slot before has the same, that
+   one's effect goes on as this one's. Otherwise what the value had going is told to end and it starts anew.
+4. The values of the slot before that are not in the new one too are told to end.
+
+In step 3 a slot played over itself finds itself: such an effect goes on, but the link forgets it had started it. It then ends by itself or
+with the link, and not when the slot does. Kept as it is.
+
+**A value starts** (`0x001107D8`) by its group's name, looked for by halves too (`0x00111008`). An effect can also be started by itself, by its group's name and
+in no list (`0x004A1B9C`).
+
+**An effect starts** (`0x00110DF0`):
+
+1. Which of the group's calls (`0x001113A0`) goes by the link's ground (+0x24), option (+0x28) and light (+0x2C). A call may ask for any of the three, or none (-1). The
+   first that asks for just these three is taken. Else a call that asks for something else is out, and of the others the one that asks for
+   most wins, the first of equals. A call that asks for all three can only win as the first kind.
+2. With none, nothing starts, unless the group is endless: then an entry is taken that has no emitters (bit 6 of its +0x3C) and waits.
+3. The next free entry of the pool's 300 is taken (`0x001112A8`), looking on from the last one taken. With none free, nothing starts.
+4. The entry gets what it was started with, the link, and a number of its own (`0x00714AB0`, counted up, never 0). Whoever keeps an effect keeps
+   both, and once the entry has another number the effect is over.
+5. Its emitters are made (`0x00111AA0`, not ported) when the call has a set: bit 7. While the thing's model is not drawn (the link's +0x42), a call whose +0x37 is 0
+   makes none, and one whose +0x37 is 1 makes none and is marked with bit 2.
+6. A thing with sounds is asked for the sound "el_" and the group's name, cut to 63 letters (`0x0035229C`, `0x003522A8`).
+
+**Each frame** (`0x003524B0`) a thing with effects tells the first list of both its links what frame its model's first clip is at, notes whether the model is drawn, and has both
+links stepped, the sounds' only while neither pause of the sound system (+0x79, +0x7A) is on. A link's step (`0x004A1F20`) first steps its lists (`0x004A1860`):
+
+- A value whose first frame has come since the last step, and whose last has not, starts, in place of what it had going. One the file marks (+0x1A) starts once a slot, however
+  often the frame comes round.
+- A value whose last frame has gone by since the last step is told to end.
+- When the frame is behind the last step's, the clip has gone round: the last step counts as the frame before this one, so only a value that starts at just this frame starts.
+
+Then each effect that goes is stepped (`0x004A2934`, not ported), and one that says it is over leaves the link and its entry is free.
+
+**An effect is told to end** (`0x00110848`): bit 3 is set and bit 2 cleared, and an endless one's emitters fade out. **It is stopped at once** (`0x003F7FA0`, `0x003F7FB0`)
+when its link is let go of: each emitter of its set is killed with its particles, as `0x003F7B0C` does it, and the set leaves the list of those drawn.
+
+**What went wrong** (`0x0011130C`, `0x00111C58`) is written in one of six places when the pool has them, with the user's name and a kind: 1 no entry free, 2 a set no effect
+file has ("eset:"), 3 a place the thing does not know ("bone:"), 5 a call that needs a place and has none, 6 and 7 a file of another kind or version. A
+user can have kinds of its own left out (+0x30). Nothing ported makes the six places, so nothing is written.
+Kinds 1, 6 and 7 are written with no user, which the game would read through null.
+
+**The tests:** `effect_played` (tests/differential/test_effect_played.py) has made-up users with every kind of call and value: slots and groups looked for by names that are there and names
+between them, 40 drawn runs of 60 things a link may be asked for, each ground, option and light, a slot stepped frame by frame and back, the pool full,
+the six places filled, and what is read through null. An effect's emitters, its own step and the sounds are answered, with what they were given noted; every byte of the links, of
+each entry ever started, of the sets answered with and of the six places is compared. `effect_frame_ended` ends whole sets with their emitters and particles. `startup_model_anim`,
+`startup_model_play` and `startup_area` start clips of animators that tell their effects.
 
 ## Departures
 
@@ -981,12 +1039,13 @@ All are FIX (A) in `docs/fixes.md`:
   particle's set given back, no renderer or no list in it, a ring's emitter with no last particle: the original faults; ours stops. A ribbon through one particle whose emitter
   counts more goes on in the original from what six registers held; ours from 0.
 - In the links, a file read past its end, or a group or slot that names a call or value its user doesn't have: the original reads what follows;
-  ours stops. Something missing that the original reads through null stops ours too.
+  ours stops. Something missing that the original reads through null stops ours too. An effect that did not start has the number 0 in ours; the original
+  leaves what a register held there; the callers ported look at the entry first. A list past those a link has, and an emitter past a set's 16: the original reads what follows; ours stops.
 
 ## Not ported here
 
-- What the links call: an effect or a sound started, stepped or ended (listed in "The links"), a thing's links stepped (`0x003524B0`,
-  `0x00352034`), and the sound an actor is given (`0x0029788C`).
+- What the links call: a sound started, stepped or ended (listed in "The links"), an effect's emitters made (`0x00111AA0`) and its step (`0x004A2934`),
+  what the pool's ring of links is stepped with (`0x00352034`), and the sound an actor is given (`0x0029788C`).
 
 - What sends a GPU block's records (0x0060226C and the GSP request queue under it) and the cache flush: there is no
   GSP on a PC, and the renderer is handed the bytes and the records instead (docs/fixes.md).

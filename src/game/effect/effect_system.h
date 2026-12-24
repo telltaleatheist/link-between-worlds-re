@@ -568,6 +568,9 @@ public:
     uint32_t* drawSet(uint32_t* commands, Slot288* set, int32_t hidden);
     // 0x003F8470: `set` taken off its group's list. Answers the one after it.
     Slot288* unlinkDrawn(Slot288* set);
+    // 0x003F7FB0 (0x003F7FA0 with the set's own system): `set`'s emitters stopped at once, each with its particles, and the set
+    // taken off its list; nothing when none is alive.
+    void endSet(Slot288& set);
 
     uint8_t ready = 0;                   // +0x004
     EffectHeap* heap = nullptr;          // +0x008

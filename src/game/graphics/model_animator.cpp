@@ -6,6 +6,7 @@
 
 #include "crt/arm_arith.h"
 #include "game/common/not_ported.h"
+#include "game/effect/effect_links.h"
 #include "game/graphics/asset_singleton.h"
 #include "game/graphics/bch_animation.h"
 #include "game/graphics/bch_file.h"
@@ -252,6 +253,37 @@ bool ModelAnimator::plays(const AnimatorRequest& request) const {
     return true;
 }
 
+namespace {
+
+// An animation's name, the first word of its record.
+const char* nameIn(const BchAnimation& animation, uint32_t faultAt) {
+    if (!animation.hasRecord)
+        originalFaults(faultAt, "an animation with no record asked for its name: read through null");
+    uint32_t length;
+    return bchName(*animation.h3d, animation.record, length, faultAt);
+}
+
+}  // namespace
+
+// 0x005229E8
+const char* ModelAnimator::nameOf(uint32_t i) const {
+    if (!table)
+        originalFaults(0x005229FC, "an animator with no table asked for a name: read through null");
+    const BchAnimation* const animation = *at(table, tableSize, i);
+    return animation ? nameIn(*animation, 0x00522A1C) : "";
+}
+
+void ModelAnimator::tellEffects(const ChangePlaces& pc) const {
+    if (!effects)
+        return;
+    // FIX (A): the original reads each of these through null, also when nothing was started.
+    if (!plays0.ptr)
+        originalFaults(pc.playing, "an animator with effects and no room for what plays: read through null");
+    if (!plays0.ptr->m04)
+        originalFaults(pc.animation, "an animator with effects that has played nothing: its animation read through null");
+    effects->play(nameIn(*plays0.ptr->m04, pc.record), plays0.ptr->m08);
+}
+
 void ModelAnimator::change(const AnimatorRequest& request, const ChangePlaces& pc) {
     if (plays0.num == 0) {
         m8C = 1.0f;
@@ -277,8 +309,7 @@ void ModelAnimator::change(const AnimatorRequest& request, const ChangePlaces& p
     }
     plays0.num = 0;
     start(request);
-    if (mA4)
-        notPorted(0x0010DBB4);
+    tellEffects(pc);
 }
 
 // 0x002C11E8
@@ -303,7 +334,7 @@ void ModelAnimator::ask(const AnimatorRequest& request) {
 uint32_t ModelAnimator::play(const AnimatorRequest& request) {
     const bool starts = request.count != 0 && (plays0.num == 0 || !plays(request));
     if (starts)
-        change(request, {0x001698B4, 0x00169818, 0x00169840});
+        change(request, {0x001698B4, 0x00169818, 0x00169840, 0, 0, 0x00169960, 0x00169968, 0x0016996C});
     next.count = 0;
     return starts;
 }
@@ -363,21 +394,20 @@ void ModelAnimator::changeOrRestart(const AnimatorRequest& request, const Change
     }
     for (int32_t i = 0; i < request.count; ++i)
         begin(plays0.ptr[i], request.plays[i], pc.last, pc.loop);
-    if (mA4)
-        notPorted(0x0010DBB4);
+    tellEffects(pc);
 }
 
 // 0x0016898C
 void ModelAnimator::playAgain(const AnimatorRequest& request) {
     if (request.count != 0)
-        changeOrRestart(request, {0x00168C84, 0x00168BE8, 0x00168C10, 0x00168A80, 0x00168AA0});
+        changeOrRestart(request, {0x00168C84, 0x00168BE8, 0x00168C10, 0x00168A80, 0x00168AA0, 0x00168B3C, 0x00168B48, 0x00168B4C});
     next.count = 0;
 }
 
 // 0x00169A80
 void ModelAnimator::step() {
     if (next.count != 0) {
-        changeOrRestart(next, {0x00169D78, 0x00169CDC, 0x00169D04, 0x00169B74, 0x00169B94});
+        changeOrRestart(next, {0x00169D78, 0x00169CDC, 0x00169D04, 0x00169B74, 0x00169B94, 0x00169C30, 0x00169C3C, 0x00169C40});
         next.count = 0;
     }
     if (albw_fcmp_gt(m88, 0.0f) && kind == 0)

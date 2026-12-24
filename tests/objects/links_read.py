@@ -15,8 +15,8 @@ file as the original has written over it, every link, and each entry of the pool
   'lnset2 n i'      0x005648EC: the set n in the system's resource i
   'lnlink n h'      0x004A3968 for the user n, in that heap by itself (1) or as the current one (0): the link
   'lnagain k'       the k-th's link forgotten, as it still is in the list
-  'lncount h [r n]*6'   the first pool has counters, held or not, each running or not and with a name; what would be written in its
-                    log stops
+  'lncount h [r n]*6'   the first pool has counters, with one who is told of what they are given or not, each running or not and
+                    with a name; the i-th with a count of i + 7
   'lnworld k|none'  the world there is, its room of the kind k
   'lnplaces [n i]*' the places the test's things have: the name n (- none) is the i-th
   'lnanswer'        from here on what is not ported is answered, and what was asked is in the answer
@@ -43,9 +43,22 @@ file as the original has written over it, every link, and each entry of the pool
   'lnrun v|none'    the singleton's +0x298, or no singleton
   'lnend k'         0x00352A28: the k-th ended
   'lnbegin k n'     0x004A1B9C
-  'lngo k'          0x0019C330 for an actor whose effects' link is the k-th's
+  'lnfloor k'       0x0019C330 for an actor whose effects' link is the k-th's
   'lnjoint x n [j]' 0x00544010 for the name n, the thing's model being x: 'none', 'plain', 'skin' (whose joint of that name is j), 'bare'
                     (with no skeleton)
+  'lnreal'          from here on only what is not ported is answered: an effect's emitters are the made-up set its set's number (mod 4)
+                    says, and its step says it is over for those of 'lnover'. Every entry ever started is compared too, and all of a link's lists
+  'lnover [i]*'     the entries whose next steps say so
+  'lnnumber v'      0x00714AB0, the next effect's number
+  'lnstep k'        0x004A1F20
+  'lnat k l f'      the k-th's list l is at the frame f
+  'lnunseen k v'     its link's +0x42
+  'lnkinds k v'     its user's +0x30; 'lnwhere k a b c': its +0x24, +0x28 and +0x2C
+  'lnpool c n'      the pool's entries, c of them, looked for from the n-th on; 'lnpool x': none. 'lnpool t': its +0x38 none
+  'lndone i'        0x00110848 with the pool's i-th entry
+  'lnby k'          its link is no ActorEffects'
+  'lngo k'          0x003524B0; 'lnseen k a b': its model's +0x30 and +0x168, or 'n'; 'lnpause a b': the sound system's +0x79 and +0x7A
+  'lnasked'         what has been asked since the last of these operations
 """
 import struct
 
@@ -53,11 +66,11 @@ import arm_original
 
 OPS = ('lnread', 'lnwhole', 'lnsys', 'lnlist', 'lncount', 'lnworld', 'lnplaces', 'lnanswer', 'lnmake', 'lngive', 'lnset', 'lnstart', 'lnplay', 'lnfind',
        'lnback', 'lnput', 'lnfiles', 'lnset2', 'lnlink', 'lnagain', 'lnaudio', 'lnslink', 'lnemit', 'lnplays', 'lnslot', 'lnclose',
-       'lnreset', 'lnrun', 'lnend', 'lnbegin', 'lngo', 'lnjoint')
+       'lnreset', 'lnrun', 'lnend', 'lnbegin', 'lngo', 'lnfloor', 'lnjoint', 'lnreal', 'lnover', 'lnnumber', 'lnstep', 'lnat', 'lnunseen', 'lnkinds', 'lnpool', 'lndone', 'lnby', 'lnseen', 'lnpause', 'lnwhere', 'lnasked')
 AT = arm_original.HEAP + 0x3E0000   # apart from the other modules' areas
 THING, SOUND_THING, VTABLE, SOUND_VTABLE, CODE, SOUND_CODE, ARG, PLACES, STRING, WORLD, CLIPS, STATES = (
     AT + a for a in (0, 0x20, 0x40, 0x60, 0x100, 0x140, 0x300, 0x400, 0x800, 0x900, 0x1000, 0x2000))
-COUNTERS, COUNTER_NAMES, SETS, OUT, AUDIO, PLAYER, DATA, ACTOR, MODEL, SKELETON, MATRICES = (
+COUNTERS, TOLD, SETS, OUT, AUDIO, PLAYER, DATA, ACTOR, MODEL, SKELETON, MATRICES = (
     AT + a for a in (0x8000, 0x8400, 0x8600, 0x8700, 0x8800, 0x8900, 0x8B00, 0x8E00, 0x8F00, 0x9100, 0x9200))
 TEXTS, TEXT_SIZE = AT + 0x3000, 0x20   # each name's own
 SINGLETON, WORLD_PTR, NONE, NO_SOUNDS = 0x0070A500, 0x00709DF8, 0x007161D8, 0x00716538
@@ -69,8 +82,13 @@ SAFE_STRING = 0x006F5988
 PLAY_EFFECTS, PLAY_SOUNDS, CLIP_NAME = 0x0010F958, 0x0010F9AC, 0x005229E8
 FIND_GROUP, BEGIN, STEP_EFFECTS, STEP_SOUNDS, END_EFFECT, END_SET, STOP_SOUND, JOINT = (
     0x00111008, 0x00110DF0, 0x004A1F20, 0x004A6784, 0x00110848, 0x003F7FA0, 0x004A6DE0, 0x00564A78)
-LOG = 0x0011130C   # nothing without counters
-STOPS = (PLAY_EFFECTS, PLAY_SOUNDS, CLIP_NAME, FIND_GROUP, BEGIN, STEP_EFFECTS, STEP_SOUNDS, END_EFFECT, END_SET, STOP_SOUND, JOINT)
+START_EMITTERS, STEP_EFFECT, SOUND_OF = 0x00111AA0, 0x004A2934, 0x004A6694
+NOT_PORTED = (PLAY_SOUNDS, STEP_SOUNDS, STOP_SOUND, START_EMITTERS, STEP_EFFECT, SOUND_OF)
+COLORS = 0x005A3A28   # the static initializer of sead's colors
+GO, SOUND_SYSTEM = 0x003524B0, 0x00711F50
+NUMBER, FIXED_STRING, FADES = 0x00714AB0, 0x006F5BF8, SETS + 0x280   # the sets', their +0x280
+STOPS = (PLAY_EFFECTS, PLAY_SOUNDS, CLIP_NAME, FIND_GROUP, BEGIN, STEP_EFFECTS, STEP_SOUNDS, END_EFFECT, END_SET, STOP_SOUND, JOINT,
+         START_EMITTERS, STEP_EFFECT, SOUND_OF)
 HAS_ARCHIVE, ITEM_ID, SOUND_INFO, USER_PARAM = 0x0057F260, 0x0056D3E4, 0x00569710, 0x00569884
 START_GO = 0x0019C330
 MAKE_SOUND_ARG, MAKE_SOUND, CLOSE, RESET, END, START_EFFECT, PLACE_OF, INSERT = (
@@ -99,7 +117,8 @@ class LinksOps:
         self.others = ()   # links another module's hooks answer for
         self.real_joint = False   # link_made_read.py's: the model's own answer
         self.sounds, self.archive, self.joint, self.entries, self.counters = {}, None, 0xFFFF, [], False
-        for at in STOPS + (LOG, CODE, SOUND_CODE, HAS_ARCHIVE, ITEM_ID, SOUND_INFO, USER_PARAM):
+        self.real, self.over, self.started = False, set(), []
+        for at in STOPS + (TOLD + 0x40, CODE, SOUND_CODE, HAS_ARCHIVE, ITEM_ID, SOUND_INFO, USER_PARAM):
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._reached, None, at, at))
 
     def _reached(self, uc, pc, size, user):
@@ -127,19 +146,29 @@ class LinksOps:
             self.log.append('?!'[pc == SOUND_CODE] + name)
             uc.reg_write(o.A.UC_ARM_REG_R0, PLACES + 0x40 * self.places[name] if name in self.places else 0)
             return
-        if pc == LOG:
-            if o.u32(o.reg(0) + 0x24):
-                o._not_ported(uc, pc, size, user)
+        if pc == TOLD + 0x40:
+            self.log.append('told%x' % ((o.reg(1) - COUNTERS) // 0xA0))
             return
         if pc == JOINT and self.real_joint or pc in (PLAY_EFFECTS, PLAY_SOUNDS) and o.reg(0) in self.others:
             return
-        if not self.answering:   # the joint's lookup is ported: it runs for whoever else asks
-            return None if pc == JOINT else o._not_ported(uc, pc, size, user)
+        if not self.answering:
+            return o._not_ported(uc, pc, size, user) if pc in NOT_PORTED else None
+        if self.real and pc not in NOT_PORTED + (END_SET, CLIP_NAME):   # a made-up set is no whole one, nor is a clip
+            return
         r = [o.reg(i) for i in range(4)]
         if pc in (PLAY_EFFECTS, PLAY_SOUNDS):
             self.log.append('%x,%x,%s,%x,%x' % (pc, r[0], o.cstr(r[1]), r[2], r[3]))
         elif pc in (STEP_EFFECTS, STEP_SOUNDS, END_EFFECT, END_SET):
             self.log.append('%x,%x' % (pc, r[0]))
+        elif pc == START_EMITTERS:
+            s = SETS + 0x10 * (o.u32(r[1] + 0x24) >> 16 & 3)
+            self.log.append('%x,%x,%x' % (pc, r[0], r[1]))
+            o.o.write(r[0] + 0x20, words(s, o.u32(s + 0xC)))
+        elif pc == STEP_EFFECT:
+            self.log.append('%x,%x' % (pc, r[0]))
+            uc.reg_write(o.A.UC_ARM_REG_R0, int((r[0] - o.u32(o.u32(o.u32(SINGLETON) + 0x10) + 0x14)) // 0x40 in self.over))
+        elif pc == SOUND_OF:
+            self.log.append('%x,%x,%s' % (pc, r[1], o.cstr(r[2])))
         elif pc == STOP_SOUND:
             self.log.append('%x,%x,%x' % (pc, r[0], r[1]))
         elif pc == JOINT:
@@ -207,9 +236,13 @@ class LinksOps:
             for off, size in ((0x38, 0xC * u(node + 0x3C)), (0x54, 8 * calls), (0x58, 0x10 * values)):
                 if u(node + off) and size:
                     d = bytearray(read(u(node + off), size))
-                    if off == 0x38:   # what no code writes
+                    if off == 0x38 and not self.real:   # what no code writes
                         for i in range(0, size, 0xC):
                             d[i + 4:i + 0xC] = bytes(8)
+                    if off == 0x58:   # with no effect, its number is what a register held
+                        for i in range(0, size, 0x10):
+                            if not any(d[i + 4:i + 8]):
+                                d[i + 8:i + 0xC] = bytes(4)
                     pieces.append((u(node + off), bytes(d)))
             node = u(node + 4)
         return pieces
@@ -244,10 +277,21 @@ class LinksOps:
         while node and node != second + 4:
             pieces += self._sound_user(node)
             node = u(node + 4)
+        if self.real:
+            pool = u(first + 0x14)
+            for i in range(0x12C):
+                if u(pool + 0x40 * i + 0x18) and (pool + 0x40 * i, 0x40) not in self.entries:
+                    self.entries.append((pool + 0x40 * i, 0x40))
+            pieces.append((NUMBER, bytes(read(NUMBER, 4))))
+            pieces += [(SETS + 0x10 * i, bytes(read(SETS + 0x10 * i, 0x10))) for i in range(4)]
+            pieces += [(FADES + 0x10 * i, bytes(read(FADES + 0x10 * i, 1))) for i in range(4)]
         for at, size in self.entries:
-            pieces.append((at, bytes(read(at, size))))
+            d = bytearray(read(at, size))
+            if size == 0x40 and not any(d[0x20:0x24]):   # with no set, its generation is as the heap's memory was
+                d[0x24:0x28] = bytes(4)
+            pieces.append((at, bytes(d)))
         if self.counters:
-            pieces += [(COUNTERS + 0xA0 * i, bytes(read(COUNTERS + 0xA0 * i, 1))) for i in range(6)]
+            pieces.append((COUNTERS, bytes(read(COUNTERS, 0x3C0))))
         return pieces
 
     def _shown(self, answer='-'):
@@ -304,6 +348,9 @@ class LinksOps:
         x = lambda i: int(w[i], 16)
         in_heap = lambda at, *args: o.course._in_heap(lambda: o.call(at, list(args), budget=BUDGET))
         nothing = ('-', [], False)
+        if kind == 'lnasked':
+            log, self.log = self.log, []
+            return ' '.join(log) or '-', [], False
         self.log = []
         s = u(SINGLETON)
         first = u(s + 0x10) if s else 0
@@ -335,13 +382,17 @@ class LinksOps:
         if kind == 'lncount':
             put(first + 0x24, COUNTERS)
             write(COUNTERS, bytes(0x3C8))
-            put(COUNTERS + 0x3C4, x(0))
+            write(TOLD, words(TOLD + 0x20))
+            write(TOLD + 0x20, words(TOLD + 0x40))
+            put(TOLD + 0x40, 0xE12FFF1E)
+            put(COUNTERS + 0x3C4, TOLD if x(0) else 0)
             for i in range(6):
-                name = COUNTER_NAMES + 0x20 * i
+                c = COUNTERS + 0xA0 * i
                 running, text = (x(1 + 2 * i), w[2 + 2 * i]) if len(w) > 2 * i + 2 else (0, '')
-                write(name, text.encode() + b'\0')
-                write(COUNTERS + 0xA0 * i, bytes([running]))
-                write(COUNTERS + 0xA0 * i + 4, words(SAFE_STRING, name))
+                write(c, bytes([running]))
+                write(c + 4, words(FIXED_STRING, c + 0x10, 0x40) + text.encode() + b'\0')
+                write(c + 0x50, words(FIXED_STRING, c + 0x5C, 0x40))
+                put(c + 0x9C, i + 7)
             self.counters = True
             return nothing
         if kind == 'lnaudio':
@@ -356,7 +407,35 @@ class LinksOps:
             return self._shown('%x' % self._sound_link(w[0], o.course.heap if x(1) else 0, x(2), x(3), w[4:]))
         if kind == 'lnemit':
             write(SETS + 0x10 * x(0), words(0, x(2), 0, x(1)))
+            write(FADES + 0x10 * x(0), bytes(1))
             return nothing
+        if kind == 'lnreal':
+            self.answering = self.real = True
+            o.call(COLORS, [])
+            return nothing
+        if kind == 'lnover':
+            self.over = {int(v, 16) for v in w}
+            return nothing
+        if kind == 'lnnumber':
+            put(NUMBER, x(0))
+            return nothing
+        if kind == 'lnpool':
+            if w[0] == 't':
+                put(first + 0x38, 0)
+            elif w[0] == 'x':
+                put(first + 0x14, 0)
+            else:
+                write(first + 0x18, words(x(0), x(1)))
+            return nothing
+        if kind == 'lnpause':
+            if w[0] == 'none':
+                put(SOUND_SYSTEM, 0)
+            else:
+                write(u(SOUND_SYSTEM) + 0x79, bytes([x(0), x(1)]))
+            return nothing
+        if kind == 'lndone':
+            o.call(END_EFFECT, [u(first + 0x14) + 0x40 * x(0)])
+            return self._shown()
         if kind == 'lnrun':
             if w[0] == 'none':
                 put(SINGLETON, 0)
@@ -455,7 +534,7 @@ class LinksOps:
             size = 0x48 if sound else 0x40
             entry = u((u(s + 0x30) if sound else first) + 0x14) + size * x(2)
             if not sound:
-                write(entry + 0x14, words(0 if w[3] == 'n' else u(link + 0x38) + 0xC * x(3), 5, 6, 0 if w[4] == 'n' else SETS + 0x10 * x(4), x(5)))
+                write(entry + 0x14, words(0 if w[3] == 'n' else u(link + 0x38) + 0xC * x(3), link, 6, 0 if w[4] == 'n' else SETS + 0x10 * x(4), x(5)))
                 write(entry + 0x3C, words(0xFFFFFFF7))
             playing = link + (0x3C if sound else 0x44)
             o.call(INSERT, [playing, entry])
@@ -467,8 +546,35 @@ class LinksOps:
             file = u(u(link + 0xC) + 0xC)
             put(u(link + 0x38) + 0xC * x(1), u(file + 0x18) + 0xC * x(2))
             for i in range(u(u(file) + 8) if u(link + 0x58) else 0):
-                write(u(link + 0x58) + 0x10 * i + 4, words(7, 9))
+                write(u(link + 0x58) + 0x10 * i + 4, words(u(first + 0x14) + 0x40 * 7, 9))
             return self._shown()
+        if kind == 'lnstep':
+            o.call(STEP_EFFECTS, [link], budget=BUDGET)
+            return self._shown()
+        if kind == 'lngo':
+            o.call(GO, [at], budget=BUDGET)
+            return self._shown()
+        if kind == 'lnseen':
+            put(at + 0x28, 0 if w[1] == 'n' else MODEL)
+            if w[1] != 'n':
+                write(MODEL + 0x30, bytes([x(1)]))
+                write(MODEL + 0x168, bytes([x(2)]))
+            return nothing
+        if kind == 'lnat':
+            put(u(link + 0x38) + 0xC * x(1) + 4, x(2))
+            return nothing
+        if kind == 'lnunseen':
+            write(link + 0x42, bytes([x(1)]))
+            return nothing
+        if kind == 'lnwhere':
+            write(link + 0x24, words(x(1), x(2), x(3)))
+            return nothing
+        if kind == 'lnkinds':
+            put(u(link + 0xC) + 0x30, x(1))
+            return nothing
+        if kind == 'lnby':
+            put(link + 0x30, 0)
+            return nothing
         if kind == 'lnclose':
             o.call(CLOSE, [0 if w[1] == 'n' else u(link + 0x38) + 0xC * x(1), link])
             return self._shown()
@@ -482,8 +588,8 @@ class LinksOps:
         if kind == 'lnbegin':
             write(OUT, bytes(8))
             o.call(START_EFFECT, [OUT, link, self._text(w[1])])
-            return self._shown('%x,%x' % (u(OUT) - u(first + 0x14), u(OUT + 4)))
-        if kind == 'lngo':
+            return self._shown('%x,%x' % (u(OUT) - u(first + 0x14), u(OUT + 4)) if u(OUT) else 'none')
+        if kind == 'lnfloor':
             o.call(START_GO, [at - 0x324])
             return self._shown()
         self._arg(self._text(w[1]))   # 'lnstart'

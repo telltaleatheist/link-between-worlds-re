@@ -236,8 +236,14 @@ MADE_UP = [(o, None) for o in (
     # the whole model shown or not, by the kind of a visibility track
     (DEMO + ['yanew 1 32', 'bpoke 3af6c 1', ask(play(0))] + FRAME * 3, None),
     (DEMO + ['yanew 1 32', 'bpoke 3af6c 1', 'bpoke 3af88 1', ask(play(0))] + FRAME * 3, None),   # the second hides it
-    (BEE + ['yanew 1 0', 'yaa a4 1', ask(play(0)), STEP], 'notported@10dbb4'),
-    (BEE + ['yanew 1 0', ask(play(0)), STEP, 'yaa a4 1', ask(play(0)), STEP], 'notported@10dbb4'),
+    # with effects that go by its clips' names: each start tells them its first one's, when it has one
+    (BEE + ['yanew 2 0 1', 'yaa a4 1', ask(play(0, 7.5)), STEP, ask(play(0, 3.0)), STEP, ask(play(1, 2.0), play(0)), STEP, 'yaa a4 0', ask(play(0)), STEP, 'yaname 0', 'yaname 1',
+            'yaname 2', 'yaname ffffffff'], None),
+    (BEE + ['yanew 1 0 n', 'yaname 1', 'yaname 0'], None),
+    (BEE + ['yanew 1 0', 'yaa 8 0', 'yaname 0'], 'fault@5229fc'),
+    (BEE + ['yanew 1 0', 'yaa a4 1', ask(play(-1)), STEP], 'fault@169c3c'),
+    (BEE + ['yanew 2 0 1', 'yaa a4 1', ask(play(1, 9.0), op='yaplay'), ask(play(0, 2.5), play(1), op='yaplay'), STEP], None),
+    (BEE + ['yanew 1 0', 'yaa a4 1', ask(play(-1), op='yaplay')], 'fault@169968'),
 ]
 
 FAULTS = [
@@ -260,7 +266,8 @@ CASES = CLIPS + FADES + RANGES + STEPS + MADE_UP + FAULTS
 CASES = [c for b in START for c in CASES if c[0][:len(b)] == b] + [c for c in CASES if not any(c[0][:len(b)] == b for b in START)]
 FUNCTIONS = [(0x00169A80, 1452), (0x00168E9C, 1116), (0x0069077C, 864), (0x00690F94, 608), (0x00690ADC, 428), (0x006905DC, 416),
              (0x006784F8, 380), (0x006912A8, 372), (0x00567F30, 312), (0x00566F70, 304), (0x005680A0, 288), (0x0068FC18, 256),
-             (0x0068FD18, 228), (0x00678674, 148), (0x0068FDFC, 1000), (0x003FD364, 824), (0x005670D8, 192), (0x00567588, 52)]
+             (0x0068FD18, 228), (0x00678674, 148), (0x0068FDFC, 1000), (0x003FD364, 824), (0x005670D8, 192), (0x00567588, 52), (0x0010DBB4, 8),
+             (0x005229E8, 64)]
 
 
 def dead(kind, *places):
@@ -281,15 +288,15 @@ SLOT = dead('failed', 0x00169CD4, 0x00169CD8, 0x00169D70, 0x00169D74)
 ROOM = dead('failed', 0x00169D10)
 # 0x00169344 makes no play of a place with no animation.
 ANIMATION = dead('held', 0x00169E90, 0x00169F6C)
-# After the call of 0x0010DBB4, which has no port.
-STOPPED = dead('run', 0x00169C54, 0x00169C58, 0x00169C5C)
 # A kind the first jump table has no place for reads through null (0x0068FF78, 0x003FD444) before the second is reached.
 KINDS = dead('failed', 0x0068FFDC, 0x003FD590) + dead('run', 0x0068FFE0, 0x003FD594)
 # The jump tables' own words, data and not code (the others the coverage takes for literals).
 TABLES = dead('run', *range(0x0068FF20, 0x0068FF40, 4), *range(0x0068FFE8, 0x00690008, 4),
               *(a for a in range(0x003FD37C, 0x003FD3C4, 4) if a not in (0x003FD388, 0x003FD38C, 0x003FD3A4, 0x003FD3A8)),
               *(a for a in range(0x003FD59C, 0x003FD5E4, 4) if a not in (0x003FD5C0, 0x003FD5C4)))
-DEAD = IN_LOOP + PLAYING + SLOT + ROOM + ANIMATION + STOPPED + KINDS + TABLES
+# The empty text of a clip with no name.
+TEXT = dead('run', 0x00522A24)
+DEAD = IN_LOOP + PLAYING + SLOT + ROOM + ANIMATION + KINDS + TABLES + TEXT
 
 
 @test('startup_model_anim', sources=startup_run.SOURCES + ME)
@@ -347,8 +354,9 @@ SHARED = [(o, None) for o in (
     (BEE + MINE + ['yaa 8 0', 'yafind 1 0 @0'], 'fault@169670'),
     (BEE + MINE + ['yaa 8 0', 'yafind 0 0 @0'], 'fault@1696d4'),
     (BEE + MINE + ['yaa 8 0', 'yafind 0 0 @2'], 'fault@1696f0'),
-    (BEE + MINE + ['yaa a4 1', AGAIN(play(0))], 'notported@10dbb4'),
-    (BEE + MINE + [AGAIN(play(0)), 'yaa a4 1', AGAIN(play(0))], 'notported@10dbb4'),
+    (BEE + MINE + ['yaa a4 1', AGAIN(play(0, 3.0)), STEP, AGAIN(play(0)), AGAIN(play(1, 1.5))], None),
+    (BEE + MINE + [AGAIN(play(0)), 'yaa a4 1', AGAIN(play(0))], None),
+    (BEE + MINE + ['yaa a4 1', AGAIN(play(-1))], 'fault@168b48'),
     (BEE + MINE + ['yai 50 0', 'yajoint Nothing'], 'fault@564a84'),
     (BEE + MINE + ['yai 50 0', 'yamesh Nothing'], 'fault@584c24'),
     (BEE + MINE + ['yai 50 0', 'yaout Nothing'], 'fault@584d30'),
@@ -363,11 +371,11 @@ SHARED = [(o, None) for o in (
 SHARED_FUNCTIONS = [(0x0016898C, 980), (0x00169608, 112), (0x00169688, 112), (0x001692F8, 76), (0x00133870, 28), (0x002C11E8, 120), (0x002C2C9C, 92), (0x00564A78, 68),
                     (0x00584C14, 148), (0x00584D1C, 220), (0x0011F6B4, 48), (0x003B59C8, 80), (0x00522E7C, 200)]
 # As in the step: a loop's number is within what it goes by, more than none plays, slots are the animator's own, both arrays have the same
-# room, and nothing runs after 0x0010DBB4.
+# room.
 SHARED_DEAD = (dead('held', 0x001689D8, 0x001689F4, 0x00168A08, 0x00168A30, 0x00168A68, 0x00168BB0, 0x00168C30, 0x00168C4C, 0x00168CCC) +
                dead('failed', 0x001689EC, 0x001689F0, 0x001689FC, 0x00168A04, 0x00168A2C, 0x00168A44, 0x00168A48, 0x00168A58, 0x00168A5C, 0x00168A64, 0x00168BA4,
                     0x00168BA8, 0x00168BAC, 0x00168BC8, 0x00168BD0, 0x00168BE0, 0x00168BE4, 0x00168C1C, 0x00168C40, 0x00168C44, 0x00168C48, 0x00168C64, 0x00168C6C,
-                    0x00168C7C, 0x00168C80, 0x00168CBC, 0x00168CC0, 0x00168CC8) + dead('run', 0x00168B60, 0x00168B64, 0x00168B68))
+                    0x00168C7C, 0x00168C80, 0x00168CBC, 0x00168CC0, 0x00168CC8))
 # A request has room for three plays and what makes one adds none past them; it has just been made with none, and its own plays' place is not 0.
 SHARED_DEAD += dead('failed', 0x0016932C, 0x002C1204) + dead('held', 0x002C1228)
 # The loop over the meshes again.

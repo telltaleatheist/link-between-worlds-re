@@ -163,6 +163,9 @@ bool op(const std::string& op, const std::vector<std::string>& text, X x, ModelI
             p.m20 = toFloat(v);
         else
             (off == 0x24 ? p.m24 : off == 0x25 ? p.m25 : off == 0x26 ? p.m26 : p.m1C) = uint8_t(v);
+    } else if (op == "yaname") {
+        const char* const name = a->nameOf(x(0));
+        answer = *name ? name : "-";
     } else if (op == "yaa") {
         const uint32_t v = x(1);
         switch (x(0)) {
@@ -171,7 +174,7 @@ bool op(const std::string& op, const std::vector<std::string>& text, X x, ModelI
         case 0x88: a->m88 = toFloat(v); break;
         case 0x8C: a->m8C = toFloat(v); break;
         case 0x94: a->slots = nullptr; break;
-        case 0xA4: a->mA4 = v; break;
+        case 0xA4: a->effects = v ? area_ops::noted() : nullptr; break;
         }
     } else if (op == "yai") {
         static std::vector<float> made;

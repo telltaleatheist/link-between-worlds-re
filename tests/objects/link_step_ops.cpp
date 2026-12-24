@@ -226,7 +226,7 @@ void after(std::string& answer, std::string& blocks, std::vector<const sead::Hea
     answer += "|" + hex(p.effects.m20 ? uint32_t(p.effects.m20->m24) : 0) + "," + hex(p.effects.m24 ? uint32_t(p.effects.m24->m1C) : 0) + "|";
     for (uint32_t i = 0; i < 4; ++i) {
         const albw::PoolEntry40& e = albw::Object70A500::sInstance->pool40->entries[i];
-        answer += (i ? "," : "") + hex(e.m18) + "," + hex(e.m1C) + "," + hex(e.m3C);
+        answer += (i ? "," : "") + hex(e.link != nullptr) + "," + hex(e.number) + "," + hex(e.m3C);
     }
     answer += "|";
     for (int i = 0; i < 6; ++i)

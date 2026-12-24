@@ -44,6 +44,7 @@ What calls (compared: everything the calls can write):
 import struct
 
 import arm_original
+import startup_anim
 import startup_light_calc
 
 OPS = ('rynew', 'rymake', 'ryanim', 'ryp', 'ryf74', 'ryuse', 'rytext', 'ryread', 'ryactors', 'ryactor', 'rypair', 'rylink', 'ryhis', 'ryslot',
@@ -99,7 +100,7 @@ class AreaOps:
                 n = u(s + 4)
                 out += ',%x:' % b(s + 0x11) + ''.join('%x,' % v for v in struct.unpack('<%dH' % n, o.o.read(u(s), 2 * n) if n else b''))
                 out += ''.join(w(u(s + 8) + 0x20 * k, 4) + ',' for k in range(u(s + 0xC)))
-        return out
+        return out + startup_anim.told(o)
 
     def _filter_text(self, f):
         o, w = self.render.orig, self.render._words
@@ -198,6 +199,8 @@ class AreaOps:
             at = self._place(words[0], off)
             if words[0][0] == 't' and v:
                 at, v = u(at), 0
+            if words[0][0] == 'n' and off == 0xA4:
+                v = startup_anim.effects(o)
             write(at, v.to_bytes(4, 'little')[:n])
         elif kind == 'ryf74':
             put(g + 0xF74, 0 if x[0] == 0xFF else g + 0xA4 + 0x38 * x[0])

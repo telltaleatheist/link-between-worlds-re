@@ -97,6 +97,7 @@ address	upstream_source	left_out	ours	story
 0010DA3C	src/work8/lead/matched_1020/0010DA3C.c	yes	src/game/sead/framework.cpp	ALBW-113
 0010DB24	src/work7/ds1/func_0010DB24.cpp	yes	src/game/sead/thread.cpp	ALBW-113
 0010DB90	src/work7/gpt15/variants/0010DB90/v0.cpp	yes	src/game/sead/heap.cpp	ALBW-104
+0010DBB4	src/work5/templater/gen/func_0010DBB4.cpp	yes	src/game/effect/effect_links.cpp	ALBW-501
 0010DBBC	src/work8/lead/matched_1020/0010DBBC_replace_pragma1126.c	yes	src/game/effect/effect_links.cpp	ALBW-386
 0010DEB0	src/work7/gpt15/func_0010DEB0.cpp	yes	src/game/sdk/os_sync.cpp	ALBW-127
 0010DECC	src/work7/gpt15/variants/0010DECC/v0.cpp	yes	src/game/sound/sound_parts.h	ALBW-125
@@ -114,9 +115,14 @@ address	upstream_source	left_out	ours	story
 0010F1DC	src/work8/lead/matched_1020/0010F1DC.cpp	yes	src/game/sead/list.cpp	ALBW-110
 0010F1F8	src/work8/lead/matched_1020/0010F1F8.cpp	yes	src/game/sead/list.cpp	ALBW-110
 0010F8E8	src/work7/gpt23/func_0010F8E8.cpp	yes	src/game/sead/thread.cpp	ALBW-113
+0010F958	src/work7/gpt15/func_0010F958.cpp	yes	src/game/effect/effect_played.cpp	ALBW-501
+0010F970	src/work7/gpt15/variants/0010F970/v0.cpp	yes	src/game/effect/effect_played.cpp	ALBW-501
 0010FD28	src/work7/ds1/func_0010FD28.cpp	yes	src/game/sead/random.cpp	ALBW-113
+001102AC	src/work7/ds1/func_001102AC.cpp	yes	src/game/effect/effect_played.cpp	ALBW-501
+00110848	src/work8/lead/matched_1020/00110848.cpp	yes	src/game/effect/effect_played.cpp	ALBW-501
 00110DB8	src/work7/gpt15/variants/00110DB8/v2.cpp	yes	src/game/sound/sound_parts.h	ALBW-163
 00110DDC	src/work5/templater/gen/func_00110DDC.cpp	yes	src/game/sound/sound_commands.cpp	ALBW-163
+00111008	src/work8/opus_tp2/func_00111008.cpp	yes	src/game/effect/effect_played.cpp	ALBW-501
 00111A20	src/work7/gpt15/variants/00111A20/v0.cpp	yes	src/game/sead/safe_string.h	ALBW-274
 00111A64	src/work7/gpt15/variants/00111A64/v2.cpp	yes	src/game/sead/random.cpp	ALBW-133
 00111EF0	src/work8/lead/matched_1020/00111EF0_replace_pragma1126.c	yes	src/game/layout/resource_accessor.h	ALBW-308
@@ -1028,6 +1034,7 @@ address	upstream_source	left_out	ours	story
 003521A8	src/work7/gpt18/func_003521A8.cpp	yes	src/game/player/link_models.cpp	ALBW-410
 00352210	src/work8/sol2/variants/00352210_2.c	yes	src/game/common/state_mgr.cpp	ALBW-302
 0035227C	src/work7/gpt26/func_0035227C.cpp	yes	src/game/effect/effect_links.cpp	ALBW-466
+0035229C	src/work7/gpt18/func_0035229C.cpp	yes	src/game/effect/effect_played.cpp	ALBW-501
 003529A0	src/work7/gpt18/func_003529A0.cpp	yes	src/game/effect/effect_links.cpp	ALBW-386
 003592C4	src/work8/lead/matched_1020/003592C4_replace_pragma1126.c	yes	src/game/common/object_0070b898.cpp	ALBW-283
 00359344	src/work8/lead/matched_1020/00359344.cpp	yes	src/game/common/object_0070b898.cpp	ALBW-283
@@ -1299,6 +1306,8 @@ address	upstream_source	left_out	ours	story
 003F7B0C	src/work8/opus6/003F7B0C.cpp	yes	src/game/effect/effect_frame.cpp	ALBW-167
 003F7BE8	src/work8/lead/matched_1020/003F7BE8_replace_pragma1126.c	yes	src/game/effect/effect_frame.cpp	ALBW-167
 003F7D70	src/work8/lead/matched_1020/003F7D70_replace_prov1.cpp	yes	src/game/sead/task_scene.cpp	ALBW-299
+003F7FA0	src/work7/gpt19/func_003F7FA0.cpp	yes	src/game/effect/effect_links.cpp	ALBW-501
+003F7FB0	src/work8/lead/matched_1020/003F7FB0.cpp	yes	src/game/effect/effect_frame.cpp	ALBW-501
 003F8500	src/work7/gpt19/func_003F8500.cpp	yes	src/game/effect/effect_system.cpp	ALBW-156
 003F8600	src/work7/ds5/func_003F8600.cpp	yes	src/game/effect/effect_system.cpp	ALBW-156
 003F99B8	src/work8/lead/matched_1020/003F99B8.cpp	yes	src/game/effect/effect_resource.cpp	ALBW-236
@@ -2257,6 +2266,7 @@ address	upstream_source	left_out	ours	story
 005228A4	src/work7/ds6/func_005228A4.cpp	yes	src/game/common/object_0070b850.cpp	ALBW-415
 00522958	src/work8/lead/matched_1020/00522958.cpp	yes	src/game/common/ui_input.cpp	ALBW-450
 005229AC	src/work7/ds6/func_005229AC.cpp	yes	src/game/common/layout_holder.cpp	ALBW-276
+005229E8	src/work8/lead/matched_1020/005229E8_replace_pragma1126.c	yes	src/game/graphics/model_animator.cpp	ALBW-501
 00522E00	src/work8/lead/matched_1020/00522E00.cpp	yes	src/game/graphics/light_calc.cpp	ALBW-332
 00522E1C	src/work8/lead/matched_1020/00522E1C_replace_pragma1126.c	yes	src/game/graphics/bch_model.cpp	ALBW-286
 00522F44	src/work8/lead/matched_1020/00522F44_replace_pragma1126.c	yes	src/game/graphics/bch_model.cpp	ALBW-286

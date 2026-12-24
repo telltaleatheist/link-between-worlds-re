@@ -26,6 +26,7 @@ struct PoolEntry48;
 class ActorEffects;
 
 namespace display {
+class ModelAnimator;
 class ModelInstance;
 }
 namespace effect {
@@ -53,13 +54,17 @@ struct EffectCall {
     uint8_t b32 = 0;                    // +0x32: 1: it needs that in any case
     uint8_t pauseGroup = 0xFF;          // +0x33
     uint8_t endless = 0;                // +0x34: one of the set's emitters never stops, or the file's +0x3A says so
+    uint8_t b37 = 0;                    // +0x37: for a link that is not seen: 0 or 1, it starts no emitters
 };
 
 // Something a slot, a state or a clip of the thing's by its name, calls out over time (0x3C bytes in the file: the group it
 // calls for is named at +0x08, the frames from and to are at +0x10 and +0x14), with a value the owner is asked for; and the
 // slots (0xC bytes).
 struct EffectValue {
+    uint32_t m04 = 0;          // +0x04: as the file has it: one that is not 0 goes on when another slot has it too
     const char* slot = "";     // +0x0C
+    int32_t from = 0, to = 0;  // +0x10, +0x14: the first frame, and the one after the last
+    uint8_t once = 0;          // +0x1A: its slot's steps don't start it again
     const char* value = "";    // +0x1C
 };
 struct EffectValueSlot {
@@ -154,6 +159,11 @@ struct EffectUserFile {
     // 0x004A21EC and 0x004A21F8: what is found taken in: its names looked up in the user's lists and the pool's, its effects
     // in the effect system's files.
     void take(const LinkFound& found);
+    const EffectCallGroup* findGroup(const char* name) const;   // 0x00111008: null for none
+    const EffectValueSlot* findSlot(const char* name) const;    // 0x001102AC: null for none
+    // 0x001113A0: the call of `group` that fits a ground, an option and a light best: one that asks for all three just so, else
+    // the first with the best of what it asks for. One that asks for another does not fit. Null for none.
+    const EffectCall* findCall(const EffectCallGroup& group, int32_t material, int32_t option, int32_t light) const;
 
     static const EffectCalls kNone;       // 0x007161D8: a user with nothing
     const EffectCalls* calls = &kNone;    // +0x00
@@ -186,17 +196,34 @@ struct EffectPlace {
     const float* position;
 };
 
-// A value a link has asked its owner for (0x10 bytes; its last word is left as the heap's memory was).
+// An effect a link has started: its entry, and the number it had then; once the entry has another, the effect is over (8 bytes,
+// by value).
+struct EffectPlayed {
+    PoolEntry40* entry = nullptr;
+    uint32_t id = 0;
+    void end() const;   // inlined: 0x00110848 with its entry while that is still its own
+};
+
+// A value a link has asked its owner for, and what goes on for it (0x10 bytes).
 struct EffectLinkValue {
-    const float* value;   // +0x00
-    uint32_t m04 = 0;     // +0x04 (0x004A1D4C)
-    uint32_t m08 = 0;     // +0x08: left as the heap's memory was until its list is closed
+    const float* value;    // +0x00
+    EffectPlayed played;   // +0x04: 0x004A1D4C clears its entry alone
+    uint8_t started = 0;   // +0x0C: it was, since its slot was; left as the heap's memory was until then
 };
 
 // One of a link's lists of the effects that go (0xC bytes; 0x004A1AE0 clears the first word alone).
 struct EffectLinkList {
     const EffectValueSlot* slot = nullptr;   // +0x00: what it goes through now
-    uint32_t m04, m08;   // left as the heap's memory was
+    int32_t frame = 0;                       // +0x04: where it is; left as the heap's memory was until then, as the next
+    int32_t last = 0;                        // +0x08: where it was as it was last stepped
+};
+
+// What an effect is started with (0x10 bytes on the caller's stack).
+struct EffectStart {
+    const EffectCallGroup* group = nullptr;   // +0x00: null for none by that name
+    const EffectCall* call = nullptr;         // +0x04: which of its calls; 0x00110DF0 finds it
+    const EffectValue* value = nullptr;       // +0x08: what it is started for, and that one's list; null for one by itself
+    EffectLinkList* list = nullptr;           // +0x0C
 };
 
 // The effects of one thing (0x5C bytes).
@@ -209,6 +236,20 @@ struct EffectLink {
     void closeList(EffectLinkList* list);
     void emptyLists();              // what 0x004A1B00 and 0x004A1FCC do with its lists
     void reset();                   // 0x004A1B00: the same for every effect it has going, and its lists emptied
+    // 0x0010F958: its list `how` goes through the slot of that name from `frame` on, or through none: the values that frame is
+    // among are started, and what the slot before had going is told to end, but for what a value of the new one goes on with.
+    void play(const char* name, int32_t frame, int32_t how);
+    void play(EffectLinkList& list, const char* name, int32_t frame);   // 0x0010F970
+    void play(EffectLinkList& list, const EffectValueSlot* slot, int32_t frame);   // 0x0010FD9C
+    // 0x001107D8: the effect a value names started for a list.
+    EffectPlayed startValue(const EffectValue& value, EffectLinkList& list);
+    // 0x00110DF0: an effect of a group for a ground, an option and a light. None when no call fits and the group is not endless,
+    // or no entry is free. FIX (A): none has the number 0; the original leaves there what a register held.
+    EffectPlayed start(EffectStart what, int32_t material, int32_t option, int32_t light);
+    // 0x004A1F20: each list stepped, then each effect it has going (0x004A2934); those that are over are taken out.
+    void step();
+    // 0x004A1860: a list's values whose frame has come started, and those whose last one is past told to end.
+    void stepList(EffectLinkList& list);
     void letGo();                   // 0x004A1FCC: every effect it has going ended, its lists emptied, and it leaves its user
 
     sead::TListNode<EffectLink> node{this};    // +0x00
@@ -225,7 +266,7 @@ struct EffectLink {
     uint8_t m34 = 0;                           // +0x34
     EffectLinkList* lists = nullptr;           // +0x38
     int32_t listCount;                         // +0x3C
-    uint8_t m42 = 0;                           // +0x42
+    uint8_t unseen = 0;                        // +0x42: its thing's model is not drawn, in the first pass at least
     sead::ListImpl playing;                    // +0x44: the PoolEntry40s
     int32_t m50 = 0;                           // +0x50: where in one its node is
     EffectPlace* places = nullptr;             // +0x54: one a call
@@ -236,11 +277,8 @@ struct EffectLink {
 // there is none.
 EffectLink* makeEffectLink(Pool40& pool, const EffectLinkArg& arg, sead::Heap* heap);
 
-// An effect a link has started: its entry, and the number it had then (8 bytes, by value).
-struct EffectPlayed {
-    PoolEntry40* entry = nullptr;
-    uint32_t id = 0;
-};
+// 0x00714AB0: the next effect's number, never 0.
+extern uint32_t gEffectNumber;
 // 0x004A1B9C: the link's effects of that name started, with what it keeps for all of them.
 EffectPlayed startEffect(EffectLink& link, const char* name);
 
@@ -265,8 +303,12 @@ public:
     void start(const EffectLinkArg& arg, SoundOwner* sounds);
     // 0x0010DBBC: the effects and sounds of that name, from that frame; nothing for no name.
     void play(const sead::SafeString& name, float frame, How how);
+    void play(const sead::SafeString& name, float frame) { play(name, frame, kFrom); }   // 0x0010DBB4
     // 0x00352210: how far the clip has come that calls for those in `line` of its links' lists.
     void logFrame(int32_t line, float frame);
+    // 0x003524B0, each frame links are stepped: how far its model's first clip has come told to its links' first lists, whether
+    // the model is drawn, and both links stepped; the sounds' not while the sounds are paused. Nothing without effects.
+    void step();
     // 0x0035227C: the kind of ground its effects, and then its sounds, are for; nothing without effects.
     void setGround(int32_t kind);
 
@@ -280,16 +322,6 @@ public:
         const State* states = nullptr;     // +0x0C
         ActorEffects* effects = nullptr;   // +0x10
     };
-    // The clips its model plays.
-    struct Clips {
-        struct Playing {
-            const void* clip = nullptr;   // +0x00
-            float frame = 0.0f;           // +0x08
-        };
-        int32_t count = 0;                  // +0x0C
-        const Playing* playing = nullptr;   // +0x14
-        ActorEffects* effects = nullptr;    // +0xA4
-    };
 
 private:
     void startSounds(const EffectLinkArg& arg, SoundOwner* owner);   // 0x003525AC's part for the sounds' link
@@ -299,7 +331,7 @@ public:
     EffectLink* m20 = nullptr;                   // +0x20: its effects
     SoundLink* m24 = nullptr;                    // +0x24: its sounds
     display::ModelInstance* model = nullptr;     // +0x28 (the actor's +0x34C)
-    Clips* m2C = nullptr;                        // +0x2C
+    display::ModelAnimator* m2C = nullptr;       // +0x2C: its model's clips, each of which calls for effects by its name
     States* m30 = nullptr;                       // +0x30
     uint16_t m34 = 0, m36 = 0, m38 = 0;          // +0x34, +0x36, +0x38
     uint8_t m3A = 1;                             // +0x3A
@@ -320,17 +352,12 @@ public:
     float scale[3];         // +0x50
 };
 
-// What the links call that is not ported, and a joint found by its name: each but that one stops at its address. The tests put
-// their own answers in their place.
+// What the links call, for the tests to put their own answers in its place. What is not ported stops at its address.
 struct EffectLinkParts {
-    // What 0x00110DF0 starts (0x10 bytes on the caller's stack).
-    struct Start {
-        const EffectCallGroup* group = nullptr;   // +0x00: null for none by that name
-        uint32_t m04 = 0, m08 = 0, m0C = 0;
-    };
+    using Start = EffectStart;
     void (*play)(EffectLink* link, const char* name, int32_t frame, int32_t how);              // 0x0010F958
     void (*playSounds)(SoundLink* link, const char* name, int32_t frame, int32_t how);         // 0x0010F9AC
-    const char* (*clipName)(const ActorEffects::Clips& clips, const void* clip);                // 0x005229E8
+    const char* (*clipName)(const display::ModelAnimator& clips, int32_t clip);                 // 0x005229E8
     const EffectCallGroup* (*findGroup)(EffectUserFile* file, const char* name);               // 0x00111008
     EffectPlayed (*start)(EffectLink& link, const Start& what, int32_t m24, int32_t m28, int32_t room);   // 0x00110DF0
     void (*stepEffects)(EffectLink* link);                                                     // 0x004A1F20
@@ -339,6 +366,10 @@ struct EffectLinkParts {
     void (*endSet)(effect::Slot288& set);                                                      // 0x003F7FA0
     void (*stopSound)(PoolEntry48& entry, int32_t how);                                        // 0x004A6DE0
     uint32_t (*joint)(display::ModelInstance& model, const sead::SafeString& name);            // 0x00564A78: 0xFFFF for none
+    // Not ported: an effect's emitters started, a step of an effect (not 0 once it is over), the sound of an effect's name.
+    void (*startEmitters)(PoolEntry40& entry, const EffectCall& call);                         // 0x00111AA0
+    int32_t (*stepEffect)(PoolEntry40& entry);                                                 // 0x004A2934
+    void (*soundOf)(SoundLink& link, const char* name);                                        // 0x004A6694
 };
 extern EffectLinkParts gEffectLinkParts;
 

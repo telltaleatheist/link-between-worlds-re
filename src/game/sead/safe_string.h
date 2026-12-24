@@ -167,7 +167,6 @@ public:
         va_end(args);
     }
 
-private:
     void vformat(const char* format_, va_list args) {   // 0x00111A20
         int32_t written = std::vsnprintf(this->buffer, static_cast<std::size_t>(N), format_, args);
         if (written < 0 || written >= N)

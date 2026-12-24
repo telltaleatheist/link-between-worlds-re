@@ -257,8 +257,10 @@ void unlinkSet(EffectSystem* system, SetSlot* set) {
     set->prev->next = set->next;
 }
 
-// 0x003F7B0C
-void killEmitter(EffectSystem* system, EmitterSlot* e) {
+namespace {
+
+// What 0x003F7B0C and 0x003F7FB0 both do to an emitter; where the original faults in each.
+void stopEmitter(EffectSystem* system, EmitterSlot* e, uint32_t groupPc, uint32_t prevPc) {
     for (ParticleSlot* p = e->headA; p;)
         p = releaseParticle(p);   // 0x003EA524
     for (ParticleSlot* p = e->headB; p;)
@@ -272,7 +274,7 @@ void killEmitter(EffectSystem* system, EmitterSlot* e) {
     system->emitterCount = albw_s32_add(system->emitterCount, 1);
     // FIX (A): as in unlinkSet, a group past the 64 lists stops ours.
     if (e->group < 0 || e->group >= 64)
-        originalFaults(0x003F7BB0, "an emitter's group past the system's 64 lists");
+        originalFaults(groupPc, "an emitter's group past the system's 64 lists");
     EmitterSlot*& head = system->emitterLists[e->group];
     EmitterSlot* const next = e->next;
     if (head == e) {
@@ -284,8 +286,28 @@ void killEmitter(EffectSystem* system, EmitterSlot* e) {
     if (next)
         next->prev = e->prev;
     if (!e->prev)
-        originalFaults(0x003F7BE0, "an emitter off its list's head with no emitter before it: written through null");
+        originalFaults(prevPc, "an emitter off its list's head with no emitter before it: written through null");
     e->prev->next = e->next;
+}
+
+}  // namespace
+
+// 0x003F7B0C
+void killEmitter(EffectSystem* system, EmitterSlot* e) { stopEmitter(system, e, 0x003F7BB0, 0x003F7BE0); }
+
+// 0x003F7FB0
+void EffectSystem::endSet(Slot288& set) {
+    if (set.liveEmitters <= 0)
+        return;
+    for (int32_t i = 0; i < set.emitterCount; ++i) {
+        // FIX (A): past its 16 the original takes what follows them in the set for emitters.
+        EmitterSlot* const e = i < Slot288::kEmitters ? set.emitters[i] : nullptr;
+        if (!e)
+            originalFaults(0x003F7FEC, "no emitter in the set's place for one: read through null");
+        if (e->m20 == set.generation && e->handler)
+            stopEmitter(this, e, 0x003F8094, 0x003F80C4);
+    }
+    unlinkDrawn(&set);   // 0x003F8470
 }
 
 // 0x003F4750

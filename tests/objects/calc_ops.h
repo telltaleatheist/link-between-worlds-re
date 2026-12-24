@@ -186,7 +186,10 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, sead:
     }
     if (op == "rcnt") {
         counters.most = int32_t(x(0));
-        counters.held = int32_t(x(1));
+        static struct Told final : albw::PoolCounters::Told {
+            void added(albw::PoolCounters::Counter&) override {}
+        } told;
+        counters.held = x(1) ? &told : nullptr;
         for (size_t i = 0; i < 6; ++i) {
             counters.counters[i].running = uint8_t(x(2 + 2 * i));
             counters.counters[i].count = int32_t(x(3 + 2 * i));

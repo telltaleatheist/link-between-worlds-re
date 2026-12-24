@@ -284,7 +284,7 @@ bool linkFrameOp(const std::string& text, std::string& answer, std::string& bloc
         p.run = {w.at(0) == "n" ? nullptr : &entry(x(0)), x(1)};
     } else if (verb == "entry") {
         albw::PoolEntry40& e = entry(x(0));
-        e.m1C = x(1);
+        e.number = x(1);
         e.m3C = x(2);
         e.set = w.at(3) == "n" ? nullptr : &linksSet(x(3));
         e.id = int32_t(x(4));
@@ -326,7 +326,7 @@ bool linkFrameOp(const std::string& text, std::string& answer, std::string& bloc
         if (actors)
             actors->begin[1] = kept;
         for (uint32_t i = 0; i < 4; ++i)
-            answer += (i ? " " : "") + hex(entry(i).m18) + "," + hex(entry(i).m1C) + "," + hex(entry(i).m3C);
+            answer += (i ? " " : "") + hex(entry(i).link != nullptr) + "," + hex(entry(i).number) + "," + hex(entry(i).m3C);
         linkMadeLog() = linksLog();
         linksLog().clear();
         linkMadeAnswered(answer, blocks, heaps);

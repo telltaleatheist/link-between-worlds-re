@@ -11,9 +11,11 @@
 #include "game/effect/effect_resource.h"
 #include "game/effect/effect_system.h"
 #include "game/effect/link_read.h"
+#include "game/graphics/model_animator.h"
 #include "game/graphics/model_instance.h"
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
+#include "game/sound/sound_system.h"
 
 namespace albw {
 
@@ -27,28 +29,29 @@ using links::there;
 using links::word;
 
 EffectLinkParts gEffectLinkParts = {
-    [](EffectLink*, const char*, int32_t, int32_t) { notPorted(0x0010F958); },
+    [](EffectLink* link, const char* name, int32_t frame, int32_t how) { link->play(name, frame, how); },
     [](SoundLink*, const char*, int32_t, int32_t) { notPorted(0x0010F9AC); },
-    [](const ActorEffects::Clips&, const void*) -> const char* { notPorted(0x005229E8); },
-    [](EffectUserFile*, const char*) -> const EffectCallGroup* { notPorted(0x00111008); },
-    [](EffectLink&, const EffectLinkParts::Start&, int32_t, int32_t, int32_t) -> EffectPlayed { notPorted(0x00110DF0); },
-    [](EffectLink*) { notPorted(0x004A1F20); },
+    [](const display::ModelAnimator& clips, int32_t clip) { return clips.nameOf(uint32_t(clip)); },
+    [](EffectUserFile* file, const char* name) { return there(file, 0x00111014).findGroup(name); },
+    [](EffectLink& link, const EffectStart& what, int32_t material, int32_t option, int32_t light) {
+        return link.start(what, material, option, light);
+    },
+    [](EffectLink* link) { link->step(); },
     [](SoundLink*) { notPorted(0x004A6784); },
-    [](PoolEntry40&) { notPorted(0x00110848); },
-    [](effect::Slot288&) { notPorted(0x003F7FA0); },
+    [](PoolEntry40& entry) { entry.end(); },
+    [](effect::Slot288& set) { there(set.system, 0x003F8074).endSet(set); },
     [](PoolEntry48&, int32_t) { notPorted(0x004A6DE0); },
     [](display::ModelInstance& model, const sead::SafeString& name) { return model.joint(name); },
+    [](PoolEntry40&, const EffectCall&) { notPorted(0x00111AA0); },
+    [](PoolEntry40&) -> int32_t { notPorted(0x004A2934); },
+    [](SoundLink&, const char*) { notPorted(0x004A6694); },
 };
 
 namespace {
 
 constexpr float kOnes[3] = {1.0f, 1.0f, 1.0f};   // 0x007A9254
 
-// What 0x0011130C does without counters (the first pool's +0x24): nothing. With them it writes a line of a log.
-void log(const Pool40& pool) {
-    if (pool.counters)
-        notPorted(0x0011130C);
-}
+constexpr char kVersions[] = "current:%d data:%d";
 
 // A user's part of the file as it is before anything is looked up: a header of 0x1C bytes, then its calls, as many words as
 // the header says for each, its groups, its values and their slots.
@@ -84,6 +87,7 @@ void readCalls(EffectCalls& c, const LinkFile& file, uint32_t header) {
             call.b32 = p[0x32];
             call.pauseGroup = p[0x33];
             call.endless = p[0x34];
+            call.b37 = p[0x37];
             p += 0x68;
         }
     }
@@ -99,6 +103,10 @@ void readCalls(EffectCalls& c, const LinkFile& file, uint32_t header) {
     if (const uint8_t* p = table(values, c.valueCount, 0x3C, 0x004A1EA4)) {
         c.values.resize(static_cast<std::size_t>(c.valueCount));
         for (EffectValue& value : c.values) {
+            value.m04 = le32(p + 4);
+            value.from = static_cast<int32_t>(le32(p + 0x10));
+            value.to = static_cast<int32_t>(le32(p + 0x14));
+            value.once = p[0x1A];
             value.value = name(p + 0x1C, 0x004A1EB0);
             p += 0x3C;
         }
@@ -166,8 +174,12 @@ LinkFound LinkFiles::findEffects(const Pool40& pool, const char* name) const {
         LinkFile* const file = files[i];
         if (!file)
             continue;
-        if (std::memcmp(at(*file, 0, 0x10, 0x005810D8), "eflk", 4) != 0 || word(*file, 4, 0x00581114) != 9) {
-            log(pool);
+        if (std::memcmp(at(*file, 0, 0x10, 0x005810D8), "eflk", 4) != 0) {
+            pool.log(6, nullptr, "magic code must be 'eflk'");
+            continue;
+        }
+        if (const uint32_t version = word(*file, 4, 0x00581114); version != 9) {
+            pool.log(7, nullptr, kVersions, 9, int(version));
             continue;
         }
         const uint32_t names = word(*file, 0xC, 0x00581140);
@@ -213,8 +225,8 @@ void EffectUserFile::take(const LinkFound& found) {
     if (first)
         readCalls(c, *found.file, found.at);
     calls = taken = &c;
-    if (word(*found.file, found.at, 0x004A2218) != 9) {
-        log(*pool);
+    if (const uint32_t version = word(*found.file, found.at, 0x004A2218); version != 9) {
+        pool->log(7, nullptr, kVersions, 9, int(version));
         calls = &kNone;
         return;
     }
@@ -257,7 +269,7 @@ void EffectUserFile::take(const LinkFound& found) {
                 group.endless = true;
             }
             if (call.set == 0xFFFF)
-                log(*pool);
+                pool->log(2, user, "eset:%s", setName);
         }
     }
 }
@@ -334,14 +346,14 @@ void EffectLink::findPlaces() {
         } else if (const float* const found = there(owner, 0x004A1DC8).placeOf(call.place)) {
             place = {found, nullptr};
         } else {
-            log(*pool);
+            pool->log(3, user, "bone:%s", call.place);
         }
         there(places, named ? 0x004A1DD8 : 0x004A1E14);
         places[i] = place;
         needsOwn |= call.b32 == 1;
     }
     if (needsOwn && !ownMatrix && !position)
-        log(*pool);
+        pool->log(5, user, "%s", "");
     for (int32_t i = 0; i < calls.valueCount; ++i) {
         const char* const name = calls.values[std::size_t(i)].value;
         const bool named = *name != '\0';
@@ -349,7 +361,7 @@ void EffectLink::findPlaces() {
         there(values, named ? 0x004A1ED8 : 0x004A1EB8);
         values[i].value = found;
         if (named && !found)
-            log(*pool);
+            pool->log(3, user, "bone:%s", name);
     }
 }
 
@@ -358,7 +370,7 @@ void EffectLink::closeList(EffectLinkList* list) {
     for (sead::ListNode* n = playing.front(); n != playing.end();) {
         sead::ListNode* const next = n->next;
         PoolEntry40& entry = *static_cast<sead::TListNode<PoolEntry40>*>(n)->data;
-        if (entry.list == list) {
+        if (entry.what.list == list) {
             entry.letGo();
             playing.erase(n);
         }
@@ -369,7 +381,7 @@ void EffectLink::closeList(EffectLinkList* list) {
         return;
     if (values)
         for (int32_t i = slot->first; i <= slot->last; ++i)
-            values[i].m04 = values[i].m08 = 0;
+            values[i].played = {};
     list->slot = nullptr;
 }
 
@@ -393,7 +405,7 @@ void EffectLink::letGo() {
         gEffectLinkParts.endEffect(*static_cast<sead::TListNode<PoolEntry40>*>(n)->data);
     emptyLists();
     for (sead::ListNode* n = playing.front(); n != playing.end(); n = n->next)
-        static_cast<sead::TListNode<PoolEntry40>*>(n)->data->m18 = 0;
+        static_cast<sead::TListNode<PoolEntry40>*>(n)->data->link = nullptr;
     playing.clear();
     links::leaveUser<EffectUser>(pool->users, *this);
 }
@@ -497,8 +509,10 @@ void ActorEffects::start(const EffectLinkArg& arg, SoundOwner* sounds) {
         const uint32_t now = static_cast<uint32_t>(m30->now);
         play(m30->states[now < m30->count ? now : 0].name, 0.0f, kState);
     }
-    if (m2C && m2C->count > 0)
-        play(gEffectLinkParts.clipName(*m2C, m2C->playing->clip), m2C->playing->frame, kFrom);
+    if (m2C && m2C->plays0.num > 0) {
+        const display::AnimatorPlay& clip = there(m2C->plays0.ptr, 0x00352874);
+        play(gEffectLinkParts.clipName(*m2C, clip.m00), clip.m08, kFrom);
+    }
 }
 
 // 0x0010DBBC
@@ -509,6 +523,22 @@ void ActorEffects::play(const sead::SafeString& name, float frame, How how) {
         gEffectLinkParts.play(m20, name.cstr(), albw_f32_to_s32(frame), how);
     if (m24 && playsSounds)
         gEffectLinkParts.playSounds(m24, name.cstr(), albw_f32_to_s32(frame), how);
+}
+
+// 0x003524B0
+void ActorEffects::step() {
+    if (!m20)
+        return;
+    if (m2C && m2C->plays0.num > 0)
+        logFrame(0, there(m2C->plays0.ptr, 0x003524E4).m08);
+    if (model)
+        m20->unseen = model->bits.filled == 0 || (model->m168 & 1) == 0;
+    gEffectLinkParts.stepEffects(m20);
+    if (!m24)
+        return;
+    const sound::SoundSystem& sounds = there(sound::SoundSystem::sInstance, 0x0035257C);
+    if (sounds.m78[1] == 0 && sounds.m78[2] == 0)
+        gEffectLinkParts.stepSounds(m24);
 }
 
 // 0x0035227C
@@ -526,7 +556,7 @@ void ActorEffects::logFrame(int32_t line, float frame) {
     if (m20 && playsEffects) {   // 0x004A1CC8
         if (!m20->lists || line >= m20->listCount)
             originalFaults(0x004A1CD4, "a link without that list of effects: written past those it has");
-        m20->lists[line].m04 = uint32_t(at);
+        m20->lists[line].frame = at;
     }
     if (m24 && playsSounds) {   // 0x004A66FC
         if (!m24->lists || line >= m24->listCount)

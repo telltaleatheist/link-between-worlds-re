@@ -15,6 +15,7 @@
 #include "game/common/object_00709df8.h"
 #include "game/common/play_camera.h"
 #include "game/common/world_objects.h"
+#include "game/effect/effect_links.h"
 #include "game/graphics/asset_singleton.h"
 #include "game/graphics/bch_animation.h"
 #include "game/graphics/model_animator.h"
@@ -80,6 +81,18 @@ inline PostEffectFilter* filter(uint32_t k) {
     return k < 4 ? gMade[k] : k == 4 ? h.filter : k == 5 ? h.m14 : h.m18;
 }
 
+// startup_anim.py's effects(): one whose names are noted. Never let go of: its end asks for what the start-up has made.
+inline std::string gEffectsTold;
+inline albw::ActorEffects* noted() {
+    static albw::ActorEffects& made = *new albw::ActorEffects;
+    static albw::EffectLink& link = *new albw::EffectLink(albw::EffectLinkArg("", nullptr), nullptr, nullptr, nullptr);
+    made.m20 = &link;
+    albw::gEffectLinkParts.play = [](albw::EffectLink*, const char* name, int32_t frame, int32_t how) {
+        gEffectsTold += "~" + std::string(name) + "," + hx(uint32_t(frame)) + "," + hx(uint32_t(how));
+    };
+    return &made;
+}
+
 inline std::string animator(const ModelAnimator& a) {
     std::string out = hx(uint32_t(a.plays0.num)) + "," + hx(uint32_t(a.plays1.num)) + "," + hx(uint32_t(a.next.count)) + "," + words(&a.m88, 1) + "," +
                       words(&a.m8C, 1);
@@ -107,6 +120,8 @@ inline std::string animator(const ModelAnimator& a) {
             out += hx(f.key ? clip->h3d->contents.address3ds + f.key - 1 : 0) + "," + words(&f.rounds, 3) + ",";
         }
     }
+    out += gEffectsTold;
+    gEffectsTold.clear();
     return out;
 }
 
@@ -256,7 +271,7 @@ inline void poke(const std::string& name, uint32_t off, uint32_t v) {
         case 0x90: return put(a.slotCount, v);
         case 0x94: a.slots = nullptr; return;
         case 0x98: return put(a.stepNum, v);
-        case 0xA4: return put(a.mA4, v);
+        case 0xA4: a.effects = noted(); return;
         }
         break;
     }

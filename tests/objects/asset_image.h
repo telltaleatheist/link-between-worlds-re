@@ -209,7 +209,7 @@ inline void animator(BlockImage& img, const ModelAnimator& a) {
     w.u32(0x98, uint32_t(a.stepNum));
     w.u32(0x9C, uint32_t(a.stepMax));
     w.u32(0xA0, a.steps ? sound_image::a3(a.steps) : 0);
-    w.u32(0xA4, a.mA4);
+    w.u32(0xA4, a.effects ? 1 : 0);
     if (a.table) {
         W x = img.block(a.table);
         for (int32_t i = 0; i < a.tableSize; ++i)

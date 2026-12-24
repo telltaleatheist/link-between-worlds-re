@@ -196,7 +196,8 @@ def plays():
     one = lambda n, first=0.0, rate=1.0, last=-1.0, share=1.0, loop=0xFF: '%x %s %x' % (n & 0xFFFFFFFF, FS(first, rate, last, share), loop)
     play = lambda k, frames, keep, *a: 'ryplay %x %x %x %s' % (k, frames & 0xFFFFFFFF, keep, ' '.join(a))
     ops = [play(2, 5, 0), play(2, 5, 0, one(0)), play(2, 5, 0, one(0)), play(2, 5, 0), play(2, 0, 1, one(1)), play(2, -3, 0, one(0)), play(2, 1, 0, one(1))]
-    ops += ['ryanim 3 3', play(3, 10, 0, one(0), one(1)), play(3, 10, 0, one(0), one(1)), play(3, 10, 0, one(0)), play(3, 10, 0, one(1), one(0), one(2))]
+    ops += ['ryanim 3 3', play(3, 10, 0, one(0), one(1)), play(3, 10, 0, one(0), one(1)), play(3, 10, 0, one(0)), play(3, 10, 0, one(1), one(0), one(2)),
+            poke('n3', 0xA4, 4, 1), play(3, 4, 0, one(0, 3.5)), play(3, 4, 0, one(2), one(1)), poke('n3', 0xA4, 4, 0)]
     for share in (0.5, 0.49999997, 0.0, NEG_ZERO, -0.75, NAN, NEG_NAN, INF, DENORMAL, 1.0):
         ops += [poke('n3', 0x88, 4, F(share)), play(3, 7, 0, one(2), one(0)), poke('n3', 0x88, 4, F(share)), play(3, 7, 1, one(0))]
     for first in (0.0, NEG_ZERO, 4.0, NAN):
@@ -285,7 +286,7 @@ def stops():
             (three + [poke('n3', 0x1C, 4, 1), poke('n3', 0x88, 4, 0), play(2)], 'ours@169840'), ([poke('n3', 8, 4, 0), play(0)], '1693a0'),
             (['ryanim 3 3', poke('n3', 0x10, 4, 1), play(0, 1)], '1693d8'), ([poke('t3', 0, 4, 1), ended(0, -1.0, 1)], '1693f0'),
             ([poke('t3', 0, 4, 1), ended(0, 9.0, 0xFF)], '16940c'), ([poke('t3', 0, 4, 1), ended(0, 9.0, 1)], '169518'),
-            ([play(0), poke('n3', 0xA4, 4, 1), play(1)], 'notported@10dbb4'), ([poke('r3', 0, 4, 1), play(0)], 'ours@1695b8')]
+            ([poke('r3', 0, 4, 1), play(0)], 'ours@1695b8')]
     return [(ops + do, pc if '@' in pc else 'fault@' + pc) for do, pc in out]
 
 

@@ -1534,7 +1534,7 @@ What comes back is asked for its class (`0x0052ED54`) and kept at +0x14 of the o
 Last the sound object at `0x00711F50` is told of him (`0x0014A0E8`), which keeps him at its +0x58 and hands him on; what it does with him is not traced here.
 
 **4. Set up** (`0x0014E5FC`, ported, calls his slot +0x3C, `0x001DBEE4`). His effects get two numbers, 352 and 178. He has 178 states; that this is why, and what 352 is, is not checked.
-They are given his model's joints, and the name "PlayerObject" to look their links up by (`0x003525AC`). The first effect started by its name, `onInitialize` (`0x003528F0`), stops: `0x0010F958`, K7.
+They are given his model's joints, and the name "PlayerObject" to look their links up by (`0x003525AC`). The first name called out, `onInitialize` (`0x003528F0`), starts its effects (docs/effects.md, "An effect by its name"), and stops at the sounds of that name: `0x0010F9AC`, K15.
 
 ### How he is made in our code
 
@@ -1684,7 +1684,7 @@ effects. His parts have no end of their own here: they go with the heap. The unt
 
 | moment | open | functions | ran | what did not run |
 |---|---|---|---|---|
-| made | 38,130 | 136 | 26,814 | the starting of effects and sounds once they are linked (K7, K8, K15), and small halves of H2 and H6 |
+| made | 38,130 | 136 | 26,814 | an effect's emitters and the starting of sounds (K8, K15), and small halves of H2 and H6 |
 | put at his door | 50,168 | 201 | 25,220 | the same, back to safe ground (H11), the rooms' change (most of H12), and hearts taken |
 | taken out | 29,612 | 135 | 5,016 | the same: no effect or sound was going |
 | **all three** | **72,062** | **287** | **46,322** | a function two of them need is counted once |
@@ -1702,7 +1702,7 @@ In the order the game reaches them. Where "ran" is less than "bytes", the rest i
 | H3 (ported) | How he stands and moves, and the flat Link | 3,984 | 7 | 3,984 | the state his walking and falling is worked out in, and his painting | `0x003441F0` on the player's files, then `0x00340704` on a drawn state | the same two helpers |
 | H4 | **Ported** ("What can hit Link"). What can hit him: six shapes in the collision | 2,456 | 10 | 2,456 | enemies and hazards can touch him | `0x003623F8`, then `0x00361C34` for the states and joints it tells apart; the shapes compared | nothing |
 | H5 | The seven events his state machine holds (ported, ALBW-431) | 4,892 | 17 | 4,876 | going down, warps, the bell and camera moves can take over | `link_machine_build` with the seven made for real, every byte compared | W7's event class (at work) |
-| H6 (ported, ALBW-425) | An actor's links to sounds and effects, made and let go; every actor's | 3,448 | 25 | 3,148 | his steps, sword and voice find their sounds; so do everyone's | `effect_links`, and an actor's end; `0x003525AC`'s third argument is the object its sounds are made for. `0x002978FC` came with H1. Left: `0x005229E8`, and what plays them (K7, K8, K15) | nothing |
+| H6 (ported, ALBW-425) | An actor's links to sounds and effects, made and let go; every actor's | 3,448 | 25 | 3,148 | his steps, sword and voice find their sounds; so do everyone's | `effect_links`, and an actor's end; `0x003525AC`'s third argument is the object its sounds are made for. `0x002978FC` came with H1. Left: an effect's emitters (K8) and the sounds (K15) | nothing |
 | H7 (ported, ALBW-441; "How Link moves") | His pose: which motion plays, his joints, his flashing | 7,336 | 24 | 6,532 | he moves instead of standing stiff | `0x0028D580` for every number, `0x0028D820` through a motion, `0x003790A0` on drawn joints; then `0x0028C068` whole | H2 |
 | H8 (ported) | What of him is shown this step: model, painting, things in his hands, shadow | 4,648 | 37 | 4,376 | you see him, with the right things in his hands | `0x001DC9C8` for each value of the machine's +0x84 and each flag, his calls compared | H2; H7 for the whole |
 | H9 (ported, "Put at his door") | Put at his door | 3,796 | 18 | 3,212 | he stands where he came in, reset, in the state his way in asks for | `0x001DB8D8` for each old state `0x0028F370` tells apart; then behind the file select | H1, H3, H4, H8; W16's `0x001E1ECC`; W13's ray for one case |
@@ -1763,7 +1763,7 @@ needs his place, way and speed, so H1 and H3; W13's line `0x004A8030` is needed 
 
 | name | bytes | fns | ran | why it stays there | functions |
 |---|---|---|---|---|---|
-| K7 | 3,260 | 16 | 932 | an effect starts and stops by its link; reached here only in its first look for one | 0010DBB4, 0010F958, 0010F970, 0010FD9C, 001102AC, 001107D8, 00110848, 00110DF0, 00111008, 00111188, 001112A8, 0011130C, 001113A0, 00111C58, 003F7FA0, 003F7FB0 |
+| K7 (ported) | 3,260 | 16 | 932 | an effect starts and stops by its link; reached here only in its first look for one: docs/effects.md, "An effect by its name" | 0010DBB4, 0010F958, 0010F970, 0010FD9C, 001102AC, 001107D8, 00110848, 00110DF0, 00111008, 00111188, 001112A8, 0011130C, 001113A0, 00111C58, 003F7FA0, 003F7FB0 |
 | K8 | 6,624 | 17 | 0 | an effect's emitters; reached once an effect starts, which none did | 00111AA0, 00111F1C, 00112394, 00112448, 001124C8, 00112D2C, 00112EA0, 00112F38, 00112F68, 00112F74, 0011300C, 0011307C, 001130F4, 001132C0, 001132CC, 00113A34, 00113F2C |
 | K15 | 4,356 | 23 | 520 | a sound starts and stops by its link; the same | 0010F9AC, 00110080, 001100CC, 00110118, 001101DC, 00110244, 00110318, 001108B0, 00110988, 00110AC0, 00110AEC, 00110EE8, 00110FA0, 001118B8, 0014F0F8, 0019A020, 0019A6DC, 001DF624, 001E02B4, 004A6DE0, 00527794, 00569834, 005881C8 |
 | W13 | 1,060 | 2 | 0 | the ray through the collision; for H9 and H11 | 004A8030, 004A97F8 |
@@ -2058,7 +2058,7 @@ Read from the machine code of `0x001DE420`, 1,336 bytes. S, W and F mark what wa
 | 13 | what of him is shown | `0x001DC9C8` | 920 | SWF | ported |
 | 14 | the place his action could be used on (+0x618) kept, and a new one asked for (`0x0053F758`, H9) | `0x002D12F8` | 80 | SWF | L1 |
 | 15 | the low-hearts sound, `SE_S_HART_WARNING` | `0x00587B50` | 44 | - | L1 |
-| 16 | an effect named `Run` at his feet, kept or let go | `0x001DCF58` | 360 | SWF | L1; starting it: K7 |
+| 16 | an effect named `Run` at his feet, kept or let go | `0x001DCF58` | 360 | SWF | L1; starting it: K7 (ported) |
 | 17 | whether an event has him; if one has just taken him his speed is 0, but for a few states of going down | `0x002904F8` | | SWF | ported |
 | 18 | five rooms set a flag in his machine: +0x7C in (0, 0x2A), (5, 9), (4, 0xE) and, with the event flag 0xF2, (2, 0); +0xCD is cleared in (0x16, 2) | | | read | L1 |
 
@@ -2328,7 +2328,7 @@ Not in it: the effects and sounds of K7 and K15 (his dust and steps; both were a
 | H9 | 328 | 2 | 328 | a line round him; the painting | 0052E454, 0053F758 |
 | H10 | 772 | 3 | 0 | ported: a sound started at an actor | 0014E670, 00150A84, 0019A014 |
 | H11 | 340 | 1 | 0 | does he fit there | 003418E0 |
-| K7 | 104 | 1 | 0 | an effect's link | 00110848 |
+| K7 (ported) | 104 | 1 | 0 | an effect's link | 00110848 |
 | K15 | 2,172 | 8 | 0 | a sound's link | 0014F0F8, 0019A020, 0019A6DC, 001DF624, 001E02B4, 00527794, 00569834, 005881C8 |
 | W16 | 132 | 1 | 0 | the painting's file | 002FF74C |
 | upstream's matched code | 676 | 10 | 192 | built as it is; nothing to do | 001151CC, 001151EC, 001FE4C0, 001FE514, 0028C920, 002FF73C, 00436384, 0053F7B8, 00552FC0, 0068906C |

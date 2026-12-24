@@ -518,7 +518,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0010DB24	108	honest	src/work7/ds1/func_0010DB24.cpp	engine	sandwich: 1 unlabelled between 0010DA7C and 0010DB90	src/game/sead/thread.cpp sead::ThreadMgr::createInstance	startup_chain		layout		
 0010DB90	32	honest	src/work7/gpt15/variants/0010DB90/v0.cpp	engine	sdk: albw-native area 'os-memory/heap'	src/game/sead/heap.cpp sead::HeapMgr::getCurrentHeap	native_objects_demo_queue34		layout		
 0010DBB0	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_1		free		
-0010DBB4	8	honest	src/work5/templater/gen/func_0010DBB4.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				free		0010DBBC
+0010DBB4	8	honest	src/work5/templater/gen/func_0010DBB4.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_links.cpp albw::ActorEffects::play	startup_model_anim,startup_model_play		free		0010DBBC
 0010DBBC	176	honest	src/work8/lead/matched_1020/0010DBBC_replace_pragma1126.c	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_links.cpp albw::ActorEffects::play	effect_links		layout		
 0010DC6C	388	unmatched		unknown	no evidence						
 0010DDF0	160	unmatched		unknown	no evidence						
@@ -562,21 +562,21 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0010F8B8	48	unmatched		unknown	no evidence	src/game/common/lz_leaves.cpp fill_words	leaf_ptr_fill_words				
 0010F8E8	60	honest	src/work7/gpt23/func_0010F8E8.cpp	unknown	no evidence	src/game/sead/thread.cpp sead::MessageQueue::allocate	startup_chain		layout		
 0010F924	52	unmatched		unknown	no evidence	src/game/sead/thread.cpp sead::MessageQueue::MessageQueue	startup_chain				
-0010F958	24	honest	src/work7/gpt15/func_0010F958.cpp	unknown	no evidence				layout		0010F970
-0010F970	60	honest	src/work7/gpt15/variants/0010F970/v0.cpp	unknown	no evidence				layout		
+0010F958	24	honest	src/work7/gpt15/func_0010F958.cpp	unknown	no evidence	src/game/effect/effect_played.cpp albw::EffectLink::play	effect_played		layout		0010F970
+0010F970	60	honest	src/work7/gpt15/variants/0010F970/v0.cpp	unknown	no evidence	src/game/effect/effect_played.cpp albw::EffectLink::play	effect_played		layout		
 0010F9AC	412	unmatched		unknown	no evidence						
 0010FB48	100	unmatched		unknown	no evidence						
 0010FBAC	188	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/crt/c_string.cpp gameStrcmp (the host's strcmp)	startup_layout_archive				
 0010FC68	32	honest	src/work7/gpt15/variants/0010FC68/v0.cpp	unknown	no evidence				free		
 0010FC88	160	unmatched		engine	sdk: albw-native area 'framework'						
 0010FD28	116	honest	src/work7/ds1/func_0010FD28.cpp	engine	sdk: albw-native area 'math'	src/game/sead/random.cpp sead::Random::Random, init	startup_chain		free		
-0010FD9C	740	unmatched		unknown	no evidence						
+0010FD9C	740	unmatched		unknown	no evidence	src/game/effect/effect_played.cpp albw::EffectLink::play	effect_played				
 00110080	76	honest	src/work7/gpt23/func_00110080.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout		
 001100CC	76	honest	src/work7/gpt15/variants/001100CC/v1.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout		
 00110118	196	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
 001101DC	104	honest	src/work8/lead/matched_1020/001101DC.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout		
 00110244	104	honest	src/work8/lead/matched_1020/00110244.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout		
-001102AC	108	honest	src/work7/ds1/func_001102AC.cpp	graphics-code	sandwich: 4 unlabelled between 00110244 and 0011038C				layout		
+001102AC	108	honest	src/work7/ds1/func_001102AC.cpp	graphics-code	sandwich: 4 unlabelled between 00110244 and 0011038C	src/game/effect/effect_played.cpp albw::EffectUserFile::findSlot	effect_played		layout		
 00110318	108	honest	src/work7/ds1/func_00110318.cpp	graphics-code	sandwich: 4 unlabelled between 00110244 and 0011038C				layout		
 00110384	4	honest	src/work8/lead/matched_1020/00110384.cpp	graphics-code	sandwich: 4 unlabelled between 00110244 and 0011038C	src/work8/lead/matched_1020/00110384.cpp (upstream source, built natively)	upstream_graphics_code_1		free		00110388
 00110388	4	honest	src/work7/ds7/hid_empty.cpp	graphics-code	sandwich: 4 unlabelled between 00110244 and 0011038C	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_graphics_code_1		free		
@@ -588,8 +588,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00110710	48	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/sdk/os_sync.cpp (C++'s unsigned %)	startup_prepare_thread				
 00110740	56	honest	src/work8/lead/matched_1020/00110740.cpp	unknown	no evidence				casts		
 00110778	96	unmatched		unknown	no evidence						
-001107D8	112	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
-00110848	104	honest	src/work8/lead/matched_1020/00110848.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout		
+001107D8	112	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_played.cpp albw::EffectLink::startValue	effect_played				
+00110848	104	honest	src/work8/lead/matched_1020/00110848.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_played.cpp albw::PoolEntry40::end	effect_played,effect_links		layout		
 001108B0	216	unmatched		graphics-code	sandwich: 1 unlabelled between 00110848 and 00110988						00110988
 00110988	312	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
 00110AC0	44	honest	src/work7/gpt15/variants/00110AC0/v4.cpp	graphics-code	sandwich: 1 unlabelled between 00110988 and 00110AEC				layout		
@@ -599,16 +599,16 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00110D44	116	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/common/mem_copy.cpp mem_copy	mem_copy_clear				
 00110DB8	36	honest	src/work7/gpt15/variants/00110DB8/v2.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/sound/sound_parts.h RingEntry::stop	startup_sound_commands		layout		00110DDC
 00110DDC	20	honest	src/work5/templater/gen/func_00110DDC.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/sound/sound_commands.cpp stopHandle	startup_sound_commands		layout		
-00110DF0	248	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
+00110DF0	248	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_played.cpp albw::EffectLink::start	effect_played				
 00110EE8	184	unmatched		graphics-code	sandwich: 2 unlabelled between 00110DF0 and 00111008						
 00110FA0	104	unmatched		graphics-code	sandwich: 2 unlabelled between 00110DF0 and 00111008						
-00111008	108	honest	src/work8/opus_tp2/func_00111008.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout		
+00111008	108	honest	src/work8/opus_tp2/func_00111008.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_played.cpp albw::EffectUserFile::findGroup	effect_played		layout		
 00111074	72	unmatched		graphics-code	sandwich: 1 unlabelled between 00111008 and 001110BC						
 001110BC	204	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/sound/sound_library.h SoundLibrary::stopSound; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary; src/platform/audio/sound_player.cpp albw_audio::SoundPlayer; src/platform/audio/sound_limits.h albw_audio::sinkPriority	startup_sound_commands,gamesound_play,gamesound_limits,gamesound_player_settings				
-00111188	288	unmatched		graphics-code	sandwich: 2 unlabelled between 001110BC and 0011130C						
-001112A8	100	unmatched		graphics-code	sandwich: 2 unlabelled between 001110BC and 0011130C						
-0011130C	148	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
-001113A0	288	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
+00111188	288	unmatched		graphics-code	sandwich: 2 unlabelled between 001110BC and 0011130C	src/game/effect/effect_played.cpp albw::PoolEntry40::start	effect_played				
+001112A8	100	unmatched		graphics-code	sandwich: 2 unlabelled between 001110BC and 0011130C	src/game/effect/effect_played.cpp albw::Pool40::freeEntry	effect_played				
+0011130C	148	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_played.cpp albw::Pool40::log	effect_played				
+001113A0	288	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_played.cpp albw::EffectUserFile::findCall	effect_played				
 001114C0	336	unmatched		graphics-code	sandwich: 1 unlabelled between 001113A0 and 00111610	src/game/sound/sound_ranges.cpp drawRange30	sound_ranges				
 00111610	340	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/sound/sound_ranges.cpp drawRange28	sound_ranges				
 00111764	340	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/sound/sound_ranges.cpp drawRange20	sound_ranges				
@@ -619,7 +619,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00111A20	68	honest	src/work7/gpt15/variants/00111A20/v0.cpp	crt/runtime	sdk: albw-native area 'crt/libc'	src/game/sead/safe_string.h sead::FormatFixedSafeString::vformat	startup_layout,startup_messages		layout		
 00111A64	60	honest	src/work7/gpt15/variants/00111A64/v2.cpp	engine	sdk: albw-native area 'math'	src/game/sead/random.cpp sead::Random::getU32	sound_ranges,startup_save_thread		free		
 00111AA0	440	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
-00111C58	592	unmatched		graphics-code	sandwich: 1 unlabelled between 00111AA0 and 00111EA8						
+00111C58	592	unmatched		graphics-code	sandwich: 1 unlabelled between 00111AA0 and 00111EA8	src/game/effect/effect_played.cpp albw::PoolCounters::add	effect_played				
 00111EA8	60	honest	src/work7/gpt15/variants/00111EA8/v1.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/work7/gpt15/variants/00111EA8/v1.cpp (upstream source, built natively)	upstream_graphics_code_1		free		
 00111EE4	12	honest	src/work7/gpt15/func_00111EE4.cpp	engine	sdk: albw-native area 'framework'				free		00111EF0
 00111EF0	44	honest	src/work8/lead/matched_1020/00111EF0_replace_pragma1126.c	engine	sdk: albw-native area 'framework'	src/game/layout/resource_accessor.h ListLink::erase	startup_message_window		casts		
@@ -10443,9 +10443,9 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003521F0	32	honest	src/work7/gpt18/func_003521F0.cpp	unknown	no evidence				layout		
 00352210	108	hack	src/work8/sol2/variants/00352210_2.c	unknown	no evidence	src/game/common/state_mgr.cpp StateTimeline::logFrame; src/game/effect/effect_links.cpp ActorEffects::logFrame	startup_layout_frame,link_stage_fissure_in,startup_light_calc,link_motion_play		casts		
 0035227C	32	honest	src/work7/gpt26/func_0035227C.cpp	enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C	src/game/effect/effect_links.cpp albw::ActorEffects::setGround	link_step_splash,link_step		layout		
-0035229C	12	honest	src/work7/gpt18/func_0035229C.cpp	enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C				layout		003522A8
-003522A8	520	unmatched		enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C						
-003524B0	252	unmatched		enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C						
+0035229C	12	honest	src/work7/gpt18/func_0035229C.cpp	enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C	src/game/effect/effect_played.cpp playSoundOf	effect_played		layout		003522A8
+003522A8	520	unmatched		enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C	src/game/effect/effect_played.cpp playSoundOf	effect_played				
+003524B0	252	unmatched		enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C	src/game/effect/effect_links.cpp albw::ActorEffects::step	effect_played				
 003525AC	860	unmatched		enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C	src/game/effect/effect_links.cpp albw::ActorEffects::start	effect_links				
 00352908	152	honest	src/work8/lead/matched_1020/00352908_replace_pragma1126.c	enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C				casts		
 003529A0	32	honest	src/work7/gpt18/func_003529A0.cpp	unknown	no evidence	src/game/effect/effect_links.cpp albw::EffectLinkArg::EffectLinkArg	effect_links		layout		
@@ -13421,8 +13421,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003F7CC4	172	unmatched		unknown	no evidence	src/game/effect/effect_resource.cpp entryResource	startup_effect_resource,startup_render_setup				
 003F7D70	8	honest	src/work8/lead/matched_1020/003F7D70_replace_prov1.cpp	unknown	no evidence	src/game/sead/task_scene.cpp sead::TaskRender::endScene	startup_first_scene_slots		layout		003F7D78
 003F7D78	552	unmatched		unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::EffectSystem::clear	startup_first_scene_slots				
-003F7FA0	16	honest	src/work7/gpt19/func_003F7FA0.cpp	unknown	no evidence				layout		003F7FB0
-003F7FB0	316	honest	src/work8/lead/matched_1020/003F7FB0.cpp	unknown	no evidence				layout		
+003F7FA0	16	honest	src/work7/gpt19/func_003F7FA0.cpp	unknown	no evidence	src/game/effect/effect_links.cpp gEffectLinkParts.endSet	effect_frame_ended,effect_links		layout		003F7FB0
+003F7FB0	316	honest	src/work8/lead/matched_1020/003F7FB0.cpp	unknown	no evidence	src/game/effect/effect_frame.cpp albw::effect::EffectSystem::endSet	effect_frame_ended,effect_links		layout		
 003F80EC	356	unmatched		unknown	no evidence	src/game/effect/effect_emit.cpp albw::effect::startParticleSet	effect_particle_start,effect_shapes				
 003F8250	544	unmatched		unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::EffectSystem::drawSet	startup_effect_draw				
 003F8470	144	unmatched		unknown	no evidence	src/game/effect/effect_system.cpp albw::effect::EffectSystem::unlinkDrawn	startup_effect_draw				
@@ -16672,7 +16672,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A17A4	64	honest	src/work7/ds6/func_004A17A4.cpp	unknown	no evidence				free		
 004A17E4	68	honest	src/work7/ds6/func_004A17E4.cpp	unknown	no evidence				free		
 004A1828	56	honest	src/work7/gpt20/func_004A1828.cpp	engine	callers: all 3 callers are engine	src/game/graphics/primitive_renderer.cpp writeUniform	startup_frame_opening		free		
-004A1860	396	unmatched		unknown	no evidence						
+004A1860	396	unmatched		unknown	no evidence	src/game/effect/effect_played.cpp albw::EffectLink::stepList	effect_played				
 004A19EC	232	unmatched		unknown	no evidence	src/game/effect/effect_links.cpp albw::EffectLink::closeList	effect_links				
 004A1AD4	12	honest	src/work7/gpt20/func_004A1AD4.cpp	unknown	no evidence	src/game/effect/effect_links.cpp albw::EffectLink::emptyLists	effect_links		free		
 004A1AE0	12	honest	src/work7/ds7/hid_st0.cpp	unknown	no evidence	src/work7/ds7/hid_st0.cpp (upstream source, built natively)	upstream_unknown_14		free		
@@ -16684,7 +16684,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A1CDC	112	honest	src/work8/lead/matched_1020/004A1CDC.cpp	unknown	no evidence				layout		
 004A1D4C	12	honest	src/work8/opus_tiny/f4A1D4C.cpp	unknown	no evidence	src/game/effect/effect_links.cpp albw::EffectLinkValue	effect_links		free		
 004A1D58	456	unmatched		unknown	no evidence	src/game/effect/effect_links.cpp albw::EffectLink::findPlaces	effect_links				
-004A1F20	172	unmatched		enemies	callers: all 2 callers are enemies						
+004A1F20	172	unmatched		enemies	callers: all 2 callers are enemies	src/game/effect/effect_played.cpp albw::EffectLink::step	effect_played				
 004A1FCC	232	unmatched		unknown	no evidence	src/game/effect/effect_links.cpp albw::EffectLink::letGo	effect_links				
 004A20B4	56	honest	src/work7/gpt20/func_004A20B4.cpp	unknown	no evidence				layout		
 004A20EC	32	honest	src/work7/gpt28/func_004A20EC.cpp	unknown	no evidence	src/game/effect/effect_links.cpp albw::EffectLinkArg::EffectLinkArg	effect_links		free		
@@ -18819,7 +18819,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005228DC	124	honest	src/work8/lead/matched_1020/005228DC.cpp	unknown	no evidence				layout		
 00522958	84	honest	src/work8/lead/matched_1020/00522958.cpp	game-ui	callers: all 11 callers are game-ui	src/game/common/ui_input.cpp Object70B850::held	item_drag_states		layout		
 005229AC	60	honest	src/work7/ds6/func_005229AC.cpp	unknown	no evidence	src/game/common/layout_holder.cpp LayoutHolder::findPane	startup_layout_faders		layout		
-005229E8	64	honest	src/work8/lead/matched_1020/005229E8_replace_pragma1126.c	enemies	callers: all 3 callers are enemies				casts		
+005229E8	64	honest	src/work8/lead/matched_1020/005229E8_replace_pragma1126.c	enemies	callers: all 3 callers are enemies	src/game/graphics/model_animator.cpp albw::display::ModelAnimator::nameOf	startup_model_anim		casts		
 00522A28	320	unmatched		unknown	no evidence						
 00522B68	124	honest	src/work8/lead/matched_1020/00522B68.c	unknown	no evidence				layout		
 00522BE4	140	unmatched		unknown	no evidence						

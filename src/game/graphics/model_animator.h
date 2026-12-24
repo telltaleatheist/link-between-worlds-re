@@ -11,6 +11,9 @@
 #include "game/sead/safe_string.h"
 
 namespace albw {
+
+class ActorEffects;
+
 namespace display {
 
 class BchAnimation;
@@ -80,6 +83,7 @@ class ModelAnimator {
 public:
     static constexpr uint32_t k3dsSize = 0xA8;
 
+    ModelAnimator() = default;   // ours: with nothing in it
     // 0x0016A2FC: room for `count` animations in the table (each none) and `plays` of each play array, and twice as
     // many slots, all from the current heap. The second argument is not read.
     ModelAnimator(int32_t count, const void* unused, int32_t plays);
@@ -99,6 +103,8 @@ public:
     static void setJoints(ModelAnimator* self, uint32_t i, const sead::SafeString& name, const BchResource* resource);
     // 0x00133870: animation `i` of the table (the first when past it) bound to `instance` (BchAnimation::rebind).
     uint32_t bindTo(uint32_t i, ModelInstance& instance);
+    // 0x005229E8: the name of animation `i` of the table (the first when past it); an empty one when there is none.
+    const char* nameOf(uint32_t i) const;
 
     // 0x00584D1C: the joint of `instance` named `name` and every joint below it left out of what the animator's animations
     // move from then on, as far as there is room for them.
@@ -145,15 +151,18 @@ public:
     int32_t stepNum = 0;                  // +0x98
     int32_t stepMax = 0;                  // +0x9C
     uint16_t* steps = nullptr;            // +0xA0: tracks + 1 halfwords, left as the heap had them
-    uint32_t mA4 = 0;                     // +0xA4
+    ActorEffects* effects = nullptr;      // +0xA4: the effects and sounds that go by its animations' names
     void* slotBlock = nullptr;            // ours: setUp's block of targets and frames
     uint32_t slotBlockSize = 0;           // ours: its bytes
 
 private:
     // Where the original faults in the copies of the code that makes room for a new start, or starts the same again.
     struct ChangePlaces {
-        uint32_t freeNew, freeOld, copy, last = 0, loop = 0;
+        uint32_t freeNew, freeOld, copy, last, loop;
+        uint32_t playing, animation, record;   // as the first animation's name is read for `effects`
     };
+    // Inlined at the end of each start: the effects and sounds that go by the first animation's name (0x0010DBB4).
+    void tellEffects(const ChangePlaces& at) const;
     // playAgain's part that the step has too, for a request that asks for something.
     void changeOrRestart(const AnimatorRequest& request, const ChangePlaces& at);
     // Whether what plays now is what `request` asks for.

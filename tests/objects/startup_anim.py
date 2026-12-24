@@ -9,7 +9,7 @@ is our side. Every value is a hexadecimal word, a float its bits.
   'yastep [n]'       n steps (0x00169A80)
   'yawrite v'        the animations written into the model (0x00168E9C), v its last argument
   'yap l i off v'    a field of play i of the list l (0 those playing, 1 those fading out)
-  'yaa off v'        the animator's +0x00, +0x88, +0x8C, +0xA4, or its slots (+0x94) or table (+0x08) taken away
+  'yaa off v'        the animator's +0x00, +0x88, +0x8C, +0xA4 (v 1: effects whose names are noted with the animator), or its slots (+0x94) or table (+0x08) taken away
   'yai off n'        the instance's model (+0x50), its mesh n (+0x5C) or all past the first n (5d), its meshes 0 and n (5e) in each other's places, or its states (+0x20) or skeleton (+0x24) taken away, the skeleton with no joints (n 1), or its weights (+0x34)
                      made n floats of 0
   'yaw i v...'       its joints' weights from the i-th float on
@@ -19,6 +19,7 @@ is our side. Every value is a hexadecimal word, a float its bits.
   'yabytes a hex'    the file's bytes from a on
   'yafind k i name [x]'   its table's place i: the last file's animation of that name, a material's (k 1, 0x00169608) or a skeletal one
                      (k 0, 0x00169688); x 'r' in no file, 'a' with no animator
+  'yaname i'         0x005229E8
   'yabind i'         0x00133870, the targets of the animation 0x7777 before
   'yaagain ...' 'yawant ...'   'yaask's request through 0x0016898C and 0x001692F8
   'yareq n f k'      0x002C11E8's request
@@ -41,7 +42,7 @@ import struct
 import arm_original
 
 OPS = ('yabytes', 'yaslot', 'yacurve', 'yanew', 'yaask', 'yaplay', 'yastep', 'yawrite', 'yap', 'yaa', 'yai', 'yaw', 'yapose', 'yatarget', 'yaword',
-       'yafind', 'yabind', 'yaagain', 'yawant', 'yareq', 'yaout', 'yasetup', 'yajoint', 'yamesh', 'yarest', 'yaarg', 'yastates')
+       'yaname', 'yafind', 'yabind', 'yaagain', 'yawant', 'yareq', 'yaout', 'yasetup', 'yajoint', 'yamesh', 'yarest', 'yaarg', 'yastates')
 STEP, WRITE, PLAY = 0x00169A80, 0x00168E9C, 0x001696F8
 MAKE, SET, SET_UP, NEW, SET_HEAP = 0x0016A2FC, 0x0016A2A4, 0x0016A02C, 0x0010BAB4, 0x0010983C
 READ = 0x005670D8
@@ -53,12 +54,38 @@ AT, SIZE = 0x2F000000, 0x2000   # this module's own memory: the request 'yaplay'
 WEIGHTS = AT + 0x100
 SLOT = AT + 0x80
 TEXT, OUT_AT = AT + 0x1000, AT + 0x1800
+EFFECTS, PLAY_EFFECT, NAME_OF = AT + 0x1F00, 0x0010F958, 0x005229E8
+
+
+def effects(orig):
+    """An ActorEffects whose link is asked for effects by name: 0x0010F958 is answered, and noted (told())."""
+    orig.map(AT, SIZE)
+    orig.o.write(EFFECTS + 0x20, struct.pack('<2I', EFFECTS + 0x40, 0))
+    orig.o.write(EFFECTS + 0x3B, bytes([1, 1]))
+    return EFFECTS
+
+
+def told(orig):
+    """What has been asked for since the last call."""
+    anim = orig.resload.anim
+    out, anim.told = ''.join('~' + t for t in anim.told), []
+    return out
 
 
 class AnimOps:
     def __init__(self, orig):
+        from unicorn import UC_HOOK_CODE
         self.orig = orig
         self.animator = 0
+        self.told = []
+        orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._played, None, PLAY_EFFECT, PLAY_EFFECT))
+
+    def _played(self, uc, pc, size, user):
+        o = self.orig
+        if o.reg(0) != EFFECTS + 0x40:
+            return
+        self.told.append('%s,%x,%x' % (o.cstr(o.reg(1)), o.reg(2), o.reg(3)))
+        uc.reg_write(o.A.UC_ARM_REG_PC, uc.reg_read(o.A.UC_ARM_REG_LR))
 
     def _words(self, at, n):
         return ','.join('%x' % v for v in struct.unpack('<%dI' % n, self.orig.o.read(at, 4 * n))) if n else ''
@@ -94,7 +121,7 @@ class AnimOps:
                 n = u(s + 4)
                 out += ',%x:' % b(s + 0x11) + ''.join('%x,' % v for v in struct.unpack('<%dH' % n, o.o.read(u(s), 2 * n) if n else b''))
                 out += ''.join(w(u(s + 8) + 0x20 * k, 4) + ',' for k in range(u(s + 0xC)))
-        return out
+        return out + told(o)
 
     def _line(self, inst):
         u, a = self.orig.u32, self.animator
@@ -284,8 +311,10 @@ class AnimOps:
         elif kind == 'yap':
             at = u(a + (0x20 if x[0] else 0x14)) + 0x28 * x[1] + x[2]
             write(at, struct.pack('<I', x[3])[:1 if x[2] >= 0x24 or x[2] == 0x1C else 4])
+        elif kind == 'yaname':
+            return o.cstr(o.call(NAME_OF, [a, x[0]])) or '-'
         elif kind == 'yaa':
-            put(a + x[0], x[1])
+            put(a + x[0], effects(o) if x[0] == 0xA4 and x[1] else x[1])
         elif kind == 'yai':
             if x[0] == 0x24 and x[1]:
                 put(u(inst + 0x24) + 0x10, 0)

@@ -150,7 +150,7 @@ class LinkFrameOps:
             got = moved
         if place:
             o.put(place, kept)
-        entries = ' '.join('%x,%x,%x' % tuple(o.u32(self.entry(i) + a) for a in (0x18, 0x1C, 0x3C)) for i in range(4))
+        entries = ' '.join('%x,%x,%x' % (o.u32(self.entry(i) + 0x18) != 0, o.u32(self.entry(i) + 0x1C), o.u32(self.entry(i) + 0x3C)) for i in range(4))
         answer = o.link_made._after('%x;%s' % (got if at != FRAME else 0, entries))
         o.links.log = []
         return answer

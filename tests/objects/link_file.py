@@ -3,8 +3,8 @@ sounds' ("SLNK", version 0x32). No game data.
 
   effects(users, magic, version) -> bytes    users [(name, user(...))]
   user(calls, groups, values, slots, words, version, head) -> bytes
-      calls   [dict]: 'material', 'option', 'light', 'set', 'place', 'pause' names; 'b30', 'b32', 'b3a' bytes
-      groups  [(name, first, last)]: which calls go by it; values [(slot, name)]; slots [(name, first, last)]: which values
+      calls   [dict]: 'material', 'option', 'light', 'set', 'place', 'pause' names; 'b30', 'b32', 'b37', 'b3a' bytes
+      groups  [(name, first, last)]: which calls go by it; values [(group, name)], or [(group, name, m04, from, to, once)]; slots [(name, first, last)]: which values
       words   how many words each call has after them all; head {place: word} put over the header's
   sounds(users, magic, version) -> bytes     users [name, for one with nothing, or (name, sound_user(...))]
   sound_user(groups, slots, calls, slot_calls, own, head)
@@ -35,14 +35,19 @@ def user(calls=(), groups=(), values=(), slots=(), words=0, version=9, head=None
         for off, key in ((8, 'material'), (0x10, 'option'), (0x18, 'light'), (0x20, 'set'), (0x28, 'place'), (0x2C, 'pause')):
             struct.pack_into('<I', p, off, names(c.get(key, '')))
         p[0x30], p[0x32], p[0x3A] = c.get('b30', 0), c.get('b32', 0), c.get('b3a', 0)
+        p[0x37] = c.get('b37', 0x99)
         body += bytes(p)
     body += b'\x77' * (4 * words * len(calls))
     for name, first, last in groups:
         body += struct.pack('<4I2h', names(name), 0x55, 0x66, 0x88, first, last)
-    for slot, name in values:
+    for slot, name, *when in values:
         p = bytearray(b'\x44' * 0x3C)
         struct.pack_into('<I', p, 8, names(slot))
         struct.pack_into('<I', p, 0x1C, names(name))
+        if when:
+            struct.pack_into('<I', p, 4, when[0])
+            struct.pack_into('<2i', p, 0x10, *when[1:3])
+            p[0x1A] = when[3]
         body += bytes(p)
     for name, first, last in slots:
         body += struct.pack('<2I2h', names(name), 0x33, first, last)

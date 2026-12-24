@@ -88,8 +88,7 @@ void Object70A500::leave(Object70A500* self) {
 }
 
 // 0x004A3734
-PoolEntry40::PoolEntry40()
-    : m18(0), m1C(0), set(nullptr), m28(0.0f), m2C(0.0f), m30(0.0f), m34(1.0f), m38(0), m3C(0) {}
+PoolEntry40::PoolEntry40() : set(nullptr), m28{0.0f, 0.0f, 0.0f, 1.0f}, m38(0), m3C(0) {}
 
 // 0x004A3700
 void PoolEntry40::letSetGo() {
@@ -100,7 +99,7 @@ void PoolEntry40::letSetGo() {
 void PoolEntry40::letGo() {
     m3C = (m3C & ~0x44u) | 8;
     letSetGo();
-    m18 = 0;
+    link = nullptr;
 }
 
 // 0x004A72B4
@@ -206,7 +205,7 @@ Object70A500::Object70A500(sead::Heap* disposerHeap, uint32_t address3ds)
 
 // 0x004A3BF8
 void PoolCounters::step() {
-    if (held != 0 || most <= 0)
+    if (held || most <= 0)
         return;
     for (Counter& c : counters)
         if (c.running) {
@@ -218,7 +217,7 @@ void PoolCounters::step() {
 
 // 0x004A3C5C
 void PoolCounters::stop(const char* name) {
-    if (held != 0)
+    if (held)
         return;
     for (Counter& c : counters)
         if (c.running && std::strcmp(c.name.cstr(), name) == 0)   // 0x0010FBAC
@@ -289,7 +288,7 @@ void Object70A500::setUp(sead::Heap* heap) {
 }
 
 Object70A500::LinkParts Object70A500::sLinkParts = {
-    [](ActorEffects*) { notPorted(0x003524B0); },
+    [](ActorEffects* effects) { effects->step(); },
     [](void*, Slot::Object*, const float*) { notPorted(0x00352034); },
 };
 

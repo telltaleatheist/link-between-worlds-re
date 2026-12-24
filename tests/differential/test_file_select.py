@@ -255,7 +255,7 @@ def title_stops(c):
     # a place that is none: only the kind's flags need the object at 0x0070C8E0
     cases += [(NORMAL, MADE + saved(1, 0x1B, 0)[2:] + [put(SLOT[1] + 0x1600, v)] + T('put maps ffffffff', 'hand'), stop)
               for v, stop in ((1, None), (0, 'fault@10e4d8'))]
-    cases += [(NORMAL, START + ['rzq bsopen 1'] + saved(1, 3, 5) + T('clear', 'make') + ['lvnames', 'lm names'] + T('slot 28'), 'notported@10f958')]
+    cases += [(NORMAL, START + ['rzq bsopen 1'] + saved(1, 3, 5) + T('clear', 'make') + ['lvnames', 'lm names'] + T('slot 28'), 'notported@10f9ac')]
     run(c, 'title_stops', cases, functions=[(0x0029B99C, 4)])
 
 

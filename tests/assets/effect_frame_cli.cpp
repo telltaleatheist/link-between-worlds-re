@@ -18,7 +18,7 @@
 //                corners and state (an emitter; arg= a set or 0, cmds= where; a particle or 0, n= bit 0 the ribbon's, bit 1 across:
 //                0x003F2234 with the first place, and 0x003F2E98 or 0x003F31AC in white), their answers logged
 //                move (an emitter, arg= the handler, n= as draw's, 1 its child particles: the handlers' slots +0x18 and +0x1C)
-//                ahead (a set, arg= the frames: 0x003E6F60, the handlers' virtual tables the game's)
+//                ahead (a set, arg= the frames: 0x003E6F60, the handlers' virtual tables the game's), ended (a set: 0x003F7FA0)
 //                leave (an emitter, arg= the particle: 0x003F4E98), children (an emitter, arg= the handler, cmds= where, n= 1 held:
 //                0x003F5734, its answer logged)
 //     object     <kind>@<address>=<offset>:<bytes in hex>/..., kind one of sys, set, own, emi, dat, rate, crv, off, par,
@@ -1193,6 +1193,8 @@ int main() {
                                                                                                            number & 1);
             } else if (fn == "ahead")
                 static_cast<Slot288*>(t)->runAhead(int32_t(arg));
+            else if (fn == "ended")
+                static_cast<Slot288*>(t)->system->endSet(*static_cast<Slot288*>(t));
             else if (fn == "leave")
                 leaveBehind(static_cast<EmitterSlot*>(t), static_cast<ParticleSlot*>(gScene.at(arg).host));
             else if (fn == "children")

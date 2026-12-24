@@ -77,7 +77,7 @@ void start(const char* name) { SoundSystem::startChecked(SoundSystem::sInstance,
 // Whether it still goes on, as it was started: by its two flags, or by its set of emitters, still its own and with one alive.
 bool goesOn(const EffectPlayed& played) {
     const PoolEntry40* const e = played.entry;
-    if (!e || e->m1C != played.id)
+    if (!e || e->number != played.id)
         return false;
     return (e->m3C & 0x44) != 0 || (e->set && e->id == e->set->generation && e->set->liveEmitters > 0);
 }
@@ -88,7 +88,7 @@ void startIn(EffectPlayed& played, EffectLink* effects, const char* name) {
         played = EffectPlayed();
         return;
     }
-    if (played.entry && played.entry->m1C == played.id)
+    if (played.entry && played.entry->number == played.id)
         gEffectLinkParts.endEffect(*played.entry);
     played = startEffect(*effects, name);
 }
@@ -405,7 +405,7 @@ void Player::runEffect() {
 // 0x001DDB70
 void Player::splashIn(bool on, int32_t what) {
     if (!on) {
-        if (splash.entry && splash.entry->m1C == splash.id)
+        if (splash.entry && splash.entry->number == splash.id)
             gEffectLinkParts.endEffect(*splash.entry);
         return;
     }

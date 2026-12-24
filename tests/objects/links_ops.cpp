@@ -19,8 +19,10 @@
 #include "game/effect/effect_links.h"
 #include "game/effect/effect_resource.h"
 #include "game/effect/effect_system.h"
+#include "game/graphics/model_animator.h"
 #include "game/graphics/model_instance.h"
 #include "game/player/action_scene.h"
+#include "game/sound/sound_system.h"
 #include "game/sound/audio_mgr.h"
 #include "game/sound/sound_library.h"
 #include "game/sound/sound_parts.h"
@@ -46,7 +48,7 @@ using albw::SoundUser;
 using Writer = BlockImage::Writer;
 
 constexpr uint32_t kAt = 0x203E0000, kClips = kAt + 0x1000, kStates = kAt + 0x2000, kTexts = kAt + 0x3000, kNone = 0x007161D8, kNoSounds = 0x00716538;   // links_read.py's
-constexpr uint32_t kCounters = kAt + 0x8000, kSets = kAt + 0x8600;
+constexpr uint32_t kCounters = kAt + 0x8000, kSets = kAt + 0x8600, kNumber = 0x00714AB0;
 
 std::string gLog;
 std::map<std::string, uint32_t> gPlaces;
@@ -56,10 +58,12 @@ std::vector<const albw::CommonEffects*> gCommons;         // each one there has 
 std::vector<std::unique_ptr<LinkFile>> gFiles;
 std::vector<const LinkFile*> gSeen;                       // each file there has been: a user keeps its part when it is let go
 albw::PoolCounters gCounters;
-std::string gCounterNames[6];
+bool gReal = false;         // 'lnreal'
+std::vector<uint32_t> gOver;
 albw::effect::Slot288 gSets[4];
 std::map<const albw::EffectLinkList*, uint32_t> gLists;   // the lists a test has put an entry in
 std::vector<const albw::PoolEntry40*> gEffectEntries;     // the entries it has put in one
+std::map<const albw::PoolEntry40*, const EffectLink*> gOf;   // whose each entry started was last
 std::vector<const albw::PoolEntry48*> gSoundEntries;
 uint32_t gJoint = 0xFFFF;
 albw::Object00709DF8 gWorld;
@@ -109,8 +113,8 @@ struct Archive final : albw::sound::NotPortedLibrary {
 struct Own {
     ActorEffects* effects = nullptr;
     std::string clip;
-    ActorEffects::Clips::Playing playing;
-    ActorEffects::Clips clips;
+    albw::display::AnimatorPlay playing;
+    albw::display::ModelAnimator clips;
     ActorEffects::States states;
     std::string names[4];
     ActorEffects::States::State state[4];
@@ -136,14 +140,22 @@ uint32_t entryAt(const albw::PoolEntry48* e) {
     return a3(all) + 8 + 0x48 * uint32_t(e - all);
 }
 
-// Where a link's user has its groups in the file.
-uint32_t groupsAt(const EffectLink& link) {
+// Where a link's user has its calls and its groups in the file.
+uint32_t callsAt(const EffectLink& link, bool groups = false) {
     for (const LinkFile* const file : gSeen)
         for (const auto& [offset, c] : file->users)
             if (&c == link.user->file->calls)
-                return a3(file->data) + offset + 0x1C + (0x68 + 4 * le32(file->data + offset + 0x18)) * uint32_t(c.callCount);
+                return a3(file->data) + offset + 0x1C + (groups ? (0x68 + 4 * le32(file->data + offset + 0x18)) * uint32_t(c.callCount) : 0);
     return 1;
 }
+uint32_t groupsAt(const EffectLink& link) { return callsAt(link, true); }
+uint32_t callAt(const EffectLink& link, const albw::EffectCall* call) {
+    return call ? callsAt(link) + 0x68 * uint32_t(call - link.user->file->calls->calls.data()) : 0;
+}
+
+struct Told final : albw::PoolCounters::Told {
+    void added(albw::PoolCounters::Counter& counter) override { gLog += (gLog.empty() ? "told" : " told") + std::to_string(&counter - gCounters.counters); }
+} gTold;
 
 const albw::EffectLinkParts kAnswers = {
     [](EffectLink* link, const char* name, int32_t frame, int32_t how) {
@@ -152,16 +164,19 @@ const albw::EffectLinkParts kAnswers = {
     [](albw::SoundLink* sound, const char* name, int32_t frame, int32_t how) {
         note("10f9ac," + hex(a3(sound)) + "," + name + "," + hex(uint32_t(frame)) + "," + hex(uint32_t(how)));
     },
-    [](const ActorEffects::Clips&, const void* clip) -> const char* {
+    [](const albw::display::ModelAnimator& clips, int32_t) -> const char* {
         note("5229e8");
-        return static_cast<const std::string*>(clip)->c_str();
+        for (const auto& [k, t] : gThings)
+            if (&t.clips == &clips)
+                return t.clip.c_str();
+        return nullptr;
     },
     [](albw::EffectUserFile* file, const char* name) -> const albw::EffectCallGroup* {
         note("111008," + hex(a3(file)) + "," + name);
         return !file->calls->groups.empty() && std::string(file->calls->groups[0].name) == name ? file->calls->groups.data() : nullptr;
     },
     [](EffectLink& link, const albw::EffectLinkParts::Start& what, int32_t m24, int32_t m28, int32_t room) {
-        note("110df0," + hex(a3(&link)) + "," + hex(what.group ? groupsAt(link) : 0) + "." + hex(what.m04) + "." + hex(what.m08) + "." + hex(what.m0C) + "," +
+        note("110df0," + hex(a3(&link)) + "," + hex(what.group ? groupsAt(link) : 0) + "." + hex(what.call != nullptr) + "." + hex(what.value != nullptr) + "." + hex(what.list != nullptr) + "," +
              hex(uint32_t(m24)) + "," + hex(uint32_t(m28)) + "," + hex(uint32_t(room)));
         return albw::EffectPlayed{Object70A500::sInstance->pool40->entries, 0x1234};
     },
@@ -174,6 +189,16 @@ const albw::EffectLinkParts kAnswers = {
         note("564a78," + std::string(name.cstr()));
         return gJoint;
     },
+    [](albw::PoolEntry40& entry, const albw::EffectCall& call) {
+        note("111aa0," + hex(entryAt(&entry)) + "," + hex(callAt(*entry.link, &call)));
+        entry.set = &gSets[call.set & 3];
+        entry.id = entry.set->generation;
+    },
+    [](albw::PoolEntry40& entry) -> int32_t {
+        note("4a2934," + hex(entryAt(&entry)));
+        return std::count(gOver.begin(), gOver.end(), uint32_t(&entry - Object70A500::sInstance->pool40->entries)) != 0;
+    },
+    [](SoundLink& link, const char* name) { note("4a6694," + hex(a3(&link)) + "," + name); },
 };
 
 // --- what is compared ---
@@ -234,6 +259,7 @@ void image(const Writer& w, const ActorEffects& o) {
             w.u32(0x2C, o.m2C == &t.clips ? kClips + 0x200 * k : 0);
             w.u32(0x30, o.m30 == &t.states ? kStates + 0x200 * k : 0);
         }
+    w.u32(0x28, o.model ? kAt + 0x8F00 : 0);
     w.u16(0x34, o.m34);
     w.u16(0x36, o.m36);
     w.u16(0x38, o.m38);
@@ -323,7 +349,7 @@ void image(BlockImage& img, const EffectLink& o, const EffectUser& user, int32_t
     w.u8(0x34, o.m34);
     w.u32(0x38, a3(o.lists));
     w.u32(0x3C, uint32_t(o.listCount));
-    w.u8(0x42, o.m42);
+    w.u8(0x42, o.unseen);
     ring<albw::PoolEntry40>(w, 0x44, &o.playing.startEnd, o.playing, w.address() + 0x44, entryOf40);
     w.u32(0x4C, uint32_t(o.playing.count));
     w.u32(0x50, uint32_t(o.m50));
@@ -331,8 +357,13 @@ void image(BlockImage& img, const EffectLink& o, const EffectUser& user, int32_t
     w.u32(0x58, a3(o.values));
     if (o.lists && o.listCount > 0) {
         const Writer l = cleared(img, a3(o.lists), 0xC * uint32_t(o.listCount));
-        for (int32_t i = 0; i < o.listCount; ++i)
+        for (int32_t i = 0; i < o.listCount; ++i) {
             l.u32(0xC * uint32_t(i), slotAt(o, o.lists[i].slot));
+            if (!gReal)
+                continue;
+            l.u32(0xC * uint32_t(i) + 4, uint32_t(o.lists[i].frame));
+            l.u32(0xC * uint32_t(i) + 8, uint32_t(o.lists[i].last));
+        }
     }
     if (o.places && calls > 0) {
         const Writer p = cleared(img, a3(o.places), 8 * uint32_t(calls));
@@ -345,8 +376,9 @@ void image(BlockImage& img, const EffectLink& o, const EffectUser& user, int32_t
         const Writer p = cleared(img, a3(o.values), 0x10 * uint32_t(values));
         for (int32_t i = 0; i < values; ++i) {
             p.u32(0x10 * uint32_t(i), placeAt(o.values[i].value));
-            p.u32(0x10 * uint32_t(i) + 4, o.values[i].m04);
-            p.u32(0x10 * uint32_t(i) + 8, o.values[i].m08);
+            p.u32(0x10 * uint32_t(i) + 4, o.values[i].played.entry ? entryAt(o.values[i].played.entry) : 0);
+            p.u32(0x10 * uint32_t(i) + 8, o.values[i].played.id);
+            p.u8(0x10 * uint32_t(i) + 0xC, o.values[i].started);
         }
     }
 }
@@ -552,12 +584,25 @@ void entries(BlockImage& img, const Object70A500& s) {
         const Writer w = cleared(img, entryAt(e), 0x40);
         w.u32(0, at.at(e->node.prev));
         w.u32(4, at.at(e->node.next));
-        w.u32(0x14, e->list ? gLists.at(e->list) : 0);
-        w.u32(0x18, e->m18);
-        w.u32(0x1C, e->m1C);
+        if (gReal && e->link)
+            gOf[e] = e->link;
+        if (const auto of = gOf.find(e); of != gOf.end()) {   // started: with what, as it still is when it is nobody's again
+            const EffectLink& link = *of->second;
+            const EffectCalls& c = *link.user->file->calls;
+            w.u32(8, e->what.group ? groupsAt(link) + 0x14 * uint32_t(e->what.group - c.groups.data()) : 0);
+            w.u32(0xC, callAt(link, e->what.call));
+            w.u32(0x10, e->what.value ? groupsAt(link) + 0x14 * uint32_t(c.groupCount) + 0x3C * uint32_t(e->what.value - c.values.data()) : 0);
+            if (e->what.list)
+                gLists[e->what.list] = a3(link.lists) + 0xC * uint32_t(e->what.list - link.lists);
+        }
+        w.u32(0x14, e->what.list ? gLists.at(e->what.list) : 0);
+        w.u32(0x18, a3(e->link));
+        w.u32(0x1C, e->number);
         w.u32(0x20, e->set ? kSets + 0x10 * uint32_t(e->set - gSets) : 0);
-        w.u32(0x24, uint32_t(e->id));
-        w.f32(0x34, e->m34);
+        w.u32(0x24, e->set ? uint32_t(e->id) : 0);
+        for (uint32_t i = 0; i < 4; ++i)
+            w.f32(0x28 + 4 * i, e->m28[i]);
+        w.u32(0x38, e->m38);
         w.u32(0x3C, e->m3C);
     }
     for (const albw::PoolEntry48* e : gSoundEntries) {
@@ -611,7 +656,7 @@ void linksImage(BlockImage& img) {
         p.u32(0x10, uint32_t(pool->m10));
         p.u32(0x14, pool->entries ? a3(pool->entries) + 8 : 0);
         p.u32(0x18, uint32_t(pool->count));
-        p.u32(0x1C, pool->m1C);
+        p.u32(0x1C, uint32_t(pool->next));
         p.u32(0x20, a3(pool->system));
         p.u32(0x24, pool->counters ? kCounters : 0);
         p.u32(0x28, a3(pool->groups));
@@ -650,11 +695,36 @@ void linksImage(BlockImage& img) {
     if (const albw::Pool48* const second = s->pool48)
         for (const sead::ListNode* n = second->list.front(); n != second->list.end(); n = n->next)
             image(img, *static_cast<const sead::TListNode<SoundUser>*>(n)->data, *second);
+    if (gReal && pool) {
+        for (int32_t i = 0; pool->entries && i < 0x12C; ++i)
+            if (const albw::PoolEntry40* const e = &pool->entries[i]; e->link && std::find(gEffectEntries.begin(), gEffectEntries.end(), e) == gEffectEntries.end())
+                gEffectEntries.push_back(e);
+        img.at(kNumber).u32(0, albw::gEffectNumber);
+        for (uint32_t i = 0; i < 4; ++i) {
+            const Writer one = cleared(img, kSets + 0x10 * i, 0x10);
+            one.u32(4, uint32_t(gSets[i].liveEmitters));
+            one.u32(0xC, uint32_t(gSets[i].generation));
+            img.at(kSets + 0x10 * i + 0x280).u8(0, gSets[i].fades);
+        }
+    }
     if (!gEffectEntries.empty() || !gSoundEntries.empty())
         entries(img, *s);
-    if (pool && pool->counters)
-        for (uint32_t i = 0; i < 6; ++i)
-            img.at(kCounters + 0xA0 * i).u8(0, gCounters.counters[i].running);
+    if (pool && pool->counters) {
+        const Writer all = cleared(img, kCounters, 0x3C0);
+        for (uint32_t i = 0; i < 6; ++i) {
+            const albw::PoolCounters::Counter& c = gCounters.counters[i];
+            const Writer one = all.sub(0xA0 * i);
+            one.u8(0, c.running);
+            const std::pair<uint32_t, const sead::FixedSafeString<0x40>&> texts[] = {{4, c.name}, {0x50, c.text}};
+            for (const auto& [off, text] : texts) {
+                one.u32(off, 0x006F5BF8);
+                one.u32(off + 4, one.address() + off + 0xC);
+                one.u32(off + 8, 0x40);
+                one.bytes(off + 0xC, text.buffer, 0x40);
+            }
+            one.u32(0x9C, uint32_t(c.count));
+        }
+    }
 }
 
 std::string& linksLog() { return gLog; }
@@ -670,6 +740,11 @@ bool linksOp(const std::string& text, std::string& answer, std::string& blocks, 
     for (std::string s; in >> s;)
         w.push_back(s);
     auto x = [&](size_t i) { return uint32_t(std::stoul(w.at(i), nullptr, 16)); };
+    if (op == "lnasked") {
+        answer = gLog.empty() ? "-" : gLog;
+        gLog.clear();
+        return true;
+    }
     gLog.clear();
     answer = "-";
     Object70A500* const s = Object70A500::sInstance;
@@ -732,12 +807,15 @@ bool linksOp(const std::string& text, std::string& answer, std::string& blocks, 
             pool->groups = nullptr;
     } else if (op == "lncount") {
         pool->counters = &gCounters;
-        gCounters.held = int32_t(x(0));
+        gCounters.held = x(0) ? &gTold : nullptr;
         for (size_t i = 0; i < 6; ++i) {
             const bool given = w.size() > 2 * i + 2;
-            gCounterNames[i] = given ? w[2 * i + 2] : "";
-            gCounters.counters[i].running = given ? uint8_t(x(2 * i + 1)) : 0;
-            gCounters.counters[i].name = sead::SafeString(gCounterNames[i].c_str());
+            albw::PoolCounters::Counter& c = gCounters.counters[i];
+            c.running = given ? uint8_t(x(2 * i + 1)) : 0;
+            c.count = int32_t(i) + 7;
+            std::memset(c.name.buffer, 0, sizeof c.name.buffer);
+            std::memset(c.text.buffer, 0, sizeof c.text.buffer);
+            c.name.copy(sead::SafeString(given ? w[2 * i + 2].c_str() : ""));
         }
     } else if (op == "lnaudio") {
         static albw::sound::AudioMgr manager;
@@ -763,6 +841,71 @@ bool linksOp(const std::string& text, std::string& answer, std::string& blocks, 
     } else if (op == "lnemit") {
         gSets[x(0)].generation = int32_t(x(1));
         gSets[x(0)].liveEmitters = int32_t(x(2));
+        gSets[x(0)].fades = 0;
+    } else if (op == "lnreal") {
+        gReal = true;
+        albw::EffectLinkParts parts = albw::gEffectLinkParts;   // all that is ported as it is
+        parts.playSounds = kAnswers.playSounds;
+        parts.clipName = kAnswers.clipName;
+        parts.stepSounds = kAnswers.stepSounds;
+        parts.endSet = kAnswers.endSet;
+        parts.stopSound = kAnswers.stopSound;
+        parts.startEmitters = kAnswers.startEmitters;
+        parts.stepEffect = kAnswers.stepEffect;
+        parts.soundOf = kAnswers.soundOf;
+        albw::gEffectLinkParts = parts;
+    } else if (op == "lnover") {
+        gOver.clear();
+        for (size_t i = 0; i < w.size(); ++i)
+            gOver.push_back(x(i));
+    } else if (op == "lnnumber") {
+        albw::gEffectNumber = x(0);
+    } else if (op == "lnpool") {
+        if (w[0] == "t") {
+            pool->m38 = nullptr;
+        } else if (w[0] == "x") {
+            pool->entries = nullptr;
+        } else {
+            pool->count = int32_t(x(0));
+            pool->next = int32_t(x(1));
+        }
+    } else if (op == "lndone") {
+        albw::gEffectLinkParts.endEffect(pool->entries[x(0)]);
+        shown();
+    } else if (op == "lnstep") {
+        albw::gEffectLinkParts.stepEffects(gThings.at(x(0)).effects->m20);
+        shown();
+    } else if (op == "lngo") {
+        gThings.at(x(0)).effects->step();
+        shown();
+    } else if (op == "lnseen") {
+        alignas(albw::display::ModelInstance) static unsigned char bytes[sizeof(albw::display::ModelInstance)];
+        auto* const model = reinterpret_cast<albw::display::ModelInstance*>(bytes);
+        gThings.at(x(0)).effects->model = w[1] == "n" ? nullptr : model;
+        if (w[1] != "n") {
+            model->bits.filled = uint8_t(x(1));
+            model->m168 = uint8_t(x(2));
+        }
+    } else if (op == "lnpause") {
+        if (w[0] == "none") {
+            albw::sound::SoundSystem::sInstance = nullptr;
+        } else {
+            albw::sound::SoundSystem::sInstance->m78[1] = uint8_t(x(0));
+            albw::sound::SoundSystem::sInstance->m78[2] = uint8_t(x(1));
+        }
+    } else if (op == "lnat") {
+        gThings.at(x(0)).effects->m20->lists[x(1)].frame = int32_t(x(2));
+    } else if (op == "lnunseen") {
+        gThings.at(x(0)).effects->m20->unseen = uint8_t(x(1));
+    } else if (op == "lnwhere") {
+        EffectLink& link = *gThings.at(x(0)).effects->m20;
+        link.m24 = int32_t(x(1));
+        link.m28 = int32_t(x(2));
+        link.room = int32_t(x(3));
+    } else if (op == "lnkinds") {
+        gThings.at(x(0)).effects->m20->user->m30 = x(1);
+    } else if (op == "lnby") {
+        gThings.at(x(0)).effects->m20->effects = nullptr;
     } else if (op == "lnrun") {
         if (w[0] == "none")
             Object70A500::sInstance = nullptr;
@@ -790,11 +933,11 @@ bool linksOp(const std::string& text, std::string& answer, std::string& blocks, 
                 gSoundEntries.push_back(&entry);
         } else {
             albw::PoolEntry40& entry = pool->entries[x(2)];
-            entry.list = w[3] == "n" ? nullptr : &e.m20->lists[x(3)];
-            if (entry.list)
-                gLists[entry.list] = a3(e.m20->lists) + 0xC * x(3);
-            entry.m18 = 5;
-            entry.m1C = 6;
+            entry.what.list = w[3] == "n" ? nullptr : &e.m20->lists[x(3)];
+            if (entry.what.list)
+                gLists[entry.what.list] = a3(e.m20->lists) + 0xC * x(3);
+            entry.link = e.m20;
+            entry.number = 6;
             entry.set = w[4] == "n" ? nullptr : &gSets[x(4)];
             entry.id = int32_t(x(5));
             entry.m3C = 0xFFFFFFF7;
@@ -807,8 +950,7 @@ bool linksOp(const std::string& text, std::string& answer, std::string& blocks, 
         EffectLink& link = *gThings.at(x(0)).effects->m20;
         link.lists[x(1)].slot = &link.user->file->calls->slots.at(x(2));
         for (int32_t i = 0; link.values && i < link.user->file->calls->valueCount; ++i) {
-            link.values[i].m04 = 7;
-            link.values[i].m08 = 9;
+            link.values[i].played = {&pool->entries[7], 9};
         }
         shown();
     } else if (op == "lnclose") {
@@ -824,9 +966,9 @@ bool linksOp(const std::string& text, std::string& answer, std::string& blocks, 
         shown();
     } else if (op == "lnbegin") {
         const albw::EffectPlayed made = albw::startEffect(*gThings.at(x(0)).effects->m20, named(w[1]));
-        answer = hex(uint32_t(made.entry - pool->entries) * 0x40) + "," + hex(made.id);
+        answer = made.entry ? hex(uint32_t(made.entry - pool->entries) * 0x40) + "," + hex(made.id) : "none";
         shown();
-    } else if (op == "lngo") {
+    } else if (op == "lnfloor") {
         auto& actor = *::new QuietActor<albw::Actor006F64F4>;
         actor.effects.m20 = gThings.at(x(0)).effects->m20;
         albw::player::startGo(actor);
@@ -902,10 +1044,9 @@ bool linksOp(const std::string& text, std::string& answer, std::string& blocks, 
             t.effects->m2C = &t.clips;
             t.clip = w[3];
             const uint32_t bits = x(4);
-            std::memcpy(&t.playing.frame, &bits, 4);
-            t.playing.clip = &t.clip;
-            t.clips.count = int32_t(x(2));
-            t.clips.playing = &t.playing;
+            std::memcpy(&t.playing.m08, &bits, 4);
+            t.clips.plays0.num = int32_t(x(2));
+            t.clips.plays0.ptr = &t.playing;
         } else {
             t.effects->m30 = &t.states;
             t.states.now = int8_t(x(2));

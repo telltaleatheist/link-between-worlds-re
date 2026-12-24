@@ -49,17 +49,20 @@ struct NameList {
 struct PoolEntry40 {
     static constexpr uint32_t k3dsSize = 0x40;
     PoolEntry40();
+    // 0x00111188: `link`'s from now on, with that number, and its emitters started when it has any; then the sound of its name.
+    void start(EffectLink& owner, const EffectStart& what, Pool40& pool, uint32_t id);
+    void end();        // 0x00110848: told to end; an endless one's emitters fade out
     void letSetGo();   // 0x004A3700: 0x003F7FA0 with its set of emitters, while that is still its own and has one alive
     void letGo();      // inlined in 0x004A19EC and 0x004A1B00: that, its bits 2 and 6 cleared and bit 3 set, and +0x18 cleared
 
     sead::TListNode<PoolEntry40> node{this};   // +0x00: in its link's `playing`
-    EffectLinkList* list;       // +0x14: the link's list it goes in; left as the heap's memory was, as is `id`
-    uint32_t m18, m1C;          // +0x18
+    EffectStart what;           // +0x08: what it was started with; left as the heap's memory was until then, as is `id`
+    EffectLink* link = nullptr;   // +0x18: whose it is; null for a free one
+    uint32_t number = 0;        // +0x1C: 0x00714AB0's
     effect::Slot288* set;       // +0x20
     int32_t id;                 // +0x24: the set's generation when it was started
-    float m28, m2C, m30;        // +0x28: 0.0 (0x006A8B44)
-    float m34;                  // +0x34: 1.0 (0x006A8B40)
-    uint32_t m38, m3C;          // +0x38
+    float m28[4];               // +0x28: 0.0, 0.0, 0.0 (0x006A8B44) and 1.0 (0x006A8B40); each start sets all four
+    uint32_t m38, m3C;          // +0x38; +0x3C: bit 2 no emitters wanted, 3 to end, 6 no call fits, 7 emitters started
 };
 
 // An entry of the second pool (0x48 bytes; 0x004A72B4): a sound a link has going.
@@ -75,20 +78,31 @@ struct PoolEntry48 {
     uint32_t m3C, m40, m44;
 };
 
-// Six counters that stop at one count (0x3C8 bytes). Nothing ported makes one: the first pool's +0x24 is null.
+// Six things that went wrong with effects, each kept for so many steps (0x3C8 bytes). Nothing ported makes one: the first
+// pool's +0x24 is null.
 struct PoolCounters {
     // 0x004A3BF8 (upstream's matched copy is the one counted): each running counter one up, stopped at `most`; nothing
     // while held or when `most` is 0 or below.
     void step();
     void stop(const char* name);   // 0x004A3C5C: each running counter of that name stopped; nothing while held
+    // 0x00111C58: `text` about `user` put in the first free one, and `held` told. Not when the user has that kind's bit
+    // (+0x30), it is there already or none is free. FIX (A): no user is read through null.
+    void add(int32_t kind, const EffectUser* user, const char* text);
     struct Counter {
-        uint8_t running = 0;     // +0x00
-        sead::SafeString name;   // +0x04: a FixedSafeString by its room, to +0x9B: its size is not checked
-        int32_t count = 0;     // +0x9C
+        uint8_t running = 0;                // +0x00: the kind of thing; 0 for a free one
+        sead::FixedSafeString<0x40> name;   // +0x04: the user's
+        sead::FixedSafeString<0x40> text;   // +0x50
+        int32_t count = 0;                  // +0x9C
+    };
+    struct Told {
+        virtual void added(Counter& counter) = 0;   // the virtual +0x00
+
+    protected:
+        ~Told() = default;
     };
     Counter counters[6];   // +0x000, 0xA0 bytes each
     int32_t most = 0;      // +0x3C0
-    int32_t held = 0;      // +0x3C4
+    Told* held = nullptr;  // +0x3C4: told of each one; with it they stand still
 };
 
 // The first pool (0x40 bytes, vtable 0x006F7E40; 0x004A3B28): a list, `count` entries from the heap behind an
@@ -97,12 +111,18 @@ struct Pool40 {
     static constexpr uint32_t k3dsSize = 0x40;
     // 0x004A3B28: the sixth argument (0x320 from the set-up) is not read.
     Pool40(effect::EffectSystem* system_, sead::Heap* heap, int32_t count_);
+    PoolEntry40* freeEntry();   // 0x001112A8: the next one that is nobody's; null for none
+    // 0x0011130C: something wrong with `user`'s effects put among the counters, when there are any.
+#if defined(__GNUC__)
+    __attribute__((format(printf, 4, 5)))
+#endif
+    void log(int32_t kind, const EffectUser* user, const char* format, ...) const;
 
     sead::ListImpl users;             // +0x04: the EffectUsers there are
     int32_t m10 = 0;                  // +0x10: where in one its node is
     PoolEntry40* entries = nullptr;   // +0x14: after its cookie (0x40, the count)
     int32_t count;                    // +0x18
-    uint32_t m1C = 0;                 // +0x1C
+    int32_t next = 0;                 // +0x1C: where freeEntry looks first
     effect::EffectSystem* system;     // +0x20
     PoolCounters* counters = nullptr;   // +0x24
     NameList* groups = nullptr;       // +0x28: the singleton's +0x14, stored by its set-up
@@ -181,7 +201,7 @@ public:
     // the ring's slots: one whose object is over taken out, the ones after it moved up, else 0x00352034 with it. FIX (A):
     // with no singleton the original reads +0x298 through null.
     static void stepLinks(Object70A500* self);
-    // The two it calls, not ported: each stops at its address; the tests put their own answers in their place.
+    // The two it calls, for the tests to put their own answers in their place; the second is not ported and stops at its address.
     struct LinkParts {
         void (*step)(ActorEffects* effects);                                    // 0x003524B0
         void (*place)(void* m00, Slot::Object* object, const float* position);   // 0x00352034

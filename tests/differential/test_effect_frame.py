@@ -12,6 +12,7 @@ heap object of an emitter's record logs each block given back.
 
   effect_frame_lists     releasing particles (0x003EA528, through 0x003EA524 too), unlinking sets (0x003F7BE8) and
                          stopping emitters (0x003F7B0C, with 0x003F3544), on lists of every shape
+  effect_frame_ended     a whole set ended at once (0x003F7FA0, 0x003F7FB0), its emitters and others in it
   effect_frame_matrices  the curves and matrices (0x003F4750) and the jitter (0x0011410C)
   effect_frame_update    the emitter's frame (0x003F77B4) up to six frames running, and the emission by distance
                          (0x003F44EC) alone
@@ -49,13 +50,14 @@ UPDATE, DISTANCE, ANIMATE, JITTER, KILL, UNLINK_SET, RELEASE, RELEASE_NOP, RECOR
     0x003F42A4, 0x00114E74)
 TAKE, LINK, START, START_SIMPLE, EFFECT_RANDOM_FN = 0x003F856C, 0x003E8698, 0x003E728C, 0x003E8730, 0x00112388
 START_SET = 0x003F80EC
+END_SET, END_SET_OF = 0x003F7FA0, 0x003F7FB0
 INVERTING = (0x003EBB60, 0x003EC100, 0x003ECC68)   # the fields that take an emitter's inverse
 SHAPE_FNS = {0: 0x003E83AC, 1: 0x003E90EC, 3: 0x003EAA88, 4: 0x003E9470, 7: 0x003EAE54, 8: 0x003EA164,
              9: 0x003EB748, 11: 0x003E9B28, 12: 0x003EEC6C, 14: 0x003EA664, 2: 0x003EC2CC, 5: 0x003EC6A4,
              6: 0x003ECD88, 10: 0x003EE804, 13: 0x003EBE38}   # the shapes
 SIZES = {UPDATE: 856, DISTANCE: 404, ANIMATE: 760, JITTER: 1204, KILL: 220, UNLINK_SET: 144, RELEASE: 316,
          RELEASE_NOP: 4, RECORD: 100, CURVE: 312, MUL: 228, TAKE: 148, LINK: 152, START: 4384, START_SIMPLE: 2492,
-         EFFECT_RANDOM_FN: 12, START_SET: 356, 0x003E83AC: 748, 0x003E90EC: 900, 0x003E9470: 1712,
+         EFFECT_RANDOM_FN: 12, START_SET: 356, END_SET: 16, END_SET_OF: 316, 0x003E83AC: 748, 0x003E90EC: 900, 0x003E9470: 1712,
          0x003E9B28: 1596, 0x003EEC6C: 696, 0x003EAA88: 972, 0x003EAE54: 1808, 0x003EA164: 960,
          0x003EB748: 1048, 0x003EA664: 932, 0x003EC2CC: 984, 0x003EC6A4: 1264, 0x003ECD88: 1276,
          0x003EE804: 1128, 0x003EBE38: 712}   # docs/port-inventory.tsv
@@ -698,6 +700,36 @@ LIST_WAIVE = []
 def lists(c):
     rng = random.Random(0x3F7B0C)
     run_cases(c, 'lists', lists_cases(rng), [KILL, UNLINK_SET, RELEASE, RELEASE_NOP, RECORD], LIST_WAIVE)
+
+
+def ended_cases(rng):
+    """A set of none to five of the emitters there are: its own, others' and ended ones, some of them twice."""
+    cases = []
+    for _ in range(1500):
+        scene, made_sets, emis = lists_scene(rng)
+        own = rng.choice([s for s in OWNS if s in scene.objs])
+        inside = [rng.choice(emis) for _ in range(rng.randint(0, 5))] if rng.random() < 0.3 else rng.sample(emis, rng.randint(0, len(emis)))
+        generation = rng.choice([0, 1, 1, 7])
+        for e in inside:
+            if rng.random() < 0.7:
+                scene.put(e, 0x20, 'i', generation)
+        scene.put(own, 0, 'I', SYS)
+        scene.put(own, 4, '3i', rng.choice([1, 1, 2, len(inside), len(inside), 0, -1]), len(inside) if rng.random() < 0.95 else -1, generation)
+        scene.put(own, 0x10, '%dI' % len(inside), *inside)
+        group = rng.randrange(12)
+        scene.put(own, 0x198, 'I', group)
+        lined = [own] + [s for s in OWNS if s in scene.objs and s != own]
+        rng.shuffle(lined)
+        link(scene, lined, (SYS, 0x120 + 4 * group), 0x27C, 0x278)
+        scene.put(SYS, 0x220 + 4 * group, 'I', lined[-1])
+        scene.entry = (END_SET, [own])
+        cases.append((scene, 'ended', own, 1))
+    return cases
+
+
+@test('effect_frame_ended', sources=SRC)
+def ended(c):
+    run_cases(c, 'ended', ended_cases(random.Random(0x3F7FA0)), [END_SET, END_SET_OF], [])
 
 
 def anim_scene(rng):

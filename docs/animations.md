@@ -205,7 +205,6 @@ leave the keys and don't come back. The kinds the game's files have are also pla
 ## Not decoded or not checked
 
 - Scale compensation.
-- What an action ties to its animation's frames (0x0010DBB4, asked when the animator's +0xA4 is set).
 - Version 6 and 8 files (7): refused, as for models.
 
 ## Dump counts (local check, never committed)

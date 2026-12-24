@@ -135,5 +135,5 @@ def link_scene_go(c):
     """0x0019C330: the effect "Go" of an actor that has effects, with that name in its file or not, and of one that has none."""
     users = [('Goer', link_file.user(links.CALLS[:2], [('Come', 0, 0), ('Go', 0, 1)])), ('Stays', link_file.user(links.CALLS[:2], [('First', 0, 1)]))]
     ready = links.MADE_UP + links.files(link_file.effects(users + links.USERS)) + ['jheap 40000', 'lnsys 1', 'lnread'] + links.AT + ['lnanswer']
-    cases = [(NORMAL, ready + ['lnmake 0', 'lnstart 0 Goer 0', 'lngo 0', 'lnmake 1', 'lnstart 1 Stays 0', 'lngo 1', 'lnmake 2', 'lngo 2'], None)]
+    cases = [(NORMAL, ready + ['lnmake 0', 'lnstart 0 Goer 0', 'lnfloor 0', 'lnmake 1', 'lnstart 1 Stays 0', 'lnfloor 1', 'lnmake 2', 'lnfloor 2'], None)]
     startup_run.run(c, 'link_scene_go', cases, functions=[(0x0019C330, 40)], start=links.MADE_UP)
