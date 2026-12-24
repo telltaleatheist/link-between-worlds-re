@@ -2138,7 +2138,8 @@ what it is given, and every byte of him and of his parts, over drawn sticks, gau
 | `0x00341458` | L6, ported | round a corner, in states with flag 0x8000 on the ground | nothing |
 | `0x004EAA74` | L6, ported | the kind of ground told to the sound, last of all | nothing |
 | `0x001EA96C` | L7, L10 to L15 | the wall before him | "The wall he can't enter yet" |
-| `0x003408B4`, `0x00341C30`, `0x001E44C4`, `0x002D3194`, `0x002D18BC`, `0x001E9098` | L8 | as a painting | his place; the way he is turned; his size on the wall; the wall ahead |
+| `0x003408B4`, `0x00341C30`, `0x001E44C4`, `0x002D3194`, `0x002D18BC` | L8 | as a painting | his place; the way he is turned; his size on the wall |
+| `0x001E9098` | C13, ported but for the two ways along the walls (docs/collision.md, "The walls round him") | what is out of the wall a little ahead | the way out of the wall he goes by |
 
 The line down when he is taken along (`0x004A8030`, from 1 over him to 20 under) goes through the collision (`CollisionMgr::line`): whether it met something, and the height at +0x1D8, which his listener `0x003417D8` writes.
 
@@ -2254,7 +2255,7 @@ Three ways there were: all of it before he can stand by a wall (205,460 bytes); 
 
 - **With the flag on it stops** at `0x001EA96C`.
 - **With it off** nothing is looked for, and what the original writes when it finds none is written, as far as ours has it: +0x3BAE, +0x3BA4 and the count at +0x3BB4 are 0, +0x3BA8 is -1; and where it would have looked: its place (+0x30) and axis (+0x54), and a box with its middle and half its longest side (+0x7C to +0xA3).
-- **Not written**, as nothing of ours has it: +0x00, +0x04, +0x28, +0x48 to +0x53, +0x60 to +0x73, +0x78, +0x3BB0, and +0x3DC2 to +0x3DC4 of his contacts (+0x5F4).
+- **Not written**, as only the search and what goes by a found wall read it: +0x00, +0x04, +0x28, +0x48 to +0x53, +0x60 to +0x73, +0x78, +0x3BB0, and +0x3DC2 to +0x3DC4 of his contacts (+0x5F4).
 - **By a real wall our memory differs.** The original then finds it, and keeps where it is: +0x3B40 to +0x3BAF of the contacts, himself +0x5AE, +0x5AF, +0x5B4 to +0x5BF and +0x5C4 to +0x5F3, and his moves' +0x58. No reader of these was found that runs while he is free and the flag is off:
   they are read when he is flat, in state 0x67, or after `0x0052E620` has said yes. The action button (`0x00348558`) reads +0x3B64 behind a check of its own that he may go in.
 
@@ -2321,7 +2322,7 @@ Not in it: the effects and sounds of K7 and K15 (his dust and steps; both were a
 | C9 | 3,152 | 3 | 3,152 | the moved ball; `0x004A7620` is ported (docs/collision.md, "A ball") | 00432F74, 004A7620, 004A8930 |
 | C10 | 6,992 | 11 | 0 | the other pairs | 0042A9F0, 0042ADDC, 0042B128, 0042B834, 0042BB2C, 0042C7B8, 0042CBE4, 0042D064, 0042D784, 0042E170, 0042E2E8 |
 | C12 | 3,420 | 10 | 1,236 | faces one by one | 0042E7F4, 0042E8C8, 004342CC, 00434418, 004A8334, 004A8564, 004A9178, 004AAD4C, 004ED9F4, 005706B0 |
-| C13 | 2,884 | 2 | 1,028 | the walls round someone flat | 001E9098, 004AAF44 |
+| C13, ported | 2,884 | 2 | 1,028 | the walls round someone flat | 001E9098, 004AAF44 |
 | C14 | 2,636 | 4 | 0 | corners joined | 0042D5B0, 004324A4, 0043285C, 00432DF0 |
 | H3 | 708 | 3 | 708 | what his step keeps from one step to the next | 003402A8, 00341328, 0038AF14 |
 | H8 | 4,360 | 31 | 4,088 | ported: all of `0x001DC9C8` | 00151148, 00151150, 001512B4, 00169A40, 001DC9C8, 001DD530, 00270878, 0028C010, 0028C02C, 0028C40C, 0028C45C, 0028C4CC, 0028F968, 0028FE4C, 002C34A4, 002D16D0, 002D16D8, 002D4188, 00300218, 004CE9C4, 004CEA18, 00521380, 0052EE94, 00537C3C, 0053F418, 0053F5E0, 0053F768, 0053F9C8, 00540230, 0055B350, 0055B76C |
@@ -2483,9 +2484,9 @@ So the listeners, and all that a face leads to, were read only.
 | L9 + | 00293388 | 36 | - | `0x001DB544` |
 | L9 + | 005416A0 | 740 | - | `0x00290EA8` |
 | L9 + | 00588C14 | 40 | - | `0x005416A0` |
-| L10 | 00115B68 | 172 | - | `0x00650A24` |
+| L10, ported | 00115B68 | 172 | - | `0x00650A24` |
 | L10 | 001EA738 | 564 | - | `0x00649E18` |
-| L10 | 001FE680 | 72 | - | `0x001E9098` |
+| L10, ported | 001FE680 | 72 | - | `0x001E9098` |
 | L10 | 004A17A4 | 64 | - | `0x001EA96C` |
 | L10 | 004A17E4 | 68 | - | `0x001EA96C` |
 | L10 | 0063ADF4 | 180 | - | `0x0064CB28` |

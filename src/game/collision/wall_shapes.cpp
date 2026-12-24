@@ -44,6 +44,17 @@ void across(float out[3], const float a[3], const float b[3]) {
     vec3_normalize(out);
 }
 
+// How high a triangle of the file's space is once it is stretched: a place on the side across from the corner is brought out as the corner was.
+float stretchedHeight(const WallTriangle& out, float side[3], float height, const float fromCorner[3], const ShapeTransform& transform, const float at[3]) {
+    float place[3];
+    vec3_scale(side, side, height);
+    vec3_add(side, side, fromCorner);
+    mtx33_transform_vector(place, transform.matrix, side);
+    vec3_add(place, place, at);
+    vec3_sub(side, place, out.corner);
+    return albw_vfp_mla(albw_vfp_mla(out.sides[2][0] * side[0], out.sides[2][1], side[1]), out.sides[2][2], side[2]);
+}
+
 }  // namespace
 
 // 0x00434E18
@@ -94,17 +105,41 @@ void WallTriangle::take(const FileShape& shape, const ShapeTransform* transform)
         vec3_normalize(out[i]);
     }
     if (transform->flags & ShapeTransform::Stretched) {
-        // A place on the side across from the corner, brought out as the corner was, and how far it is from there.
-        float across[3], place[3];
-        f.way(across, FileFace::ThirdSide, 0x00115D70);
-        vec3_scale(across, across, f.height());
-        vec3_add(across, across, fileCorner);
-        mtx33_transform_vector(place, transform->matrix, across);
-        vec3_add(place, place, shape.position);
-        vec3_sub(across, place, corner);
-        height = albw_vfp_mla(albw_vfp_mla(sides[2][0] * across[0], sides[2][1], across[1]), sides[2][2], across[2]);
+        float side[3];
+        f.way(side, FileFace::ThirdSide, 0x00115D70);
+        height = stretchedHeight(*this, side, f.height(), fileCorner, *transform, shape.position);
     } else {
         height = transform->stretch[0] * f.height();
+    }
+}
+
+// 0x004352FC
+void WallTriangle::put(const WallTriangle& from, const ShapeTransform* transform, const float place[3]) {
+    kind = from.kind;
+    depth = from.depth;
+    depthSquared = depth * depth;
+    if (!transform || (transform->flags & (ShapeTransform::Stretched | ShapeTransform::Turned)) == 0) {
+        vec3_add(corner, from.corner, place);
+        std::memcpy(normal, from.normal, sizeof normal);
+        std::memcpy(sides, from.sides, sizeof sides);
+        height = from.height;
+        return;
+    }
+    mtx33_transform_vector(corner, transform->matrix, from.corner);
+    vec3_add(corner, corner, place);
+    const auto turn = [&](float out[3], const float way[3]) {
+        mtx33_transform_vector(out, transform->normals, way);
+        vec3_normalize(out);
+    };
+    turn(normal, from.normal);
+    for (int i = 0; i < 3; ++i)
+        turn(sides[i], from.sides[i]);
+    if (transform->flags & ShapeTransform::Stretched) {
+        float side[3];
+        std::memcpy(side, from.sides[2], sizeof side);
+        height = stretchedHeight(*this, side, from.height, from.corner, *transform, place);
+    } else {
+        height = transform->stretch[0] * from.height;
     }
 }
 

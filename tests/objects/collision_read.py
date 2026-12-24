@@ -96,7 +96,7 @@ How: 0x20 the balls have no start, 0x40 no end.
 Each group answers with the faces told, those gathered, a sum over the room for them, the touched from both ends, the last face and the
 list looked at by where in the file they are, the mask, and whether there are enough. The visitor is code of the test's own.
 
-Who is hit: the verbs of collision_hits.py. The faces near a place: those of collision_near.py.
+Who is hit: the verbs of collision_hits.py. The faces near a place: those of collision_near.py. The walls near someone flat: collision_flat.py.
 
 Each but 'link' answers with what it leads to: a shape's file and the bytes it reads, or every list with something in it, from both ends.
 
@@ -107,6 +107,7 @@ import zlib
 
 import arm_original
 import block_compare
+import collision_flat
 import collision_hits
 import collision_near
 import stage_read
@@ -167,7 +168,7 @@ GATHER, FIT, NEAR_ALL, ABOUT, IN_ROOM, NEAR_IN_ROOM = 0x0042E7F4, 0x004ED9F4, 0x
 class CollisionOps:
     def __init__(self, orig):
         self.orig, self.file, self.loaded, self.colliders = orig, 0, set(), []
-        self.hits, self.near = collision_hits.HitOps(orig), collision_near.NearOps(orig)
+        self.hits, self.near, self.flat = collision_hits.HitOps(orig), collision_near.NearOps(orig), collision_flat.FlatOps(orig)
         self.faces, self.asked, self.events, self.end_goes, self.hooked = [], 0, None, 0, set()   # how many answers until the listener takes a way's end away
 
     def _whole(self, pieces):
@@ -708,7 +709,7 @@ class CollisionOps:
         return None
 
     def _world_op(self, verb, w):
-        for others in (self.hits, self.near):
+        for others in (self.hits, self.near, self.flat):
             answer = others.op(verb, w, self.colliders)
             if answer is not None:
                 return answer, [], False

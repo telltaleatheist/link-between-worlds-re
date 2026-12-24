@@ -486,6 +486,7 @@ address	upstream_source	left_out	ours	story
 001E8C4C	src/work8/lead/matched_1020/001E8C4C_replace_prov1.cpp	yes	src/game/common/place_request.cpp	ALBW-428
 001FE4C0	src/work5/agent7/func_001FE4C0.cpp	yes	src/game/player/player_door.cpp	ALBW-463
 001FE4E0	src/work5/agent7/func_001FE4E0.cpp	yes	src/game/player/player.h	ALBW-423
+001FE680	src/work8/lead/matched_1020/001FE680_replace_prov1.cpp	yes	src/game/player/flat_walls.h	ALBW-507
 001FE81C	src/work5/agent7/func_001FE81C.cpp	yes	src/game/common/object_00709df8.h	ALBW-382
 002305D8	src/work7/gpt16/func_002305D8.cpp	yes	src/game/player/player_events.h	ALBW-431
 00230674	src/work8/opus_tp3b/func_00230674.cpp	yes	src/game/common/camera_event.cpp	ALBW-431

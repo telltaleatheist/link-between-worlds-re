@@ -24,8 +24,8 @@ struct ShapeTransform {
     // 0x0043610C and 0x00435ED0: unless it is that already, to within 2^-23 in each number; the matrices follow when they are next needed.
     void setStretch(const float by[3]);
     void setTurn(const float by[9]);
-    // Inlined in 0x00435C2C and in all that asks such a shape (0x00433D60, 0x00434558, 0x004342CC, 0x00434418): the matrices made anew when
-    // it changed.
+    // 0x0043627C, inlined in 0x00435C2C and in all that asks such a shape (0x00433D60, 0x00434558, 0x004342CC, 0x00434418): the matrices made
+    // anew when it changed.
     void refresh();
     // 0x00435C2C: the box around a box of the file's space, stretched and turned.
     void turnBox(float boxMin[3], float boxMax[3]);

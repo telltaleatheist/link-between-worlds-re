@@ -698,7 +698,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00115AC8	76	honest	src/work8/lead/matched_1020/00115AC8.c	engine	sandwich: 5 unlabelled between 0011593C and 00115B68	src/work8/lead/matched_1020/00115AC8.c (upstream source, built natively)	upstream_engine_1		free		
 00115B14	40	unmatched		engine	sandwich: 5 unlabelled between 0011593C and 00115B68	src/game/engine/mtx_math.cpp mtx44_zero	leaf_ptr_fills				
 00115B3C	44	unmatched		engine	sandwich: 5 unlabelled between 0011593C and 00115B68	src/game/engine/mtx_math.cpp mtx44_identity	leaf_ptr_fills				
-00115B68	172	unmatched		engine	sdk: albw-native area 'math'						
+00115B68	172	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/camera_math.cpp albw::quat_between	collision_flat_triangle,collision_flat_shape				
 00115C14	64	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/vec_math.cpp vec2_normalize	leaf_ptr_vectors				
 00115C54	28	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/vec_math.cpp vec3_add	leaf_ptr_vectors				
 00115C70	28	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/vec_math.cpp vec3_sub	leaf_ptr_vectors				
@@ -5135,16 +5135,16 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001E8E70	432	unmatched		unknown	no evidence	src/game/collision/wall_shapes.cpp albw::WallMemory::create	collision_start				
 001E9020	76	honest	src/work8/lead/matched_1020/001E9020.cpp	unknown	no evidence				free		
 001E906C	44	honest	src/work7/ds7/hid/f3cmp70_c.cpp	unknown	no evidence	src/work7/ds7/hid/f3cmp70_c.cpp (upstream source, built natively)	upstream_player_1		free		
-001E9098	1856	unmatched		unknown	no evidence						
+001E9098	1856	unmatched		unknown	no evidence	src/game/player/flat_walls.cpp albw::player::flatAhead	collision_flat_ahead,collision_flat_water_0,collision_flat_water_1,collision_flat_ice_0,collision_flat_ice_1				
 001E97D8	260	unmatched		unknown	no evidence	src/game/player/action_stage.cpp turnHalfRound	link_stage_fissure_in				
-001E98DC	1380	unmatched		unknown	no evidence						
-001E9E40	2296	unmatched		unknown	no evidence						
+001E98DC	1380	unmatched		unknown	no evidence	src/game/player/flat_walls.cpp albw::player::addFace	collision_flat_face,collision_flat_water_0,collision_flat_water_1,collision_flat_ice_0,collision_flat_ice_1				
+001E9E40	2296	unmatched		unknown	no evidence	src/game/player/flat_walls.cpp albw::player::addShape	collision_flat_shape,collision_flat_water_0,collision_flat_water_1,collision_flat_ice_0,collision_flat_ice_1				
 001EA738	564	unmatched		unknown	no evidence						
 001EA96C	80724	unmatched		shared	range: one 80,724-byte function called from enemies and others, ALBW-197						
 001FE4C0	32	honest	src/work5/agent7/func_001FE4C0.cpp	unknown	no evidence	src/game/player/player_door.cpp albw::player::PlayerContacts::forget	link_door,link_door_places		free		
 001FE4E0	52	honest	src/work5/agent7/func_001FE4E0.cpp	unknown	no evidence	src/game/player/player.h albw::player::PlayerContact	link_made		free		
 001FE514	364	honest	src/work5/agent7/func_001FE514.cpp	unknown	no evidence	src/work5/agent7/func_001FE514.cpp (upstream source, built natively)	upstream_player_1		free		
-001FE680	72	honest	src/work8/lead/matched_1020/001FE680_replace_prov1.cpp	unknown	no evidence				free		
+001FE680	72	honest	src/work8/lead/matched_1020/001FE680_replace_prov1.cpp	unknown	no evidence	src/game/player/flat_walls.h albw::player::FlatWay	collision_flat_ahead		free		
 001FE6C8	340	unmatched		unknown	no evidence	src/game/player/player.h albw::player::PlayerContacts::PlayerContacts	link_made				
 001FE81C	24	honest	src/work5/agent7/func_001FE81C.cpp	unknown	no evidence	src/game/common/object_00709df8.h albw::Room	title_room		free		
 001FE834	244	unmatched		world	callers: all 2 callers are world						
@@ -14604,7 +14604,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00434C3C	476	honest	src/work8/lead/matched_1020/00434C3C.cpp	enemies	string: EnemyItem (1)	src/game/actor/profile_file.cpp albw::targetListName	actor_profile,actor_profile_player		layout		
 00434E18	336	unmatched		unknown	no evidence	src/game/collision/wall_shapes.cpp albw::WallTriangle::make	collision_start				
 00434F68	916	unmatched		unknown	no evidence	src/game/collision/wall_shapes.cpp albw::WallTriangle::take	collision_near_face,collision_near_one				
-004352FC	728	unmatched		unknown	no evidence						
+004352FC	728	unmatched		unknown	no evidence	src/game/collision/wall_shapes.cpp albw::WallTriangle::put	collision_flat_triangle,collision_flat_shape				
 004355D4	56	honest	src/work8/lead/matched_1020/004355D4.cpp	unknown	no evidence	src/work8/lead/matched_1020/004355D4.cpp (upstream source, built natively)	upstream_unknown_13		free		
 0043560C	4	honest	src/work7/ds7/hid/_bulk_00103c0c.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_00103c0c.cpp (upstream source, built natively)	upstream_unknown_13		free		
 00435610	164	unmatched		unknown	no evidence						004356B4
@@ -14617,7 +14617,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00435ED0	572	unmatched		unknown	no evidence	src/game/collision/file_shape.cpp albw::ShapeTransform::setTurn	collision_shape				
 0043610C	336	unmatched		unknown	no evidence	src/game/collision/file_shape.cpp albw::ShapeTransform::setStretch	collision_shape				
 0043625C	32	honest	src/work7/ds5/func_0043625C.cpp	unknown	no evidence	src/game/collision/file_shape.cpp albw::ShapeTransform::setPlace	collision_shape		layout		
-0043627C	264	unmatched		unknown	no evidence						
+0043627C	264	unmatched		unknown	no evidence	src/game/collision/file_shape.h albw::ShapeTransform::refresh	collision_flat_triangle				
 00436384	48	honest	src/work7/gpt19/func_00436384.cpp	unknown	no evidence	src/work7/gpt19/func_00436384.cpp (upstream source, built natively)	upstream_unknown_13		free		
 004363B4	116	unmatched		unknown	no evidence	src/game/collision/shape_line.cpp albw::turnAnswer	collision_line_shapes,collision_line_shapes_drawn				
 00436428	16	honest	src/work7/ds7/hid/_bulk_0016a4f8.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_0016a4f8.cpp (upstream source, built natively)	upstream_unknown_13		free		
@@ -16839,7 +16839,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004AA9FC	676	unmatched		unknown	no evidence	src/game/collision/gathered.cpp albw::gatherInRoom	collision_near_gather				
 004AACA0	172	honest	src/work8/lead/matched_1020/004AACA0_replace_residue_1211.cpp	unknown	no evidence	src/game/collision/gathered.cpp albw::gatherAroundInRoom	collision_near_gather,collision_near_water_0,collision_near_ice_0		layout		
 004AAD4C	504	unmatched		unknown	no evidence	src/game/collision/near_faces.cpp albw::facesNear	collision_near_world,collision_near_water_0,collision_near_ice_0				
-004AAF44	1028	unmatched		unknown	no evidence						
+004AAF44	1028	unmatched		unknown	no evidence	src/game/collision/near_faces.cpp albw::shapesNear	collision_flat_shapes,collision_flat_water_0,collision_flat_water_1,collision_flat_ice_0,collision_flat_ice_1				
 004AB348	392	unmatched		unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::CollisionMgr, makeLoader	actor_life,world_start,collision_start				
 004AB4D0	120	honest	src/work8/opus_tp3b/func_004AB4D0.cpp	unknown	no evidence	src/game/input/pause_menu.cpp PauseMenuHolder::createInstance	startup_e_singletons		layout		
 004AB548	52	honest	src/work7/gpt28/func_004AB548.cpp	unknown	no evidence	src/game/input/pause_menu.cpp PauseMenuHolder::deleteSingleton_			layout		

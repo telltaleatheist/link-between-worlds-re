@@ -13,6 +13,7 @@
 #include "boot_image.h"
 #include "collision_hits.h"
 #include "collision_near.h"
+#include "collision_flat.h"
 #include "course_ops.h"
 #include "game/app/resource_root.h"
 #include "game/collision/ball.h"
@@ -763,7 +764,7 @@ bool collisionOp(const std::string& text, std::string& answer, std::string& bloc
     sead::Heap* const heap = courseHeap();
     answer = "-";
     BlockImage img;
-    if (hitVerb(verb, w, gColliders, answer) || nearVerb(verb, w, gColliders, answer)) {
+    if (hitVerb(verb, w, gColliders, answer) || nearVerb(verb, w, gColliders, answer) || flatVerb(verb, w, gColliders, answer)) {
         return true;
     } else if (verb == "on") {
         return true;

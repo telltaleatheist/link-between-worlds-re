@@ -5,6 +5,7 @@
 
 #include <cstdint>
 
+#include "game/sead/list.h"
 #include "game/sead/obj_array.h"
 #include "game/sead/ptr_array.h"
 
@@ -33,6 +34,23 @@ struct WallTriangle {
     // 0x00434F68: the shape's `face`, brought out of the file's space; `transform`: how it is turned and stretched, null when it can't be. Its
     // matrices are taken as they are, not made anew when it changed since. How deep the face is isn't stretched with it.
     void take(const FileShape& shape, const ShapeTransform* transform);
+    // 0x004352FC: `from`, a plain shape's, turned and stretched as `transform` says (null: as it is) and put at `place`. What a file's face
+    // would have, up to `fileDepth`, stays as it was.
+    void put(const WallTriangle& from, const ShapeTransform* transform, const float place[3]);
+};
+
+// A wall near someone flat (0x80 bytes on the 3DS): its place in a list of the memory at 0x00709C78 lasts until that is emptied.
+struct NearWall {
+    static constexpr uint32_t k3dsSize = 0x80;
+    NearWall() = default;
+    NearWall(const NearWall&) = delete;
+    NearWall& operator=(const NearWall&) = delete;
+
+    uint32_t number = 0;     // +0x00: whose it is: the actor's number
+    uint32_t layer = 0;      // +0x04: of its collider
+    WallTriangle triangle;   // +0x08; its `number`: which face of its file, or which of the triangles that stand for a plain shape
+    // +0x70 and +0x78: in the two lists of PlayerContacts, which 0x00649E18 and 0x0064B4A0 take it out of
+    sead::TListNode<NearWall> nodes[2] = {sead::TListNode<NearWall>{this}, sead::TListNode<NearWall>{this}};
 };
 
 // The triangles of a shape, by its type (Shape::Type).
@@ -51,7 +69,8 @@ void makeWallShapes();
 extern int32_t gWallCorners[0x100];
 void numberWallCorners();   // 0x0043283C
 
-// The memory at 0x00709C78, 0x14858 bytes: two sets of 0x100 things and 0x100 faces. Those who fill them (0x001EA96C) are not ported.
+// The memory at 0x00709C78, 0x14858 bytes: the walls near someone flat, those he can go along and all others, which player/flat_walls.h
+// gathers, and 0x100 faces, which 0x001EA96C fills (not ported). Each who has them gathered empties it when he is done.
 class WallMemory {
 public:
     static constexpr uint32_t k3dsSize = 0x14858;
@@ -60,10 +79,7 @@ public:
     static WallMemory* sInstance;   // 0x00709C78
     static void create();           // 0x001E8E70: from the current heap, each time anew
 
-    struct Thing {
-        static constexpr uint32_t k3dsSize = 0x80;
-        alignas(void*) uint8_t bytes[k3dsSize] = {};
-    };
+    using Thing = NearWall;
     struct FaceSide {   // 0x4C bytes
         uint8_t bytes[0x48] = {};
         uint32_t m48 = 0;   // +0x48
@@ -77,7 +93,7 @@ public:
         FaceSide ownSides[2];           // +0xB0
     };
 
-    sead::ObjArray<Thing> things[2];    // +0x00, +0x14
+    sead::ObjArray<Thing> things[2];    // +0x00: walls he can go along; +0x14: what is in the way
     int32_t faceCount = 0;              // +0x28
     int32_t mostFaces = kMost;          // +0x2C
     Face* faces = ownFaces;             // +0x30

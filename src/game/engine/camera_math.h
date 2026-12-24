@@ -44,6 +44,10 @@ void mtx34_copy(float out[12], const float in[12]);
 void quat_to_mtx33(float out[9], const float q[4]);
 void quat_to_mtx34(float out[12], const float q[4]);
 
+// 0x00115B68: the quaternion that turns the way `from` into the way `to`, both of length 1. False when they are opposite, and then it is the one
+// that turns nothing.
+bool quat_between(float out[4], const float from[3], const float to[3]);
+
 // 0x0049EEDC: the square of the distance from the point p to the segment seg (x0, y0, x1, y1). When `t_out` is not null it gets how far
 // along the segment the nearest point is: 0 at the first end, 1 at the other.
 float point_segment_distance2(const float p[2], const float seg[4], float* t_out);

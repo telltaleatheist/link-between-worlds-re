@@ -9,6 +9,8 @@
 #include "game/collision/collision_mgr.h"
 #include "game/collision/file_shape.h"
 #include "game/collision/file_tree.h"
+#include "game/collision/shape.h"
+#include "game/collision/shape_pair.h"
 #include "game/collision/wall_shapes.h"
 #include "game/common/not_ported.h"
 #include "game/engine/vec_leaves.h"
@@ -17,6 +19,7 @@
 namespace albw {
 
 CollisionMgr::CellLists gPlaceCells;
+CollisionMgr::CellLists gShapeCells;
 
 namespace {
 
@@ -48,6 +51,36 @@ struct FlatBox {
 private:
     void grow(const float corner[3]) { grow_bounds(reinterpret_cast<uint8_t*>(this), reinterpret_cast<const uint8_t*>(corner)); }
 };
+
+// Each collider in the lists `layers` has a bit for, from 0 up: of the squares that a box about the place, `radius` to each side, reaches, then of
+// the rooms that are asked. `nullAt`: where a list of `cells` is read that is not there. FIX (A): docs/fixes.md
+template <class Ask>
+void askNear(CollisionMgr* mgr, const float place[3], float radius, uint32_t layers, CollisionMgr::CellLists& cells, uint32_t nullAt, const Ask& ask) {
+    const float wide[3] = {radius, radius, radius};
+    float low[3], high[3];
+    vec3_sub(low, place, wide);
+    vec3_add(high, place, wide);
+    const auto askAll = [&](const sead::ListImpl& list) {
+        for (const sead::ListNode* node = list.front(); node != list.end(); node = node->next)
+            ask(*static_cast<const sead::TListMember<Collider>*>(node)->data);
+    };
+    for (uint32_t layer = 0; layer < CollisionMgr::kLayers; ++layer) {
+        if ((layers >> layer & 1) == 0)
+            continue;
+        if (!mgr)
+            originalFaults(nullAt, "no object at 0x00709D28: a list of its read through null");
+        cells.count = 0;
+        CollisionMgr::gatherCells(mgr, low, high, cells, layer);
+        const int32_t count = cells.count;
+        for (int32_t i = 0; i < count; ++i) {
+            if (i >= cells.count)
+                originalFaults(nullAt, "faces or shapes asked for within another asking left fewer squares: a list read through null");
+            askAll(*cells.lists[i]);
+        }
+        for (const sead::ListNode* node = mgr->mBF3C.front(); node != mgr->mBF3C.end(); node = node->next)
+            askAll(static_cast<const sead::TListNode<sead::ListImpl>*>(node)->data[layer]);
+    }
+}
 
 }  // namespace
 
@@ -108,30 +141,23 @@ bool askedFace(WallTriangle& out) {
 
 // 0x004AAD4C
 void facesNear(CollisionMgr* mgr, const float place[3], FaceVisitor& visitor, uint32_t mask, float reach, float radius, uint32_t layers, bool gathered) {
-    const float wide[3] = {radius, radius, radius};
-    float low[3], high[3];
-    vec3_sub(low, place, wide);
-    vec3_add(high, place, wide);
-    const auto ask = [&](const sead::ListImpl& list) {
-        for (const sead::ListNode* node = list.front(); node != list.end(); node = node->next)
-            facesOfCollider(*static_cast<const sead::TListMember<Collider>*>(node)->data, place, visitor, mask, reach, radius, gathered);
-    };
-    for (uint32_t layer = 0; layer < CollisionMgr::kLayers; ++layer) {
-        if ((layers >> layer & 1) == 0)
-            continue;
-        if (!mgr)   // FIX (A): docs/fixes.md
-            originalFaults(0x004AAE5C, "no object at 0x00709D28: a list of its read through null");
-        gPlaceCells.count = 0;
-        CollisionMgr::gatherCells(mgr, low, high, gPlaceCells, layer);
-        const int32_t count = gPlaceCells.count;
-        for (int32_t i = 0; i < count; ++i) {
-            if (i >= gPlaceCells.count)   // FIX (A): docs/fixes.md
-                originalFaults(0x004AAE5C, "faces asked for within another asking left fewer squares: a list read through null");
-            ask(*gPlaceCells.lists[i]);
-        }
-        for (const sead::ListNode* node = mgr->mBF3C.front(); node != mgr->mBF3C.end(); node = node->next)
-            ask(static_cast<const sead::TListNode<sead::ListImpl>*>(node)->data[layer]);
-    }
+    askNear(mgr, place, radius, layers, gPlaceCells, 0x004AAE5C, [&](Collider& collider) { facesOfCollider(collider, place, visitor, mask, reach, radius, gathered); });
+}
+
+// 0x004AAF44
+void shapesNear(CollisionMgr* mgr, const float place[3], ShapeVisitor& visitor, uint32_t mask, float radius, uint32_t layers) {
+    BallShape ball;
+    std::memcpy(ball.position, place, sizeof ball.position);
+    ball.half = radius;
+    askNear(mgr, place, radius, layers, gShapeCells, 0x004AB088, [&](Collider& collider) {
+        const Shape* const shape = collider.shape;
+        if (collider.on == 0 || !shape || (mask >> (shape->flags & 0x1F) & 1) == 0 || !near(*shape, place, radius))
+            return;
+        CollisionMgr::sAsked = &collider;
+        if (shapesTouch(ball, *shape, nullptr))
+            visitor.visit(*shape, collider.actor);
+        CollisionMgr::sAsked = nullptr;
+    });
 }
 
 }  // namespace albw

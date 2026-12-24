@@ -22,6 +22,7 @@
 #include "game/engine/vec_math.h"
 #include "game/graphics/model_instance.h"
 #include "game/player/flat_link.h"
+#include "game/player/flat_walls.h"
 #include "game/player/player_model.h"
 #include "game/player/state_machine.h"
 #include "game/sead/mathf.h"
@@ -107,7 +108,7 @@ StepParts gStepParts = {
     [](const WallWay&, float*, const float*, const WallWay&) { notPorted(0x001E44C4); },
     [](FlatLink&, WallSearch&, int32_t, int32_t, float, uint16_t) { notPorted(0x002D3194); },
     [](FlatLink&) { notPorted(0x002D18BC); },
-    [](PlayerContacts&, float*, int32_t, float) -> bool { notPorted(0x001E9098); },
+    flatAhead,
 };
 
 // --- what the step asks his machine ---

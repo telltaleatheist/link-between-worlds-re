@@ -179,6 +179,24 @@ void quat_to_mtx33(float out[9], const float q[4]) {   // 0x00491404
     memcpy(out, o, sizeof o);
 }
 
+bool quat_between(float out[4], const float from[3], const float to[3]) {   // 0x00115B68
+    const float x = from[0], y = from[1], z = from[2], tx = to[0], ty = to[1], tz = to[2];
+    const float near = albw_vfp_mla(albw_vfp_mla(albw_vfp_mla(1.0f, x, tx), y, ty), z, tz);
+    const float cross[3] = {albw_vfp_mls(y * tz, z, ty), albw_vfp_mls(z * tx, x, tz), albw_vfp_mls(x * ty, y, tx)};
+    if (arm_fcmp(1.1920929e-07f, near).ge()) {
+        out[0] = out[1] = out[2] = 0.0f;
+        out[3] = 1.0f;
+        return false;
+    }
+    const float twice = sqrtf(near * 2.0f);   // twice the cosine of half the turn
+    const float per = 1.0f / twice;
+    out[0] = cross[0] * per;
+    out[1] = cross[1] * per;
+    out[2] = cross[2] * per;
+    out[3] = twice * 0.5f;
+    return true;
+}
+
 void quat_to_mtx34(float out[12], const float q[4]) {   // 0x00491B3C
     const float x = q[0], y = q[1], z = q[2], w = q[3];
     const float two = 2.0f, one = 1.0f, zero = 0.0f;

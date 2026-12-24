@@ -21,6 +21,7 @@ namespace albw {
 
 class LinkModel;
 struct ActorShadow;
+struct NearWall;
 namespace display {
 class ModelInstance2;
 struct FollowingView;
@@ -104,6 +105,19 @@ struct PlayerContact {
     uint8_t m92 = 0;     // +0x92
 };
 
+// A list of actors' numbers that lies elsewhere.
+struct ActorNumbers {
+    int32_t count = 0;                   // +0x00
+    int32_t room = 0;                    // +0x04
+    const uint32_t* numbers = nullptr;   // +0x08
+    bool holds(uint32_t number) const {
+        for (int32_t i = 0; i < count; ++i)
+            if (numbers[i] == number)
+                return true;
+        return false;
+    }
+};
+
 // What he touches as he moves (his +0x5F4, 0x3DC8 bytes, no vtable).
 struct PlayerContacts {
     static constexpr uint32_t k3dsSize = 0x3DC8;
@@ -119,10 +133,15 @@ struct PlayerContacts {
     PlayerContacts& operator=(const PlayerContacts&) = delete;
     void forget();   // 0x001FE4C0: nothing of what he touched last, and no wall he is by
 
-
+    // The walls near him: those of the memory at 0x00709C78. The 3DS leaves these two, `on`, the two axes, `without` and m3DC3 as the heap
+    // had them until they are first looked for (FIX (A)).
+    sead::ObjArray<NearWall>* walls[2] = {};         // +0x00: those he can go along, and all others
     sead::OffsetList lists08[2];                     // +0x08: their nodes are at +0x70 and +0x78 of what they hold
-    float m30[3] = {};                               // +0x30: the place 0x001E97D8 turns about
-    float m54[3] = {};                               // +0x54: the axis it turns about
+    NearWall* on = nullptr;                          // +0x28: the one he is on
+    float m30[3] = {};                               // +0x30: the place 0x001E97D8 turns about: where he is
+    float m48[3] = {};                               // +0x48: his axes, with the next: flat, the wall's, this one along it
+    float m54[3] = {};                               // +0x54: up, the axis 0x001E97D8 turns about
+    float m60[3] = {};                               // +0x60: out of the wall
     float m7C[3] = {FLT_MAX, FLT_MAX, FLT_MAX};      // +0x7C: a box with nothing in it
     float m88[3] = {-FLT_MAX, -FLT_MAX, -FLT_MAX};   // +0x88
     float m94[3] = {0.0f, 0.0f, 0.0f};               // +0x94
@@ -143,10 +162,12 @@ struct PlayerContacts {
     int32_t m3BA8 = 0;                               // +0x3BA8: -1 for none; before he comes in at a door what the heap had (FIX (A))
     uint16_t m3BAC = 0x1F;                           // +0x3BAC
     uint8_t m3BAE = 0;                               // +0x3BAE: how the last search for a wall went: 1, one was found; before the first what the heap had (FIX (A))
+    const ActorNumbers* without = nullptr;           // +0x3BB0: those whose walls are not looked at; null for none
     sead::PtrArrayImpl m3BB4 = {0, 0, nullptr};      // +0x3BB4
     void* m3BC0[0x80] = {};                          // +0x3BC0: its room
     uint8_t m3DC0 = 1;                               // +0x3DC0
     uint8_t m3DC1 = 0;                               // +0x3DC1
+    uint8_t m3DC3 = 0;                               // +0x3DC3: not 0: walls of the kind 4 count for nothing
 };
 
 // What the shapes of what he walks among tell when one touches him (0x14 bytes; vtable 0x006E3018 in PlayerPart604): its delegate

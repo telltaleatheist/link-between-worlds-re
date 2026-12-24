@@ -11,6 +11,7 @@ namespace albw {
 class Collider;
 class FaceVisitor;
 class FileShape;
+class Shape;
 struct WallTriangle;
 
 // The original's own, once made (0x00734498): one who asks for faces within another's asking writes over them.
@@ -32,6 +33,21 @@ bool facesGathered(FileShape& shape, FaceVisitor& visitor, uint32_t mask);
 // 0x004A9B88: the face a visitor is told of now, or was last told of while its collider is asked, brought into the world; false when there is
 // none, and then `out` stays as it is.
 bool askedFace(WallTriangle& out);
+
+// Who is told of the plain shapes near a place, and whose each is.
+class ShapeVisitor {
+public:
+    virtual void visit(const Shape& shape, uint32_t number) = 0;
+
+protected:
+    ~ShapeVisitor() = default;
+};
+
+// 0x004AAF44: the visitor told of each plain shape that a ball of `radius` about `place` touches (shapesTouch), of the same lists in the same order
+// as facesNear's. Its collider is the one that is asked meanwhile (CollisionMgr::sAsked).
+void shapesNear(CollisionMgr* mgr, const float place[3], ShapeVisitor& visitor, uint32_t mask, float radius, uint32_t layers);
+
+extern CollisionMgr::CellLists gShapeCells;   // 0x00734634: as gPlaceCells, for shapesNear
 
 }  // namespace albw
 

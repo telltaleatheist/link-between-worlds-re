@@ -1,6 +1,6 @@
 # Collision: walls, floors, and who touches whom
 
-Written 2026-12-23. The reading of the collision files, the shapes made of them, the way down to the faces near a point or a box, a line against those faces and against everything, a ball against plain shapes and its way through the world, plain shapes against each other, who is hit, the faces near a place, the collision's start and its end, and what an actor's own file says of its shapes and reactions are ported ("What is ported"); the rest is a survey, cut into stories.
+Written 2026-12-23. The reading of the collision files, the shapes made of them, the way down to the faces near a point or a box, a line against those faces and against everything, a ball against plain shapes and its way through the world, plain shapes against each other, who is hit, the faces near a place, the walls round someone flat, the collision's start and its end, and what an actor's own file says of its shapes and reactions are ported ("What is ported"); the rest is a survey, cut into stories.
 
 "**Compared**" means run on both sides, the original and ours, and compared by a test. "**Read**" means read in the code and never seen running. Unless it says "compared", what follows was **read**. Sizes are bytes of the original's code. The names are ours: the binary has none for
 these, but for the names of the lists and of the hits.
@@ -10,7 +10,7 @@ these, but for the names of the lists and of the hits.
 - **Walls and floors come from files** (`.kcl`), the player's own: triangles, sorted into cubes so that few have to be looked at. The rooms' and those of doors, blocks and platforms are the same kind of file.
 - **One object asks everything**, the one at `0x00709D28`. It answers three questions: where does this **line** meet something, how far must this **ball** be moved out of what it touches, and **who is hit** by this shape.
 - **What asks**: 58 functions for a line, 18 and 21 for a ball, and 23, 4 and 1 for who is hit. Link, the enemies, the camera and what is thrown all go through these.
-- **What is left is 10,188 bytes in 10 functions, 2 stories**: all of the table below but C1 to C12. A line finds walls in the world now, which is what Link's start at his door and the camera wait for; things walk and fall; and a hit is found and told, though most of those who are told are not ported yet.
+- **What is left is 2,636 bytes in 4 functions, 1 story**: C14 in the table below. A line finds walls in the world now, which is what Link's start at his door and the camera wait for; things walk and fall; and a hit is found and told, though most of those who are told are not ported yet.
 - **Where Link can go into a wall, and how he looks flat on it, is one function of 80,724 bytes** (`0x001EA96C`) with 17 helpers of its own, 182,316 bytes in all. It isn't in these stories: docs/link.md, "Link's own frame", has it.
   It is asked at every step he stands or walks, not only when he is flat.
 
@@ -407,20 +407,59 @@ It is given two distances: **the radius** picks the colliders, **the reach** pic
 - **The depth isn't stretched**: a face of a stretched shape is as deep as in its file.
 - **The matrices may be old.** `0x004342CC` and `0x00434418` make them anew when the shape changed; `0x00434F68` takes them as they are. For the faces gathered nobody makes them anew, so a shape turned since then is told as it lay before.
 
-**For C13** (`0x001E9098`):
+**A visitor that asks for faces itself** while it is told of some writes over the squares that are still to be asked (`gPlaceCells`, 0x00734498). When it leaves fewer, the original reads through null, and ours stops at the same place.
 
-- It gives `facesNear` the middle of its box (its +0x94), half the box's longer side as both distances (its +0xA0), the mask 0x1F, the lists 0xF, and 0 for the faces gathered (read at `0x001E93D8`). Then it asks `0x004AAF44` for the plain shapes with the same lists and place.
-- Its visitor `0x001E98DC` is a `FaceVisitor`. It gets the shape, leaves out those whose actor's number (+0x68) is in a list, and calls `WallTriangle::take` itself, with the shape's transform when it is a `MovedFileShape`, else null. The kind it goes by is the shape's own (+0x64) unless that is 0x1F.
-- `WallTriangle`'s first fields, up to `fileDepth`, are the face as the file has it (`FileFace`); a plain shape's triangle has none.
-- **A visitor that asks for faces itself** while it is told of some writes over the squares that are still to be asked (`gPlaceCells`, 0x00734498). When it leaves fewer, the original reads through null, and ours stops at the same place.
+**The plain shapes near a place** (`0x004AAF44`, `shapesNear`) are asked for in the same way, in the same lists and order, with a list of squares of its own (0x00734634). A collider counts when it is on, has a plain shape of a kind the mask has, the shape's box meets the box the radius to each side, height too, and a ball of that radius touches the shape itself. The visitor gets the shape and the number of the collider's actor.
 
 ## Flat on a wall
 
-What the start makes ready is ported and compared: the 256 numbers at `0x00733E3C`, each its own; the memory at `0x00709C78`, 0x14858 bytes, with two sets of 256 things and 256 faces; and the triangles that stand for plain shapes (`0x00734884`): two for a plane, 1000 each way, and twelve for a box, which also stand for a cylinder and a capsule. A ball, a point and the others have none, so `0x001E9E40` finds no wall on a ball.
+What the start makes ready: the 256 numbers at `0x00733E3C`, each its own; the memory at `0x00709C78`, 0x14858 bytes; and the triangles that stand for plain shapes (`0x00734884`): two for a plane, 1000 each way, and twelve for a box, which also stand for a cylinder and a capsule. A ball, a point and the others have none, so there is no wall on a ball.
 
-`0x001E9098` (from `0x00342C24`, Link's step) looks for the walls round him: faces of files by `0x001E98DC`, plain shapes by `0x001E9E40` with those triangles. `0x0043285C` makes one of the corners that lie together, starting from the 256 numbers. The rest of what uses that memory (`0x0015D6F4`, `0x001FF628`, `0x002F08B0`, `0x0033C524`) goes through `0x001EA96C` (docs/link.md, "Link's own frame").
+### The walls round him
 
-**A quirk**: those triangles are made once, with the smallest depth known at that moment. The start comes before any file is read, so theirs is the largest number there is (compared).
+`src/game/player/flat_walls.h`, compared. **`0x001E9098`** (`flatAhead`, from `0x00342C24`, Link's step) answers which way is out of the wall a little ahead of him, 3 units along it, corners and all:
+
+1. **Past a corner** (its third argument not 0) the answer is already there: one of two directions kept in the contacts, +0x3B88 or +0x3B94.
+2. **The memory is emptied**, and his two lists. What he was on is kept as two numbers: whose it was and which face.
+3. **A box** about his place: `far` along the wall ahead of him and as far to both sides of the wall. Half its longer side is how far he looks from its middle (+0x94, +0xA0).
+4. **The faces, then the plain shapes** near that middle go to `0x001E98DC` (`addFace`) and `0x001E9E40` (`addShape`), for the lists 0 to 3 and every kind.
+5. **The wall he was on is looked for again** among those he can go along. When it isn't there, there is no answer.
+6. **The way is followed** by `0x00649E18`, or by its mirror image `0x0064B4A0` for the other direction. They aren't ported (`gFlatWallParts`; L11 in docs/link.md). They say how long the way is on each wall they pass.
+7. **The answer** is the walls' directions, each counted for as long as the way on it is. Shorter than 0.001 before it is made long 1, it is no answer.
+
+**One wall** (`add`): it must reach to within the distance of the middle: across each of its three sides, in front and behind. Then:
+
+- **He can go along it** when its kind is 0 or 3 and it leans no further than 45 degrees back (0.707) and 17 over (-0.3). It goes into the first set. All else goes into the second, what is in the way.
+- **Left out**: kind 4 with 0x260 in its next bits, kind 4 at all while the contacts' +0x3DC3 is set, and what is level (over 0.999999), unless its collider is in list 0 or 2.
+- **Whose kind**: the shape's own (+0x64), unless that is 0x1F; then the face's.
+- **A set holds 256.** The second takes no more when it is full; the first is written through null, where ours stops.
+- **A plain shape** counts by the triangles that stand for it, stretched, turned and put in place (`0x004352FC`, `WallTriangle::put`): planes and boxes always, cylinders and capsules only when their kind is 4, so nobody goes along those.
+
+**Quirks, kept:**
+
+- The triangles that stand for shapes are made once, with the smallest depth known at that moment. The start comes before any file is read, so theirs is the largest number there is.
+- A capsule's box is as high as its length and one radius. Both round ends would make it two.
+- Whether a wall leans too far is asked of the number's bits, so one that is no number leans too far whatever its sign.
+
+### The memory at `0x00709C78`
+
+| at | what |
+|---|---|
+| +0x00, +0x14 | two sets of 256 walls (`NearWall`, 0x80 bytes): those he can go along, and what is in the way |
+| +0x28 | how many faces there are, of 256 |
+| +0x30, +0x34 | where they are, and the faces (0x148 bytes each) |
+
+A search of the whole program for that address finds nine functions: the start's two, `0x001E9098`, `0x001EA96C`, and five that only empty it (`0x0015D6F4`, `0x001FF628`, `0x002F08B0`, `0x0033C524` and `0x00342C24`). A wall lies in up to two lists of the contacts too (+0x08 and +0x18, by its nodes at +0x70 and +0x78), so those are emptied with it.
+
+**For `0x001EA96C`** (read):
+
+- **It writes the contacts these read**: the axes +0x48 (along), +0x54 (up) and +0x60 (out of the wall), whose and which face he is on at +0x3BA4 and +0x3BA8, +0x3DC3, and +0x3BB0, whose walls don't count: a pointer into its own question, at +0x74, or null when that list is empty. Ours is `ActorNumbers`; `WallSearch` has the same three numbers but not as one.
+- **It gives `facesNear` two different distances**, and has the faces gathered when its question's +0x97 says so.
+- **`PlayerContacts::on` is set by `add`** only while it is null, and points into the memory: it is good until that is emptied.
+- The 256 faces are its own; `0x001E9098` only sets their count to 0.
+- `0x00649E18` and `0x0064B4A0` read the second set as well, the contacts' +0x3DC2, +0x3DC4 and +0x74, and take walls out of the lists.
+
+**For C14**: `0x0043285C` starts from the 256 numbers and is called from `0x001FE46C` in `0x001EA96C` alone, so nothing here waits for it. What it joins are corners of the 256 faces, not of the walls.
 
 ## Who needs what
 
@@ -457,11 +496,11 @@ In the order the game reaches them. The points are for size and difficulty toget
 | C10 | The other pairs of plain shapes | 7,688 | 16 | 8 | swords, doors and areas that are no balls | as C8 | C8. **Ported** ("What is ported") |
 | C11 | Who is hit | 4,088 | 9 | 6 | **hits land**: a sword on an enemy, an enemy on Link, a step on a switch | targets of every pair of shapes and of drawn reactions in drawn lists; who is told, with what, in which order | C8, C10. **Ported** ("What is ported") |
 | C12 | The faces near a place, one by one | 5,268 | 14 | 6 | what looks at the ground itself: fire that spreads, Link by the edge of a wall, the camera when he is flat | the faces handed over for drawn places in the player's stages, in order | C4; `0x00433ABC` of C5. **Ported** ("What is ported") |
-| C13 | The walls round someone flat | 7,552 | 6 | 8 | Link can go into a wall | `0x001E9098` at walls of the player's stages; the memory at `0x00709C78` compared | C12, C10 |
+| C13 | The walls round someone flat | 7,552 | 6 | 8 | Link can go into a wall | `0x001E9098` at walls of the player's stages; the memory at `0x00709C78` compared | C12, C10. **Ported** ("What is ported") |
 | C14 | Corners that lie together joined | 2,636 | 4 | 4 | he goes round a corner without a gap | drawn sets of triangles, corners a little apart, the numbers at `0x00733E3C` compared | C13 |
 | **all** | | **77,800** | **111** | **83** | | | |
 
-- **C1 is done.** Part of it is not collision: what else the file says of an actor went with it. **So are C2 to C12. Next C13.**
+- **C1 is done.** Part of it is not collision: what else the file says of an actor went with it. **So are C2 to C13. Next C14.**
 - **C6 was W13's `0x004A8030` and `0x004A97F8` too.**
 - **Floats decide it.** Every one of these is long chains of multiplying and adding whose order shows in the last bit, and compares that tell a number from no number. A face touched or missed by one bit is a clip that works or doesn't.
 
@@ -506,6 +545,9 @@ In the order the game reaches them. The points are for size and difficulty toget
 | a face brought out of its file; a place and a length brought into it; how large a ball its cubes are made for | `0x00434F68`; `0x004342CC`, `0x00434418`; `0x005706B0` | `wall_shapes.cpp`, `WallTriangle::take`; `file_shape.cpp`, `MovedFileShape::intoFile`, `lengthIntoFile`; `FileShape::mostAtPlace` |
 | a ball moved through the world, and in one room; against one collider | `0x004A7620`, `0x004A9F98`, `0x005896AC` | `moved_ball.cpp`, `CollisionMgr::ball`, `ballInRoom`, `Collider::ball` |
 | what someone flat needs | `0x0043283C`, `0x001E8E70`, `0x00435920`, `0x00434E18` | `wall_shapes.cpp` |
+| the plain shapes near a place | `0x004AAF44` | `near_faces.cpp`, `shapesNear` |
+| a triangle that stands for a plain shape, turned, stretched and put in its place | `0x004352FC`; `0x0043627C` | `wall_shapes.cpp`, `WallTriangle::put`; `file_shape.h`, `ShapeTransform::refresh` |
+| the walls round someone flat, and what is out of them ahead of him | `0x001E9098`, `0x001E98DC`, `0x001E9E40`; `0x001FE680` | `src/game/player/flat_walls.cpp`, `flatAhead`, `addFace`, `addShape`; `flat_walls.h`, `FlatWay` |
 
 **A file that ends too soon** stops ours with the address of the instruction that would read past it (docs/fixes.md). The original reads on in the archive. The numbers of the kinds are not looked at here.
 
@@ -554,10 +596,16 @@ In the order the game reaches them. The points are for size and difficulty toget
 - `collision_near_world`: shapes in squares, rooms and in every room, some beside each other in one square: who is told of in which order, for each list, near and far; a list cut short meanwhile; and what is not there.
 - `collision_near_gather`: `0x004AA9FC` and `0x004AACA0` for each kind of room, for actors in rooms and in none, for one ball and several: every byte of every shape after it.
 - `collision_near_water_0`, `_1`, `collision_near_ice_0`, `_1`: places at the faces and on the floors of the rooms of two dungeons, with the player's own files, some of them turned and stretched, and plain shapes among them; half of them once more with the faces gathered in one room.
+- `collision_flat_triangle` (`tests/differential/test_collision_flat.py`): drawn triangles as they are, turned, stretched and both, some of their numbers special ones: every byte that is written; and the turn from one direction into another (`0x00115B68`), by which a capsule is turned.
+- `collision_flat_face`, `collision_flat_shape`: one face of a made-up file, and one plain shape of each kind, put among the walls: each compare a step of a float at a time and with numbers that do not compare; every kind, in every list; whose are left out; the one he is on; and the memory full. After each: every wall in order, every byte of it, and the memory's free places.
+- `collision_flat_shapes`: `0x004AAF44` in a room with every kind of plain shape: who is told of, in which order; a list cut short meanwhile; and what is not there.
+- `collision_flat_ahead`: `0x001E9098` in a made-up room, both ways, past a corner, with the wall he is on gone, near and out of sight, and with drawn answers from the two ways along the walls, for which the test stands in: what they are given, both lists, the memory, his contacts and the answer.
+- `collision_flat_water_0`, `_1`, `collision_flat_ice_0`, `_1`: the same at the walls of two dungeons' rooms, with the player's own files, some turned and stretched, and plain shapes among them.
 
 ## Not checked
 
 - The faces near a place, in play: the visitors are the tests' own, for those of the game are not ported. Whether the game stretches any shape that is asked this way.
+- Someone flat, in play: nothing sets a wall yet, for `0x001EA96C` isn't ported, and the two ways along the walls are the tests' own answers. What sets +0x3DC3 is in play, and which walls have 0x260.
 - Who is hit, in play: what the tests ask with is made up but for the reactions, and the listeners are the tests' own.
 
 - A place whose cube lies in itself: the original never ends there, so only ours was read for it (docs/fixes.md).
