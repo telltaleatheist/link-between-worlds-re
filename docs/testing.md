@@ -541,8 +541,11 @@ that state had.
 `HELPER` line for it. One that must count is in `COUNT_FOR_ALL` (`tools/test_helpers.py`) with its reason: what every case runs names it. Even
 then a new operation, function or constant in it sends no test back that doesn't use it.
 
-A test that counts by its files (above) has no such rule: one that imports `startup_run.py`, even for its list `GAME` alone, is due at each
-change to a helper module.
+A test that counts by its files (above) has no such rule: one that imports `startup_run.py` is due at each change to a helper module. One that only
+needs its list `GAME`, to build the game's sources into a program of its own, takes it from `tests/objects/game_list.py`, which reads the list from
+the file's text without importing it. The files in the list are then the test's own sources, so a change to the list or to one of them counts. The
+list itself stays in `startup_run.py`: there the rule knows it for a list of sources, while in a module of its own it would count whole, and each
+file added to it would make every start-up test due.
 
 **What this can't see:** an import or a constructor that raises an error stops every start-up test, whoever uses the module. The passes of the others
 stay, since what they compared is as it was, and the next run of any start-up test shows the error.

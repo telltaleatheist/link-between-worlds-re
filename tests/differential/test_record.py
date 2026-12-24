@@ -11,7 +11,7 @@ from check import test
 
 sys.path.insert(0, str(native.ROOT / 'tests' / 'objects'))
 import build_cache  # noqa: E402
-import startup_run  # noqa: E402
+import game_list  # noqa: E402
 
 ROOT = native.ROOT
 RECORD = ['src/platform/gfx/record/draw_record.h', 'src/platform/gfx/record/draw_record.cpp', 'tests/native/quiet_faults.h']
@@ -20,7 +20,7 @@ BUILDERS = ['src/game/graphics/state_commands.cpp', 'src/game/graphics/viewport.
             'src/game/sdk/gr_render_parts.cpp', 'src/game/sdk/gr_shader.cpp', 'src/game/sdk/gr_shader_full.cpp', 'src/game/sdk/gr_texture.cpp',
             'src/game/sdk/gr_vertex.cpp', 'src/game/graphics/mesh_lights.cpp', 'src/game/graphics/mesh_uniforms.cpp']
 # display.cpp calls into the rest of the start-up, so the program is that library's sources with the recorder and the tests
-TOLD = startup_run.GAME + RECORD + BUILDERS + ['tests/gfx/told_tests.cpp', 'tests/gfx/words_check.h']
+TOLD = game_list.GAME + RECORD + BUILDERS + ['tests/gfx/told_tests.cpp', 'tests/gfx/words_check.h']
 
 
 def _exe(name, sources):

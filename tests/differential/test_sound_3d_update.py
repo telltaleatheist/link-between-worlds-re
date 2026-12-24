@@ -24,14 +24,14 @@ from unicorn import arm_const as A
 
 import arm_original
 import native
-import startup_run
+import game_list
 from check import test
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'objects'))
 import objects_run  # noqa: E402  (the condition test and the literal finder)
 
 ROOT = native.ROOT
-BUILT = ['tests/audio/sound_3d_update_cli.cpp'] + startup_run.GAME
+BUILT = ['tests/audio/sound_3d_update_cli.cpp'] + game_list.GAME
 SRC = BUILT + ['src/game/sound/sound_parts.h', 'src/game/sound/sound_library.h', 'src/game/sound/sound_system.h',
                'src/crt/arm_mathf.h', 'src/crt/arm_mathf_tables.h', 'src/crt/arm_mul_fz.h', 'src/crt/arm_arith.h',
                'src/crt/arm_float.h', 'tests/objects/game_tables_env.h', 'tests/differential/test_sound_3d_update.py']

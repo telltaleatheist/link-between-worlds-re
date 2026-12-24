@@ -20,7 +20,7 @@ from unicorn import arm_const as A
 
 import arm_original
 import native
-import startup_run
+import game_list
 from check import test
 
 ROOT = native.ROOT
@@ -30,7 +30,7 @@ AUDIO = ['src/platform/audio/game_sound_library.cpp', 'src/platform/audio/csar.c
          'src/platform/audio/sequencer.cpp', 'src/platform/audio/seq_math.cpp', 'src/platform/audio/ctr_seq.cpp',
          'src/platform/audio/ctr_bank.cpp']
 KIT = ['extern/re-setup-kit/src/ds_dump.cpp', 'extern/re-setup-kit/src/hash.cpp', 'tests/fs/kit_names.cpp']
-BUILT = ['tests/audio/sound_3d_cli.cpp'] + AUDIO + KIT + startup_run.GAME
+BUILT = ['tests/audio/sound_3d_cli.cpp'] + AUDIO + KIT + game_list.GAME
 SRC = BUILT + ['src/platform/audio/game_sound_library.h', 'src/platform/audio/sound_limits.h',
                'src/game/sound/sound_library.h', 'src/game/sound/sound_parts.h', 'src/game/sound/sound_system.h',
                'tests/differential/test_sound_3d.py']

@@ -30,12 +30,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'objects'))
 import arm_original  # noqa: E402
 import native  # noqa: E402
 import objects_run  # noqa: E402  (the condition test and the literal finder)
-import startup_run  # noqa: E402
+import game_list  # noqa: E402
 import test_sound_3d_update as t3d  # noqa: E402
 from check import test  # noqa: E402
 
 ROOT = native.ROOT
-BUILT = ['tests/audio/sound_ambient_cli.cpp'] + startup_run.GAME
+BUILT = ['tests/audio/sound_ambient_cli.cpp'] + game_list.GAME
 SRC = BUILT + ['tests/native/quiet_faults.h', 'src/game/sound/sound_parts.h','src/game/sound/sound_library.h', 'src/game/sound/sound_system.h',
                'src/platform/audio/sound_ambient.h', 'src/platform/audio/sound_command.h',
                'src/crt/arm_mathf.h', 'src/crt/arm_mathf_tables.h', 'src/crt/arm_mul_fz.h', 'src/crt/arm_arith.h',
