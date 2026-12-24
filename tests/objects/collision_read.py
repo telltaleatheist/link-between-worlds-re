@@ -48,6 +48,10 @@ A line, asked of the shape of the collider i:
                   how: 1 its end is moved back, 2 there is a listener, 4 the faces gathered are asked, 8 no more are wanted before it begins, 0x10
                   the box of the pushes stays as the last line left it, 0x20 and the bits from 8 on: at the listener's so manieth face it
                   writes 1 to the flags of the shape's transform, else to who wants no more. Its replies are the bits, the lowest first
+  push i how n..  a ball: its slot +0x14 (0x0042E4CC, 0x00433D60), once for each group: the mask, the listener's replies, the ball's start and
+                  end, how far it is said to go, its radius, and its center from its place. how as for 'line', but 8: only pushes that are steep.
+                  The registers in which 0x0068156C and 0x00681D10 have how far the ball is past two sides begin at 0
+  was i f*3       where the shape was at its last step (+0x10)
   kept i f*4 v n..  the faces gathered: their ball, for several or not, and the faces, with nothing said of their end
   whose i k n     its kind and number;  normals i f*9: its transform's +0x84
   face i n        0x00433ABC on the face n
@@ -293,6 +297,39 @@ class CollisionOps:
         write(shape + 0x4A0, b'\0')
         return out
 
+    def _ball(self, i, how, w):
+        from unicorn import arm_const
+        o = self.orig
+        u, write, read, put = o.u32, o.o.write, o.o.read, o.put
+        shape = self._shape(i)
+        words = lambda at, n: '.'.join('%x' % v for v in struct.unpack('<%dI' % n, read(at, 4 * n)))
+        push, query, ends = AT + 0x340, AT + 0x360, AT + 0x3A0
+        write(push, bytes(0x18))
+        out = ''
+        for g in range(0, len(w), 13):
+            v = [int(n, 16) for n in w[g:g + 13]]
+            if not how & 0x10:
+                write(push, bytes(0x18))
+            flag = u(self.colliders[i] + 0x14) + 0xA8 if how & 0x20 else ends + 0x18
+            write(LISTENER, struct.pack('<5I', LISTENER_TABLE, TOLD, how >> 8, flag, v[1]))
+            write(ends, struct.pack('<6I', *v[2:8]))
+            write(query, bytes(0x3C))
+            write(query + 4, struct.pack('<I', LISTENER if how & 2 else 0))
+            write(query + 0x14, struct.pack('<I', v[0]))
+            write(query + 0x1C, struct.pack('<3I', ends + 12, ends, v[8]))
+            write(query + 0x28, bytes([how >> 2 & 1, how >> 3 & 1]))
+            write(query + 0x2C, struct.pack('<4I', *v[9:]))
+            put(shape + 0x70, 0)
+            for register in (arm_const.UC_ARM_REG_S17, arm_const.UC_ARM_REG_S20):
+                o.o.uc.reg_write(register, 0)
+            met = o.call(u(u(shape) + 0x14), [shape, push if how & 1 else 0, query], budget=BUDGET)
+            q, face = QUESTION, u(shape + 0x70)
+            flags = read(q + 0x6C, 4)
+            out += ' %x;%s;%s;%s,%s,%s,%s,%s,%s,%s,%x,%x%x%x;%s' % (
+                met, words(push, 6), self._told(words), words(q + 8, 3), words(q + 0x14, 1), words(q + 0x54, 3), words(q + 0x48, 3), words(q + 0x38, 1), words(q + 0x60, 1),
+                words(q + 0x64, 1), u(q + 0x68), flags[0], flags[1], flags[3], '%x' % (face - u(shape + 0x5C)) if face else '-')
+        return out
+
     def _line(self, i, how, w):
         o = self.orig
         u, write, read, put = o.u32, o.o.write, o.o.read, o.put
@@ -473,6 +510,13 @@ class CollisionOps:
                 line += ' %x,%s' % (met, words(AT + 0x70, 2))
             return line, [], False
         c = self.colliders[x(0)] if w and verb not in ('still', 'moved', 'link') else 0
+        if verb == 'push':
+            line = self._ball(x(0), x(1), w[2:])
+            self._shape_whole(x(0))
+            return line, [], False
+        if verb == 'was':
+            write(u(c + 0x10) + 0x10, struct.pack('<3I', x(1), x(2), x(3)))
+            return '-', [], False
         if verb == 'line':
             line = self._line(x(0), x(1), w[2:])
             self._shape_whole(x(0))

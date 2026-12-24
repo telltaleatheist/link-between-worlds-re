@@ -3,7 +3,6 @@
 
 #include <algorithm>
 #include <cfloat>
-#include <cmath>
 #include <utility>
 
 #include "crt/arm_arith.h"
@@ -67,29 +66,6 @@ bool meets(float place[3], const FileFace& face) {
     return !arm_fcmp(dot(place, side), face.height() + kNear).gt();
 }
 
-// The answer for a face met at `place` of the file's space, brought out of it.
-LineAnswer answerOf(const FileShape& shape, const FileFace& face, const float place[3]) {
-    const ShapeTransform* const transform = FileQuestion::sNow.transform;
-    LineAnswer answer;
-    face.way(answer.normal, FileFace::Normal, 0x00430618);
-    answer.kind = (shape.kind & 0x1F) == 0x1F ? face.half(0xE) : shape.kind;
-    answer.number = shape.number;
-    for (int i = 0; i < 3; ++i)
-        answer.place[i] = place[i];
-    if (transform && transform->flags & (ShapeTransform::Stretched | ShapeTransform::Turned)) {
-        float turned[3];
-        mtx33_transform_vector(turned, transform->normals, answer.normal);
-        const float length = std::sqrt(dot(turned, turned));
-        if (arm_fcmp(length, 0.0f).gt())
-            vec3_scale_by_reciprocal(answer.normal, turned, length);
-        if (!arm_fcmp(length, 0.0f).eq())
-            answer.m1C = answer.m1C / length;
-        mtx33_transform_vector(answer.place, transform->matrix, answer.place);
-    }
-    vec3_add(answer.place, answer.place, transform ? transform->shape->position : shape.position);
-    return answer;
-}
-
 // 0x0043033C: the shape's face that is asked now. The line isn't made shorter by one that is met: each is tried against all of it.
 struct FaceLine final : FaceVisitor {
     void visit(FileShape& shape) override {
@@ -101,7 +77,7 @@ struct FaceLine final : FaceVisitor {
         vec3_add(place, place, face.corner);
         q.met = 1;
         LineListener* const listener = q.line->listener;
-        const bool counts = !listener || listener->met(answerOf(shape, face, place));
+        const bool counts = !listener || listener->met(answerFor(shape, face, place, 0.0f, 0x00430618));
         if (counts && q.push) {
             float back[3];
             vec3_sub(back, place, q.to);
@@ -120,10 +96,11 @@ struct FaceLine final : FaceVisitor {
 
 // Where 0x00431F44 and 0x00434558 read what may not be there.
 struct LineReads {
-    uint32_t file, faces, kind, next;
+    uint32_t file;
+    GatheredReads gathered;
 };
-constexpr LineReads kStill = {0x004321C8, 0x0043211C, 0x00432128, 0x00432178};
-constexpr LineReads kMoved = {0x00434940, 0x0043486C, 0x00434878, 0x004348EC};
+constexpr LineReads kStill = {0x004321C8, {0x0043211C, 0x00432128, 0x00432178}};
+constexpr LineReads kMoved = {0x00434940, {0x0043486C, 0x00434878, 0x004348EC}};
 
 // What the two of them do alike; `transform` for the second.
 bool askLine(FileShape& shape, float push[6], const LineQuery& query, const ShapeTransform* transform) {
@@ -161,21 +138,7 @@ bool askLine(FileShape& shape, float push[6], const LineQuery& query, const Shap
         q.depth = q.depth * transform->perStretch;
     FaceLine visitor;
     if (asked.gathered) {
-        q.mask = asked.mask;
-        for (uint32_t i = 0;; ++i) {
-            if (i == FileShape::kMostNear)   // FIX (A): docs/fixes.md
-                originalFaults(at.next, "a list of faces gathered that has no end");
-            const uint16_t number = shape.nearFaces[i];
-            if (number == 0)
-                break;
-            if (!shape.file)   // FIX (A): docs/fixes.md
-                originalFaults(at.faces, "a shape with no collision file: a face it gathered read through null");
-            const uint64_t face = shape.file->offsets[CollisionFile::Faces] + 16 * uint64_t(number);
-            const FileBytes f{shape.bytes, shape.file->dataSize};
-            shape.face = f.get(face, 16, at.kind);
-            if (isThere(f.read<uint16_t>(face + 0xE, at.kind)))
-                visitor.visit(shape);
-        }
+        visitGathered(shape, asked.mask, visitor, at.gathered);
     } else {
         if (!shape.file)   // FIX (A): docs/fixes.md
             originalFaults(at.file, "a shape with no collision file: a line asked of it");

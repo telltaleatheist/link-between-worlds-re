@@ -10,11 +10,11 @@ namespace albw {
 struct LineAnswer {
     float normal[3] = {};     // +0x04: the direction out of what is met
     float place[3] = {};      // +0x10
-    float m1C = 0.0f;         // +0x1C
+    float m1C = 0.0f;         // +0x1C: a ball's: how far it is pushed out along `normal`; 0 for a line
     uint16_t kind = 0x1F;     // +0x20: what may pass it, and what the ground is
     uint32_t m24 = 0;         // +0x24
     uint32_t number = 0;      // +0x28: whose it is
-    uint32_t part = 0;        // +0x30
+    uint32_t part = 0;        // +0x30: which part of it; a line isn't told
     uint32_t m34 = 0;         // +0x34
     uint8_t m38 = 0;          // +0x38
 };

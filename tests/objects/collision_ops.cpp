@@ -13,6 +13,7 @@
 #include "boot_image.h"
 #include "course_ops.h"
 #include "game/app/resource_root.h"
+#include "game/collision/ball.h"
 #include "game/collision/collision_mgr.h"
 #include "game/collision/file_face.h"
 #include "game/collision/file_shape.h"
@@ -533,6 +534,45 @@ std::string lineOf(albw::Collider& c, uint32_t how, const std::vector<std::strin
     return out;
 }
 
+// A ball asked of the shape, once for each group of numbers in `w` from `from` on.
+std::string ballOf(albw::Collider& c, uint32_t how, const std::vector<std::string>& w, size_t from) {
+    const auto x = [&](size_t i) { return uint32_t(std::stoul(w.at(i), nullptr, 16)); };
+    albw::FileShape& s = *c.fileShape;
+    float push[6] = {};
+    std::string out;
+    for (; from < w.size(); from += 13) {
+        float start[3], end[3];
+        albw::BallQuery query;
+        for (size_t i = 0; i < 3; ++i) {
+            start[i] = real(w.at(from + 2 + i));
+            end[i] = real(w.at(from + 5 + i));
+            query.offset[i] = real(w.at(from + 10 + i));
+        }
+        if ((how & 0x10) == 0)
+            std::fill(push, push + 6, 0.0f);
+        uint8_t nowhere = 0;
+        Listener told;
+        told.replies = x(from + 1);
+        told.left = how >> 8;
+        told.flag = how & 0x20 ? &c.transform->flags : &nowhere;
+        query.listener = how & 2 ? &told : nullptr;
+        query.mask = x(from);
+        query.from = start;
+        query.to = end;
+        query.length = real(w.at(from + 8));
+        query.radius = real(w.at(from + 9));
+        query.gathered = how >> 2 & 1;
+        query.steep = how >> 3 & 1;
+        s.face = nullptr;
+        const bool met = s.ball(how & 1 ? push : nullptr, query);
+        const albw::FileQuestion& q = albw::FileQuestion::sNow;
+        out += " " + hex(met) + ";" + hexOf(push, 6) + ";" + told.out + ";" + hexOf(q.place, 3) + "," + hexOf(&q.radius, 1) + "," + hexOf(q.start, 3) + "," + hexOf(q.way, 3) + ","
+            + hexOf(&q.depth, 1) + "," + hexOf(&q.m60, 1) + "," + hexOf(&q.length, 1) + "," + hex(q.mask) + "," + hex(q.met) + hex(q.answered) + hex(q.enough) + ";"
+            + (s.face ? hex(uint32_t(s.face - s.bytes)) : "-");
+    }
+    return out;
+}
+
 std::string lists() {
     const CollisionMgr& m = *CollisionMgr::sInstance;
     const auto* const map = albw::Object0070C8E0::sInstance;
@@ -731,6 +771,13 @@ bool collisionOp(const std::string& text, std::string& answer, std::string& bloc
         answer = hex(c.layer) + ";" + lists();
     } else if (verb == "fissures") {
         albw::gFissures = uint8_t(x(0));
+    } else if (verb == "push") {
+        albw::Collider& c = *gColliders.at(x(0));
+        answer = ballOf(c, x(1), w, 2);
+        shapesWhole(img, c);
+    } else if (verb == "was") {
+        for (size_t i = 0; i < 3; ++i)
+            gColliders.at(x(0))->fileShape->from[i] = real(w.at(1 + i));
     } else if (verb == "ask") {
         albw::Collider& c = *gColliders.at(x(1));
         answer = ask(*c.fileShape, w.at(0), x(2), w, 3);

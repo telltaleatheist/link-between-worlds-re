@@ -285,4 +285,22 @@ void visitBox(FileShape& shape, const float low[3], const float high[3], uint32_
     shape.touched.clear();
 }
 
+void visitGathered(FileShape& shape, uint32_t mask, FaceVisitor& visitor, const GatheredReads& at) {
+    FileQuestion::sNow.mask = mask;
+    for (uint32_t i = 0;; ++i) {
+        if (i == FileShape::kMostNear)   // FIX (A): docs/fixes.md
+            originalFaults(at.next, "a list of faces gathered that has no end");
+        const uint16_t number = shape.nearFaces[i];
+        if (number == 0)
+            break;
+        if (!shape.file)   // FIX (A): docs/fixes.md
+            originalFaults(at.faces, "a shape with no collision file: a face it gathered read through null");
+        const uint64_t face = shape.file->offsets[CollisionFile::Faces] + 16 * uint64_t(number);
+        const FileBytes f = bytesOf(shape);
+        shape.face = f.get(face, 16, at.kind);
+        if (isThere(f.read<uint16_t>(face + 0xE, at.kind)))
+            visitor.visit(shape);
+    }
+}
+
 }  // namespace albw

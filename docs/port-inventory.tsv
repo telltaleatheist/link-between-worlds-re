@@ -14558,7 +14558,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0042DD38	1080	unmatched		unknown	no evidence	src/game/collision/shape_pair.cpp albw::shapesTouch	collision_pairs,collision_pairs_drawn,collision_pairs_boxes				
 0042E170	376	unmatched		unknown	no evidence						
 0042E2E8	484	unmatched		unknown	no evidence						
-0042E4CC	808	unmatched		unknown	no evidence						
+0042E4CC	808	unmatched		unknown	no evidence	src/game/collision/ball.cpp albw::FileShape::ball	collision_ball,collision_ball_drawn,collision_ball_files_0,collision_ball_files_1,collision_ball_files_2,collision_ball_files_3				
 0042E7F4	212	unmatched		unknown	no evidence						
 0042E8C8	200	unmatched		unknown	no evidence						
 0042E990	1568	unmatched		unknown	no evidence	src/game/collision/file_tree.cpp albw::visitCubeAt	collision_tree,collision_tree_drawn,collision_tree_ends,collision_tree_files_0,collision_tree_files_1,collision_tree_files_2,collision_tree_files_3				
@@ -14594,7 +14594,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00433944	376	unmatched		unknown	no evidence	src/game/actor/profile_file.cpp albw::findHitWeapon	actor_profile,actor_profile_player				
 00433ABC	76	unmatched		unknown	no evidence	src/game/collision/file_face.cpp albw::FileFace	collision_line,collision_line_drawn,collision_line_files_0,collision_line_files_1,collision_line_files_2,collision_line_files_3				
 00433B08	600	unmatched		unknown	no evidence	src/game/actor/profile_file.cpp albw::hitWeaponName	actor_profile,actor_profile_player				
-00433D60	1228	unmatched		unknown	no evidence						
+00433D60	1228	unmatched		unknown	no evidence	src/game/collision/ball.cpp albw::MovedFileShape::ball	collision_ball,collision_ball_drawn,collision_ball_files_0,collision_ball_files_1,collision_ball_files_2,collision_ball_files_3				
 0043422C	160	honest	src/work8/lead/matched_1020/0043422C_replace_pragma1126.c	unknown	no evidence	src/game/collision/file_shape.cpp albw::MovedFileShape::updateBox	collision_shape		casts		
 004342CC	332	unmatched		unknown	no evidence						
 00434418	320	unmatched		unknown	no evidence						
@@ -25493,8 +25493,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0068144C	96	honest	src/work7/gpt30/func_0068144C.cpp	unknown	no evidence				layout		
 006814AC	96	honest	src/work7/gpt22/func_006814AC.cpp	unknown	no evidence				layout		
 0068150C	96	honest	src/work7/gpt22/func_0068150C.cpp	unknown	no evidence				layout		
-0068156C	1956	unmatched		unknown	no evidence						
-00681D10	1988	unmatched		unknown	no evidence						
+0068156C	1956	unmatched		unknown	no evidence	src/game/collision/ball.cpp albw::FaceBall	collision_ball,collision_ball_drawn,collision_ball_files_0,collision_ball_files_1,collision_ball_files_2,collision_ball_files_3				
+00681D10	1988	unmatched		unknown	no evidence	src/game/collision/ball.cpp albw::FaceBall	collision_ball,collision_ball_drawn,collision_ball_files_0,collision_ball_files_1,collision_ball_files_2,collision_ball_files_3				
 006824D4	468	unmatched		unknown	no evidence						
 006826A8	36	honest	src/work8/lead/matched_1020/006826A8.cpp	unknown	no evidence	src/work8/lead/matched_1020/006826A8.cpp (upstream source, built natively)	upstream_unknown_18		free		
 006826CC	76	honest	src/work8/lead/matched_1020/006826CC.cpp	unknown	no evidence	src/work8/lead/matched_1020/006826CC.cpp (upstream source, built natively)	upstream_unknown_18		free		

@@ -10,7 +10,7 @@ these, but for the names of the lists and of the hits.
 - **Walls and floors come from files** (`.kcl`), the player's own: triangles, sorted into cubes so that few have to be looked at. The rooms' and those of doors, blocks and platforms are the same kind of file.
 - **One object asks everything**, the one at `0x00709D28`. It answers three questions: where does this **line** meet something, how far must this **ball** be moved out of what it touches, and **who is hit** by this shape.
 - **What asks**: 58 functions for a line, 18 and 21 for a ball, and 23, 4 and 1 for who is hit. Link, the enemies, the camera and what is thrown all go through these.
-- **What is left is 39,964 bytes in 58 functions, 7 stories**: all of the table below but C1 to C6 and C8. A line finds walls in the world now, which is what Link's start at his door and the camera wait for; after nine, things walk and fall; after eleven, hits land.
+- **What is left is 33,984 bytes in 54 functions, 6 stories**: all of the table below but C1 to C8. A line finds walls in the world now, which is what Link's start at his door and the camera wait for; after nine, things walk and fall; after eleven, hits land.
 - **Where Link can go into a wall, and how he looks flat on it, is one function of 80,724 bytes** (`0x001EA96C`) with 17 helpers of its own, 182,316 bytes in all. It isn't in these stories: docs/link.md, "Link's own frame", has it.
   It is asked at every step he stands or walks, not only when he is flat.
 
@@ -240,6 +240,26 @@ by itself, but has the rooms' lists, `stop` and `sAsked` in common with `Collisi
 
 **For the next stories**: C9's `0x005896AC` calls `shapesTouch(ball, shape, answer)`, the ball first, so the answer is the ball's own and is its push as it stands: direction times `m1C`. It wants the ball's +0x10 to be where the ball was. C10's eleven functions are called from `shapesTouch`, each at its `notPorted`; the order of the two and who is turned round is written there as `0x0042DD38` has it: for each, the first named is the one the function takes first. `0x0042D784` and `0x0042CBE4` take the point's place alone, the second a thickness too, 0 here.
 
+### A ball against a file
+
+`src/game/collision/ball.h`, compared but for what it says of others. `0x0042E4CC` asks a shape that stands still, `0x00433D60` one that can be turned and stretched; `0x0068156C` and `0x00681D10` try one face.
+
+- **Which faces**: a ball no larger than the file's radius (+0x38) asks the one cube its center is in at the end of its way, by `0x0042E990`. A larger one asks all the cubes the box round it reaches, by `0x0042EFB0`. The way isn't looked at: a face that is only in the lists of a cube it passed through isn't seen. So the mover cuts it into short steps.
+- **The faces gathered before** are asked instead when the question wants it (+0x28) and the ball lies in the ball they were gathered for, or they were gathered for several. The difference of the two radii is squared, so one larger than theirs can pass too.
+- **The shape's own way counts.** Where it has gone since its last step (+0x10 to +0x04) is put on the ball's start. So a platform that rises into someone who stands still pushes them as if they had fallen on it.
+- **Only from the front.** A ball whose way starts behind the face goes through it. (A line does not care: "A line against a file".)
+- **How deep**: its radius less its height over the plane. Touching exactly is not a touch. As deep as twice the radius and the length it is said to go (+0x24) together, or deeper, it is through and not pushed; or as deep as the smallest depth of any file, when that is more.
+- **Beside the face** it is pushed only as far as an edge or a corner reaches it, still along the face's normal. Of the three sides the two it is furthest past count. Which of an edge and a corner it is depends on the angle between those two. When the two lie along each other, to 2^-23, there is no push.
+- **Two ways to ask** (+0x29). With 1, `0x00681D10`: beside an edge or a corner it is pushed only if it is at least as high over the plane as it is out to the side, so at more than about 45 degrees the edge doesn't count. With 0, `0x0068156C`: always.
+- **Past a side by more than its radius** it may still have come through the face. Then the place where its way went through the plane is looked at instead.
+- **A quirk**: that place is worked out wrong. The face's corner is taken off the ball's start twice (`0x00681658` and `0x00681768`; `0x00681DFC` and `0x00681F04`), so it is right only when the face's plane goes through the file's own 0. Elsewhere the place comes out nearer the end of the way than it was, or further. The same ball at the same face, 0, 1, 2 and 8 from the file's 0, is pushed at 0 and not at the others (compared, made up). How often it shows in play is not checked: the steps are short.
+- **What isn't there is read**: when that place can't be worked out, as both heights it comes from are 0 or one of them does not compare, the sides after the first it is out of were never measured, and the original compares what the registers held. It is past one side by more than its radius then, so there is no push whatever they held, unless a number does not compare. Ours has 0 there.
+- **Which push counts**: every face that is met is told, in the order they are looked at, and each is tried against the ball as it was asked. The listener (+0x04) is given the direction, the place, how deep (+0x1C), the kind, whose it is and which part, and says whether it counts. The pushes of those that do go into a box from 0, 0, 0, so two in the same direction push once, the larger. Without a listener each counts.
+- **The answer** is whether one counted (+0x6D). That one was met (+0x6C) is remembered even when the listener refused all. That there are enough (+0x6F) is never set by a ball.
+- **A turned or stretched shape**: the ball stays a ball, its radius times 1 over the least stretch ("A shape from a file"). With a listener the push is the told direction times the told depth, both brought out of the file's space. Without one it is brought out with the matrix for directions (+0x84), as a line's is, and has the same fault: of a shape stretched by 2, a quarter as long as it should be.
+
+**What C9 takes from it**: `FileShape::ball`, slot +0x14, with a `BallQuery` and a box for the pushes, null when nobody wants them. The box isn't begun here: who asks sets it to 0. `0x005896AC` gives it a copy of its own question whose +0x1C is the ball's place less the question's own +0x30, as that is added here again. The movers write the length of the whole way to +0x24. After the listener the original reads the answer's direction and depth again, so one that changes them would change the push; `LineListener` can't. Whether any does was not looked at.
+
 ## Who is hit
 
 `0x004A8F40` (ported, docs/stages.md) asks the targets of chosen lists, each by its slot +0x10. `0x004A9640` asks them in every room, `0x004A9BDC` along a way, in steps.
@@ -290,7 +310,7 @@ In the order the game reaches them. The points are for size and difficulty toget
 | C4 | Which faces of a file are near a box | 4,872 | 1 | 4 | the same for what moves far in a step | as C3, with drawn boxes, thin, wide and outside the file | C3. **Ported** ("What is ported") |
 | C5 | A line against faces | 4,048 | 7 | 5 | the first wall between two points | drawn lines through the player's files as still and as turned shapes: where each ends, and at which face | C4. **Ported** ("What is ported") |
 | C6 | A line against everything | 5,832 | 10 | 7 | Link stands on the floor at his door, the camera isn't behind a wall, and what flies or looks finds what is in its way | `0x004A8030` on a made-up room with every kind of shape in it, then on the player's stages; the answer and the collider compared | C5. **Ported** ("What is ported") |
-| C7 | A ball against faces | 5,980 | 4 | 7 | Link and the enemies are kept out of walls and on the floor | drawn balls, at rest and moved, against the player's files; how far each is pushed out | C4; `0x00433ABC` of C5 |
+| C7 | A ball against faces | 5,980 | 4 | 7 | Link and the enemies are kept out of walls and on the floor | drawn balls, at rest and moved, against the player's files; how far each is pushed out | C4; `0x00433ABC` of C5. **Ported** ("What is ported") |
 | C8 | A ball against plain shapes | 5,696 | 7 | 6 | the same for pots, signs, people and blocks | each pair with drawn places, sizes and turns, touching, apart, one inside the other, numbers that do not compare | `0x0042BD5C`, `0x0042D8F4` and `0x004363B4` of C6. **Ported** ("What is ported") |
 | C9 | A ball moved through the world | 6,752 | 5 | 7 | **things walk, fall and slide along walls**: the step of everything that moves | `0x004A7620` and `0x004A9F98` on the player's stages with drawn moves, short and long, with and without a room; the place each ends at | C7, C8 |
 | C10 | The other pairs of plain shapes | 7,688 | 16 | 8 | swords, doors and areas that are no balls | as C8 | C8 |
@@ -300,8 +320,8 @@ In the order the game reaches them. The points are for size and difficulty toget
 | C14 | Corners that lie together joined | 2,636 | 4 | 4 | he goes round a corner without a gap | drawn sets of triangles, corners a little apart, the numbers at `0x00733E3C` compared | C13 |
 | **all** | | **77,800** | **111** | **83** | | | |
 
-- **C1 is done.** Part of it is not collision: what else the file says of an actor went with it. **So are C2 to C6 and C8. Next C7.**
-- **C10 can go beside C7 and C9.**
+- **C1 is done.** Part of it is not collision: what else the file says of an actor went with it. **So are C2 to C8. Next C9.**
+- **C10 can go beside C9.**
 - **C6 was W13's `0x004A8030` and `0x004A97F8` too.**
 - **Floats decide it.** Every one of these is long chains of multiplying and adding whose order shows in the last bit, and compares that tell a number from no number. A face touched or missed by one bit is a clip that works or doesn't.
 
@@ -333,6 +353,7 @@ In the order the game reaches them. The points are for size and difficulty toget
 | a line against everything; the squares about it; against one collider | `0x004A8030`, `0x004A97F8`, `0x00589A8C` | `CollisionMgr::line`, `gatherCells`, `Collider::line` |
 | a line against a plain shape: which, a ball, a capsule, a turned box; a place and a line, two lines, an answer turned round | `0x0042AFC4`, `0x0042D218`, `0x0042D464`, `0x0042BD5C`, `0x0042D8F4`, `0x0042DA98`, `0x004363B4` | `shape_line.cpp` |
 | two plain shapes, which function; a ball against a plane, a ball, a box, a capsule, a cylinder, a point | `0x0042DD38`, `0x0042AD18`, `0x0042B5DC`, `0x0042A260`, `0x0042B9C8`, `0x0042C2DC`, `0x0042D668` | `shape_pair.cpp` |
+| a ball against a shape from a file: one that stands still, one that can be turned and stretched; against one face, in each of the two ways | `0x0042E4CC`, `0x00433D60`, `0x0068156C`, `0x00681D10` | `ball.cpp`, `FileShape::ball`, `MovedFileShape::ball`, `FaceBall` |
 | what someone flat needs | `0x0043283C`, `0x001E8E70`, `0x00435920`, `0x00434E18` | `wall_shapes.cpp` |
 
 **A file that ends too soon** stops ours with the address of the instruction that would read past it (docs/fixes.md). The original reads on in the archive. The numbers of the kinds are not looked at here.
@@ -359,6 +380,8 @@ In the order the game reaches them. The points are for size and difficulty toget
 - `collision_line_world`: every kind of plain shape in a room of one of the player's stages, in its lists and squares, some off or the asker's own: what is told, of which collider, in which order, where the end lies; and the squares about lines from all sides.
 - `collision_line_water`, `collision_line_ice`: the player's collision files of two dungeons, still and turned, put in a room of each with plain shapes among them. Where the game itself puts them is not used: the places are drawn.
 - `collision_pairs`, `collision_pairs_boxes`, `collision_pairs_drawn` (`tests/differential/test_collision_pairs.py`): a ball and each kind, either first, with and without an answer: drawn sizes, turns, places and places before, one inside the other, in one place, just touching a step of a float at a time, sizes of 0 and below, numbers that do not compare; and the pairs that stop.
+- `collision_ball` (`tests/differential/test_collision_ball.py`): drawn balls at made-up files, still and moved, turned and stretched, with a shape that has moved itself: over a face, beside an edge, a corner, at rest, on their way, from behind. On one face, each compare a step of a float at a time, and each number of the question one that does not compare; faces with such numbers, and with sides along each other; one face further and further from the file's 0; the faces gathered; listeners. After each: every answer told, the box of the pushes, what is written of the question, and the shape.
+- `collision_ball_drawn`: more of the same, and files whose words lead out. `collision_ball_files_0` to `_3`: every collision file in the player's archives, still and as a moved one.
 
 ## Not checked
 

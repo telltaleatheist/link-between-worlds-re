@@ -9,6 +9,7 @@
 namespace albw {
 
 class FileShape;
+struct LineAnswer;
 
 struct FileFace {
     // The places in a face's 16 bytes of the numbers of its four directions.
@@ -29,6 +30,10 @@ struct FileFace {
 private:
     uint32_t normals;
 };
+
+// What a listener is told of a face met at `place` of the file's space, brought out of it; `push`: how far along its normal a ball is
+// pushed out, 0 for a line. Inlined in 0x0043033C, 0x0068156C and 0x00681D10; `at`: where they read the normal.
+LineAnswer answerFor(const FileShape& shape, const FileFace& face, const float place[3], float push, uint32_t at);
 
 }  // namespace albw
 

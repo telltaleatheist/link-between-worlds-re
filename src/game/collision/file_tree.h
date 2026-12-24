@@ -7,6 +7,7 @@
 namespace albw {
 
 class FileShape;
+struct BallQuery;
 struct LineQuery;
 struct ShapeTransform;
 
@@ -23,6 +24,7 @@ protected:
 // The question that is asked now, in the file's space (0x007307DC).
 struct FileQuestion {
     const LineQuery* line = nullptr;   // +0x00: a line's (line.h), while it is asked
+    const BallQuery* ball = nullptr;   // +0x04: a ball's (ball.h), while it is asked
     float place[3] = {};      // +0x08: a ball's
     float radius = 0.0f;      // +0x14
     float from[3] = {};       // +0x18: a line's start
@@ -31,7 +33,9 @@ struct FileQuestion {
     const ShapeTransform* transform = nullptr;   // +0x34: how the shape is turned and stretched out of the file's space; null: it isn't
     float depth = 0.0f;       // +0x38: the smallest depth of any file, brought into the file's space
     float way[3] = {};        // +0x48: from the start to the end
-    float m60 = 0.0f;         // +0x60: the largest number there is, as each question begins; nothing that was read of a line's asks it
+    float start[3] = {};      // +0x54: a ball's start
+    float m60 = 0.0f;         // +0x60: the largest number there is, as each question begins; nothing that was read of a line's or a ball's asks it
+    float length = 0.0f;      // +0x64: how far a ball goes, in the world
     uint32_t mask = 0;        // +0x68: a face whose kind's bit isn't in it isn't there
     uint8_t met = 0;          // +0x6C: a face was met, whatever its listener said of it
     uint8_t answered = 0;     // +0x6D: one was, and its listener took it
@@ -70,6 +74,15 @@ void visitCubePart(FileShape& shape, uint64_t cubes, uint32_t child, FaceVisitor
 // reaches no cube leaves it. It isn't emptied at the start: a face that is in it, or in another shape's, is left out. The faces gathered are
 // their asker's to begin and to end (0x0042E7F4).
 void visitBox(FileShape& shape, const float low[3], const float high[3], uint32_t mask, FaceVisitor& visitor);
+
+// Where a question for the faces gathered before reads what may not be there: the file's faces, a face, the next number of the list.
+struct GatheredReads {
+    uint32_t faces, kind, next;
+};
+
+// Inlined in 0x0042E4CC, 0x00431F44, 0x00433D60 and 0x00434558: the faces gathered before (the shape's `nearFaces`), in their order. That
+// there are enough isn't asked.
+void visitGathered(FileShape& shape, uint32_t mask, FaceVisitor& visitor, const GatheredReads& at);
 
 }  // namespace albw
 
