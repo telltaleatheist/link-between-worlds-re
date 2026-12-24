@@ -31,6 +31,8 @@ game runs under the emulator.
   file; `--check` and `--find HEXBYTES` on the command line), for tests that need real data. Its own tests build Yaz0 and SARC data themselves; the check
   of the whole dump reads the file named by `ALBW_DUMP` and is skipped without it. The archives mostly keep no file names, only hashes: an inner file is
   named by its index and hash.
+- `actormap_*` in `tests/differential/test_actormap.py`: how `tools/actor_map.py` reads calls, gives a function to a kind and fills
+  docs/enemies.md's tables (`tools/test_actor_map.py`), on made-up words.
 - `emuprobe_*` in `tests/differential/test_emuprobe.py`: how `tools/emu_probe.py` ends an emulator (`tools/test_emu_probe.py`): which
   process a PID file means, and the idle clock; and that it sends nothing to a scripting port another process holds. No
   emulator runs.

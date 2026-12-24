@@ -2,7 +2,8 @@
 
 An actor is anything the game places in the world: Link, enemies, people, pots, doors, and parts of the map. The game
 knows 640 kinds (ids 0 to 0x27F). This page covers what the start-up reads about them: their names, their profiles, and
-the model files it loads for them. What each kind does is the actor stories'.
+the model files it loads for them. What each kind does is the actor stories'. Which
+code belongs to which kind, and what the enemies share, is in docs/enemies.md.
 
 ## The actors' names
 

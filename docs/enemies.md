@@ -1,0 +1,453 @@
+# The enemies
+
+How the game's enemies are built, what they share, and an order to port them in. Every table here is made by
+`tools/actor_map.py --write` from the player's code.bin, his stage files and docs/port-inventory.tsv; the text between
+the tables is by hand, from reading the machine code. Sizes are bytes of the original's code. How actors are made,
+stepped and removed is in docs/actors.md and docs/stages.md; what they stand on, in docs/collision.md.
+
+In short: 98 makers make the 127 kinds that are enemies or built as one. All but one maker stand on one class; its own
+code and what that needs is about 90 KB, nearly all of it still to do. An ordinary enemy is 5 to 12 KB more and shares nothing with most
+others, so once the base is there many can be ported at once.
+
+<!-- actor_map: enemies -->
+| Of the enemies | Functions | Bytes | Matched upstream | Ported | Left | Labeled unknown |
+|---|---:|---:|---:|---:|---:|---:|
+| The base (stories B1 to B16) | 387 | 89,560 | 21,664 | 856 | 88,704 | 60,712 |
+| Shared by some enemies only | 483 | 109,552 | 34,656 | 976 | 108,576 | 20,368 |
+| One enemy maker's own | 3,765 | 923,488 | 272,520 | 7,000 | 916,488 | 279,816 |
+<!-- end -->
+
+Not in that table: Togegoma, a boss on another class; TainonFake, which one of the walls' makers makes; and the shots and
+blasts enemies fire (part 4).
+
+## How it was measured
+
+- **Kinds and makers.** Running the 1,230 static initializers gives each of the 640 kinds its maker: 551 makers.
+- **Classes.** Each maker is run in the emulator with only its constructors real. The class tables written to the new
+  object's first word, in order, are its classes from the bottom up, and the first `new` is its size. 69 constructors
+  stop early (3 of them enemies'), so for those the last class may be missing; the bases come first and are there.
+- **Calls.** Branches, addresses in literal pools, and the tables those name (class tables, states). A table is taken
+  to reach to the next address that code names, so one can be read too long. Calls through a pointer that is only worked
+  out while the game runs are not seen.
+- **Whose a function is.** *One maker's own*: only that maker leads to it. *Shared*: two or more do. *The game's*: the
+  program leads to it from its entry without any maker. *A base's*: it lies in the run of addresses that is that class's
+  own (`RUNS` in the tool). A base's method that one kind alone uses is counted with that kind.
+- **How sure.** The linker keeps a class's functions side by side, which nothing above uses, so it is a check: 7,555 of
+  the 9,933 functions given to one maker (85% of the bytes) have one of the same maker right beside them. The rest are
+  likely but rest on the calls alone. What nothing leads to is counted as unknown.
+
+<!-- actor_map: whole -->
+| Whose | Functions | Bytes | Matched upstream | Ported | Of it labeled enemies | Labeled unknown |
+|---|---:|---:|---:|---:|---:|---:|
+| The enemies' base class | 145 | 34,512 | 6,400 | 556 | 14,236 | 20,276 |
+| The enemies' reactions to being hit | 134 | 34,300 | 4,840 | 300 | 9,664 | 24,636 |
+| The class of every actor | 13 | 1,100 | 564 | 740 | 164 | 936 |
+| The class of everything placed in a room | 79 | 14,400 | 7,656 | 3,148 | 1,324 | 12,668 |
+| One maker's own | 9,933 | 2,321,384 | 833,744 | 74,256 | 872,308 | 1,015,192 |
+| Shared by two makers or more | 2,602 | 552,476 | 217,464 | 27,244 | 183,036 | 245,580 |
+| The game's: used without any actor too | 10,432 | 2,373,314 | 597,164 | 1,083,170 | 45,892 | 1,352,818 |
+| Static initializers of the kinds' files | 388 | 228,376 | 133,232 | 0 | 15,128 | 175,000 |
+| The other static initializers | 842 | 213,384 | 107,896 | 57,976 | 0 | 163,688 |
+| Reached by nothing found: unknown | 1,509 | 67,926 | 44,916 | 17,248 | 3,636 | 54,804 |
+| **All** | 26,077 | 5,841,172 | 1,953,876 | 1,264,638 | 1,145,388 | 3,065,598 |
+<!-- end -->
+
+The label "enemies" of docs/inventory.md is not the same set: part of it belongs to other actors, and much of the enemies'
+code is labeled unknown.
+
+`--kind NAME`, `--story B5` and `--function ADDRESS` list what a table only counts.
+
+## 1. The base
+
+| Class | Its table | Constructor | Object | Makers on it | Its own functions |
+|---|---|---|---:|---:|---|
+| Every actor | `0x006ED844` | `0x004ED00C` | 0x320 | 551 | `0x004ECDE8` to `0x004ED214` |
+| Everything placed in a room | `0x006C7D70` | `0x00150E40` | 0x40C | 535 | `0x0014D9D8` to `0x00151788` |
+| Enemy | `0x006EDB00` | `0x004FD464` | 0x8BC | 97 | `0x004F48F0` to `0x004FDDCC` |
+| Poes | `0x006CE9D0` | | 0x9C4 | 5 | in the family |
+| Jellyfish (the Bari) | `0x006D24AC` | | 0x940 | 5 | in the family |
+
+**Ported today:** actors made, set up, stepped, held and removed; their models loaded; the lists of collision; shadows;
+the state machine kinds use. **A stop today:** the enemy class (all but 556 bytes, mostly
+empty methods), its reactions, and the part of the placed actor that asks for the floor and the walls.
+
+The enemy's slots in its class table that matter:
+
+| Slot | What | The base's |
+|---|---|---|
+| +0x14 | set up | `0x004F500C` |
+| +0x18 | may it move this frame | `0x0014DDEC` |
+| +0x1C | its frame | the kind's own |
+| +0x20 | after its frame | `0x004F68AC` |
+| +0x34 | is it in view | `0x004FA0B8` |
+| +0x54 | how much a hit counts | `0x004F81E4` |
+
+Its fields, as far as seen (a story that ports them checks each):
+
+| Offset | What |
+|---|---|
+| +0x40C, +0x410 | its model and the model's animation |
+| +0x420, +0x428; +0x430, +0x434 | the shapes it hits with; the shapes it is hit on |
+| +0x438, +0x43C | what its sight touched; what hit it |
+| +0x3DC, +0x4FC | how fast it moves; how fast it turns |
+| +0x4DC | how it dies |
+| +0x508, +0x50A, +0x50C | life now, before, at most |
+| +0x510 | its reactions |
+| +0x59C, +0x5A0, +0x5A4 | flags |
+| +0x5A8, +0x650 | the models that are colored and shaken, and how many |
+| +0x656 to +0x770 | counters: now, limit, step |
+| +0x780 | what it may leave |
+| +0x7B4 to +0x7F8 | the last hit |
+| +0x8BC | where the kind's own part begins, usually with its state machine |
+
+A kind's frame calls the base in this order (read in Keese, `0x00128788`; not checked in every kind):
+
+1. `0x004F70A8`: life, what touched it, whether it may act.
+2. `0x004F8998`: if it was hit, which reaction starts.
+3. its own state's frame.
+4. its sounds.
+5. `0x004F48F0`: moved by its speed.
+6. `0x004F5588`: the floor and the walls.
+7. `0x004F5BD8`: its model.
+
+## 2. What they share
+
+<!-- actor_map: shared -->
+| Story | What | Functions | Bytes | Matched upstream | Ported | Makers whose own code calls it |
+|---|---|---:|---:|---:|---:|---:|
+| B1 | An enemy is made and set up | 31 | 8,408 | 1,232 | 12 | 97 |
+| B2 | Its sounds, asked for by name | 11 | 2,944 | 1,392 | 0 | 66 |
+| B3 | It moves, stands on ground and against walls | 9 | 4,076 | 2,284 | 0 | 95 |
+| B4 | It is drawn, and its frame ends | 13 | 6,144 | 740 | 0 | 97 |
+| B5 | What may hit it, and what is noted of a hit | 14 | 5,968 | 732 | 0 | 96 |
+| B6 | It sees Link | 7 | 1,548 | 1,204 | 0 | 21 |
+| B7 | Its frame begins: hit, held or dead | 14 | 5,924 | 440 | 0 | 94 |
+| B8 | Which reaction a hit gives, and which way | 11 | 5,208 | 892 | 0 | 32 |
+| B9 | It dies and leaves something | 20 | 3,912 | 1,268 | 0 | 10 |
+| B10 | The object of the reactions is made | 4 | 4,752 | 428 | 0 | 0 |
+| B11 | Knocked back | 38 | 6,928 | 2,096 | 0 | 82 |
+| B12 | Frozen, stunned, flattened and broken | 36 | 7,728 | 1,604 | 0 | 37 |
+| B13 | Falling and sinking | 7 | 4,128 | 112 | 0 | 0 |
+| B14 | Thrown up and coming back | 11 | 7,328 | 180 | 0 | 0 |
+| B15 | What the kinds ask of the base | 102 | 8,036 | 5,076 | 544 | 97 |
+| B16 | What the reactions share | 59 | 6,528 | 1,984 | 300 | 78 |
+|  | **Together** | 387 | 89,560 | 21,664 | 856 | 97 |
+<!-- end -->
+
+The bytes hold what each part needs from outside the class and isn't ported; a function is counted in the first story that
+needs it. "Makers whose own code calls it" leaves out those that only come to it through the base: a 0 means the base alone does.
+
+- **States.** A machine of named states, each with a function that starts it, one for its frames and one that ends it
+  (`0x0010BEC4` names one). It is ported (src/game/common/state_mgr.h).
+- **Seeing Link.** A shape in front of it touches him (`0x004F7A60`), then a line asks for a wall between. Only 21 makers call
+  it; most kinds ask where he is (`0x00520FC0`) instead, or as well.
+- **Walking.** `0x004A9F98`, ported, is called from 21 functions. The enemies' base comes to it through four of the placed
+  actor's (`0x0014EEC8`, `0x0014F5A8`, `0x0014FFEC`, `0x001503F4`), and few kinds call it themselves.
+- **Dying.** `0x004F9728` chooses the effect and the sound; what is left is drawn from a table of 26 (`0x0055C01C`). The things
+  left are actors of their own (part 4), so B9 ends at their makers.
+
+What a hit does to an enemy is a second machine, the same for all, with 33 states. The falls are one set of three with
+other settings.
+
+<!-- actor_map: reactions -->
+| State | Bytes of its own three | Starts, runs, ends |
+|---|---:|---|
+| None | 140 | `002ABD44`, `002AB3DC`, `002AB92C` |
+| SandPillarLiftUp | 1,020 | `002AF688`, `002AEB10`, `002AF644` |
+| Comeback | 960 | `002ACF44`, `002AB61C`, `002ACE74` |
+| AttackBack | 72 | `002ADF60`, `002AC3FC`, `002ADF54` |
+| Boyoyon | 72 | `002ACBAC`, `002AB2B4`, `002B05E4` |
+| HammerShockFreeze | 1,144 | `002AF894`, `002AEEB4`, `002AF84C` |
+| TornadoFreeze | 2,276 | `002AF168`, `002AD8FC`, `002AEDC0` |
+| BoomerangHookshotFreeze | 172 | `002B1710`, `002B0514`, `002B1704` |
+| SandRodFaint | 220 | `002AEA9C`, `002AD088`, `002AE9EC` |
+| ShadowLinkFaint | 104 | `002AF624`, `002AE550`, `002AF618` |
+| DalianFaint | 216 | `002AE1BC`, `002AC924`, `002AE0B0` |
+| Launch | 1,960 | `002AC514`, `002AAD94`, `002AC420` |
+| LaunchLava | 1,960 | `002AC514`, `002AAD94`, `002AC420` |
+| SinkingSand | 516 | `002AE460`, `002ACBC4`, `002AE14C` |
+| ZeroKnockBack | 232 | `002AF4DC`, `002ADDA0`, `002AEE8C` |
+| SmallKnockBack | 248 | `002AF59C`, `002ADF78`, `002AF570` |
+| KnockBack | 240 | `002AD8A0`, `002AC268`, `002AD730` |
+| BigKnockBack | 240 | `002AE9F8`, `002ACE08`, `002AE9B8` |
+| IceKnockBack | 120 | `002AEA54`, `002ACF20`, `002AE9E0` |
+| IceFreeze | 1,092 | `002AD758`, `002ABFDC`, `002AD6C0` |
+| HammerFlatDie | 172 | `002AF108`, `002B074C`, `002AED7C` |
+| Fall | 2,480 | `002AB978`, `002B20B0`, `002AB828` |
+| FallNoStruggle | 2,480 | `002AB978`, `002B20B0`, `002AB828` |
+| FallToWater | 2,480 | `002AB978`, `002B20B0`, `002AB828` |
+| FallToWaterNoStruggle | 2,480 | `002AB978`, `002B20B0`, `002AB828` |
+| FallToLava | 2,480 | `002AB978`, `002B20B0`, `002AB828` |
+| FallToLavaNoStruggle | 2,480 | `002AB978`, `002B20B0`, `002AB828` |
+| FallToSinkingSand | 2,480 | `002AB978`, `002B20B0`, `002AB828` |
+| FallToSinkingSandNoStruggle | 2,480 | `002AB978`, `002B20B0`, `002AB828` |
+| DrinkPurple | 248 | `002AE214`, `002AC998`, `002AE0BC` |
+| SpecialDieKnockBack | 116 | `002B0584`, `002AF63C`, `002B1638` |
+| IceBreak | 232 | `004FB274`, `002AB948`, `002ACEE4` |
+| HammerBreak | 1,016 | `002AE274`, `002ACA04`, `002AE0E8` |
+<!-- end -->
+
+Beyond the base, some makers share a second layer (makers are joined when five or fewer share 2,000 bytes or more):
+
+<!-- actor_map: families -->
+| Family | Makers | Functions shared | Bytes shared | Matched upstream | Ported | Bytes with their own |
+|---|---:|---:|---:|---:|---:|---:|
+| IronSoldier and 1 more, IronSoldierSilver | 2 | 52 | 16,764 | 3,284 | 20 | 17,244 |
+| ObjJavelin, ShooterArrow and 3 more, SoldierGreen and 9 more | 3 | 49 | 12,116 | 2,620 | 248 | 43,060 |
+| Bari, Biri, Gigabari, Katabari, Katabiri | 5 | 38 | 11,720 | 4,560 | 44 | 12,640 |
+| ForestPoe, Ghini, GraveyardPoe, Hyu, LightGhini | 5 | 38 | 11,584 | 1,944 | 24 | 12,484 |
+| Hinox, IceHinox | 2 | 34 | 9,432 | 2,844 | 52 | 9,792 |
+| MediumGanon, ObjMediumGanonBall | 2 | 32 | 8,800 | 1,376 | 124 | 91,868 |
+| Stalfos, StalfosBone | 2 | 33 | 6,892 | 2,480 | 20 | 13,888 |
+| Ku, Zora | 2 | 30 | 6,836 | 2,128 | 76 | 7,188 |
+| BubbleRope, Rope | 2 | 24 | 5,540 | 1,564 | 56 | 5,892 |
+| WizrobeFire, WizrobeIce | 2 | 25 | 4,732 | 2,044 | 80 | 5,084 |
+| HockBock, HockBockBullet | 2 | 35 | 4,684 | 2,680 | 32 | 17,492 |
+| Geeze, Gooze | 2 | 15 | 4,512 | 1,628 | 16 | 4,872 |
+| Goo, Peace | 2 | 15 | 3,984 | 1,692 | 48 | 4,336 |
+| LikeLike, RupeeLike | 2 | 20 | 2,192 | 1,316 | 28 | 18,884 |
+<!-- end -->
+
+What is left over is shared by looser groups. The largest is the bosses': dying in blasts and flashing, about 6 KB at
+`0x0036B668` to `0x0036CC94` and `0x001206B8` to `0x00120E50`, for 11 makers.
+
+## 3. Every enemy
+
+"Else it calls" is what its own and its family's code calls directly that is neither ported, nor in the base, nor
+another kind's: the first ring only. A very high number means a part of the game nobody has begun. No number of states
+means its machine is not made in its constructor. "Rooms" counts the stage files that place it; none means
+another actor or an event makes it. A kind on the base that isn't called Enemy has its whole name.
+
+<!-- actor_map: kinds -->
+| Kinds (Enemy...) | Maker | Object | States | Functions | Bytes | Matched | Ported | Shared in its family | Else it calls, not ported | Rooms | Story |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Amos, Gimos, IceGimos, FireGimos | `0060AF90` | 0x960 |  | 44 | 10,868 | 2,800 | 172 |  | 292 | 17 | K10 |
+| Bari | `0060AFB8` | 0x940 | 11 | 3 | 184 | 184 | 0 | 11,720 | 244 | 3 |  |
+| Bee | `0060A67C` | 0x9D4 | 14 | 58 | 16,792 | 3,932 | 136 |  | 752 |  |  |
+| BigIceGimos | `006074D8` | 0x948 |  | 41 | 7,524 | 3,296 | 88 |  | 116 | 5 |  |
+| Biri | `0060AFF8` | 0x940 | 11 | 3 | 184 | 184 | 0 | 11,720 | 244 |  |  |
+| BlackShueyes | `00608214` | 0xCA0 | 21 | 122 | 34,092 | 6,756 | 164 |  | 3,828 | 1 |  |
+| BombZako | `00604760` | 0x928 | 5 | 20 | 5,684 | 2,312 | 0 |  | 388 | 4 |  |
+| Bubble | `00603028` | 0x934 | 8 | 35 | 7,008 | 3,068 | 40 |  | 48 | 2 |  |
+| BubbleRope | `00606810` | 0xA30 | 8 | 3 | 176 | 176 | 0 | 5,540 | 2,496 | 7 | K1 |
+| BuzzBlob | `0060478C` | 0x914 | 9 | 30 | 8,368 | 3,676 | 0 |  | 664 | 26 | K4 |
+| Clione | `00603054` | 0x930 | 9 | 27 | 6,112 | 1,740 | 36 |  | 712 | 1 |  |
+| Coppi | `00602770` | 0x90C |  | 15 | 4,656 | 1,552 | 60 |  | 200 | 3 |  |
+| Creepee, IceCreepee | `006038C4` | 0x908 | 9 | 28 | 7,056 | 1,760 | 20 |  | 820 | 11 |  |
+| Crowly, Kyune | `0060307C` | 0x924 | 6 | 20 | 6,440 | 1,648 | 16 |  | 156 | 21 | K5 |
+| DeadRock | `006047B8` | 0x9A4 | 12 | 37 | 7,728 | 3,844 | 0 |  | 64 | 3 |  |
+| DegTail, DegTail2 | `006038F0` | 0x1240 | 7 | 41 | 17,620 | 2,208 | 96 |  | 2,820 | 4 |  |
+| DeguRock | `006047E4` | 0xDB4 | 46 | 200 | 45,784 | 10,472 | 128 |  | 4,816 | 1 |  |
+| Deviland | `00604810` | 0x998 | 14 | 55 | 8,660 | 3,632 | 48 |  | 3,240 | 3 |  |
+| Eyegore, BlueEyegore, RedEyegore | `00603918` | 0x9CC | 7 | 31 | 6,868 | 3,024 | 24 |  | 1,004 | 7 |  |
+| FallMaster | `00606848` | 0x98C | 11 | 47 | 11,272 | 2,888 | 164 |  | 808 | 3 |  |
+| ForestPoe | `00605888` | 0x9C4 | 13 | 3 | 180 | 180 | 0 | 11,584 | 504 | 1 | K3 |
+| Funguin | `00603944` | 0x900 | 10 | 34 | 5,616 | 2,928 | 40 |  | 620 | 3 |  |
+| Gapura | `006030A8` | 0xA4C | 11 | 32 | 7,720 | 2,640 | 16 |  | 2,192 | 9 |  |
+| Geeze | `0060279C` | 0xA0C |  | 3 | 180 | 180 | 0 | 4,512 | 2,248 | 3 | K2 |
+| Ghini | `006027D8` | 0x9C4 | 13 | 3 | 180 | 180 | 0 | 11,584 | 504 | 3 | K3 |
+| Gibdo | `00602814` | 0x95C | 10 | 34 | 7,396 | 2,472 | 124 |  | 596 | 6 |  |
+| Gigabari | `0060483C` | 0x940 | 11 | 3 | 184 | 184 | 0 | 11,720 | 244 | 3 |  |
+| Giibo | `00602840` | 0x914 |  | 24 | 6,632 | 2,656 | 4 |  | 408 | 2 |  |
+| Goo | `0060A6A8` | 0x910 |  | 3 | 176 | 176 | 0 | 3,984 | 20 | 5 |  |
+| Gooze | `0060286C` | 0xA0C |  | 3 | 180 | 180 | 0 | 4,512 | 2,248 | 4 | K2 |
+| GraveyardPoe | `0060823C` | 0x9C4 | 13 | 3 | 180 | 180 | 0 | 11,584 | 504 | 3 | K3 |
+| GueldMan | `0060487C` | 0x9C4 | 10 | 37 | 8,180 | 3,884 | 68 |  | 2,468 | 1 |  |
+| HagureBoss | `00606874` | 0xC08 | 19 | 77 | 28,848 | 5,240 | 4 |  | 3,520 | 1 |  |
+| HagureHead | `006068A0` | 0x910 |  | 12 | 3,936 | 944 | 0 |  | 276 |  |  |
+| HagureShield | `00608278` | 0x940 |  | 8 | 1,984 | 572 | 0 |  | 92 |  |  |
+| Hinox | `006028A8` | 0xA5C | 12 | 3 | 180 | 180 | 0 | 9,432 | 3,592 | 4 |  |
+| HinoxCharge | `00607504` | 0xA80 | 10 | 30 | 6,208 | 2,088 | 76 |  | 2,096 | 1 |  |
+| HipLoop | `0060396C` | 0x954 | 6 | 31 | 7,552 | 2,536 | 36 |  | 1,420 | 4 |  |
+| HockBock | `006048A8` | 0xB50 | 13 | 39 | 10,444 | 2,384 | 52 | 4,684 | 2,760 | 1 |  |
+| HockBockBullet | `006090B4` | 0x92C | 3 | 7 | 2,364 | 824 | 0 | 4,684 | 2,760 |  |  |
+| Hover | `006028E4` | 0x8F0 |  | 8 | 2,828 | 1,060 | 0 |  | 0 | 1 |  |
+| Hyu | `0060A6E0` | 0x9C4 | 13 | 3 | 180 | 180 | 0 | 11,584 | 504 | 4 | K3 |
+| IceBubble | `006058C4` | 0x940 | 7 | 32 | 7,180 | 3,168 | 16 |  | 36 | 1 |  |
+| IceHinox | `006048D0` | 0xA5C | 12 | 3 | 180 | 180 | 0 | 9,432 | 3,592 | 3 |  |
+| IronBall | `0060490C` | 0x908 |  | 16 | 4,084 | 2,320 | 52 |  | 2,616 | 3 | K13 |
+| IronSoldier, IronSoldierFire | `0060752C` | 0xB5C | 11 | 3 | 240 | 240 | 0 | 16,764 | 1,092 | 4 |  |
+| IronSoldierSilver | `00609F38` | 0xB5C | 11 | 3 | 240 | 240 | 0 | 16,764 | 1,092 | 1 |  |
+| JellyGiibo | `006068C8` | 0x920 |  | 24 | 6,000 | 2,848 | 36 |  | 272 |  |  |
+| JewelRock | `006058EC` | 0xC9C | 21 | 114 | 27,796 | 8,204 | 64 |  | 5,904 | 1 |  |
+| Katabari | `00604938` | 0x940 | 11 | 3 | 184 | 184 | 0 | 11,720 | 244 | 5 |  |
+| Katabiri | `00604978` | 0x940 | 11 | 3 | 184 | 184 | 0 | 11,720 | 244 |  |  |
+| Keese, Chasupa | `0060290C` | 0x92C | 9 | 31 | 7,652 | 2,020 | 16 |  | 388 | 14 | K16 |
+| KnuckleMaster | `00608A98` | 0xBAC | 11 | 50 | 22,288 | 2,412 | 328 |  | 3,672 | 1 |  |
+| Kodongo | `00603998` | 0x970 | 9 | 39 | 9,124 | 2,968 | 20 |  | 952 | 4 |  |
+| Ku | `0060A470` | 0xAA0 | 10 | 3 | 176 | 176 | 0 | 6,836 | 276 | 6 | K9 |
+| KuChase | `006039C0` | 0x948 | 9 | 31 | 7,224 | 3,508 | 72 |  | 20 | 1 |  |
+| KuLand | `006030D4` | 0x940 | 6 | 22 | 5,232 | 1,684 | 16 |  | 20 | 1 |  |
+| Kyameron | `006049B8` | 0x900 |  | 19 | 4,180 | 1,760 | 20 |  | 0 |  |  |
+| Leever | `006030FC` | 0x9A8 | 8 | 32 | 5,756 | 2,808 | 128 |  | 2,516 | 2 |  |
+| LightGhini | `006068F0` | 0x9C4 | 13 | 3 | 180 | 180 | 0 | 11,584 | 504 | 4 | K3 |
+| LikeLike | `006049E0` | 0x918 | 12 | 42 | 7,428 | 4,892 | 108 | 2,192 | 464 | 2 |  |
+| Lynel | `00602938` | 0x980 | 8 | 32 | 9,284 | 1,708 | 16 |  | 764 | 4 |  |
+| Medium | `00603128` | 0xFC8 |  | 145 | 39,252 | 7,504 | 340 |  | 86,728 | 2 | K15 |
+| MediumGanon | `00607568` | 0x1270 | 35 | 200 | 79,280 | 12,008 | 436 | 8,800 | 87,980 | 1 |  |
+| Moldworm, FireMoldworm | `00604A0C` | 0x1380 | 6 | 31 | 11,284 | 3,804 | 32 |  | 336 | 2 |  |
+| Nuranuru | `00604A34` | 0x930 | 5 | 21 | 4,296 | 1,388 | 44 |  | 152 | 2 |  |
+| Octorok, Slarok | `006039EC` | 0x968 | 10 | 34 | 6,532 | 2,724 | 48 |  | 660 | 11 | K8 |
+| Omugai | `00603154` | 0x924 | 13 | 49 | 8,120 | 4,044 | 168 |  | 1,340 | 2 |  |
+| Pamet | `00602960` | 0x914 | 7 | 26 | 4,676 | 1,752 | 84 |  | 524 | 2 |  |
+| Pawn | `0060B038` | 0x8F4 |  | 18 | 4,356 | 1,244 | 100 |  | 160 | 4 |  |
+| Peace | `0060298C` | 0x910 |  | 3 | 176 | 176 | 0 | 3,984 | 20 | 6 |  |
+| Popo, RedPopo | `0060B064` | 0x914 | 7 | 26 | 4,996 | 2,976 | 144 |  | 404 | 9 | K12 |
+| Ropa | `0060B090` | 0x934 |  | 13 | 4,504 | 524 | 16 |  | 648 | 7 |  |
+| Rope | `0060B0BC` | 0xA30 | 8 | 3 | 176 | 176 | 0 | 5,540 | 2,496 | 7 | K1 |
+| RupeeLike | `00605918` | 0x930 | 13 | 47 | 9,264 | 4,912 | 164 | 2,192 | 464 | 7 |  |
+| Salamander | `0060692C` | 0x98C | 11 | 44 | 10,468 | 3,564 | 4 |  | 432 | 1 |  |
+| SandBoss | `00604A5C` | 0xB04 |  | 86 | 16,376 | 5,156 | 132 |  | 3,456 | 1 |  |
+| SandBossChild | `00608AC4` | 0x96C |  | 20 | 5,020 | 1,120 | 32 |  | 424 |  |  |
+| ShadowLink | `00606958` | 0x14EC |  | 793 | 162,124 | 54,388 | 1,748 |  | 11,068 | 5 |  |
+| ShooterArrow, ShooterSpear, MoriblinShooterSpear, ShooterGreat | `00603A18` | 0x9E4 |  | 57 | 14,784 | 3,964 | 256 | 12,116 | 5,488 | 23 | K6 |
+| SoldierBomb | `00607594` | 0xA30 | 6 | 21 | 5,708 | 1,468 | 164 |  | 2,604 | 3 | K7 |
+| SoldierGreen, SoldierBlue, SoldierDagger, SoldierGreenSpear, SoldierRedSpear, MoriblinSword, MoriblinSpear, TarosBlue, TarosRed, SoldierGreat | `00603A44` | 0xA38 |  | 40 | 13,636 | 3,300 | 0 | 12,116 | 5,488 | 42 | K6 |
+| Stal | `0060B0F4` | 0x8F4 | 5 | 21 | 3,060 | 1,580 | 64 |  | 340 | 8 |  |
+| Stalfos | `00603A70` | 0x94C | 13 | 11 | 4,284 | 744 | 72 | 6,892 | 524 | 6 | K14 |
+| StalfosBone | `006075BC` | 0x914 | 3 | 10 | 2,712 | 1,220 | 16 | 6,892 | 524 |  | K14 |
+| Tail, UraTail | `0060B120` | 0xA8C |  | 23 | 5,380 | 1,780 | 60 |  | 136 | 6 |  |
+| Tainon | `00603180` | 0x914 | 5 | 24 | 5,496 | 2,364 | 112 |  | 168 | 2 |  |
+| Tektight | `00604A88` | 0x93C | 5 | 22 | 6,004 | 1,896 | 20 |  | 200 | 9 | K11 |
+| Tendol | `006031BC` | 0x914 | 7 | 23 | 5,440 | 1,360 | 20 |  | 248 | 2 |  |
+| Togegoma | `00604AB4` | 0x758 | 18 | 84 | 24,612 | 6,904 | 140 |  | 3,464 | 1 |  |
+| WirtBody, UraWirtBody | `00604AE0` | 0xD0C | 21 | 69 | 19,432 | 3,996 | 32 |  | 3,644 | 2 |  |
+| WirtShield, UraWirtShield | `00606984` | 0x960 | 12 | 41 | 9,756 | 2,184 | 80 |  | 1,092 |  |  |
+| WizrobeFire | `006075E8` | 0x910 | 7 | 3 | 176 | 176 | 0 | 4,732 | 468 | 3 |  |
+| WizrobeIce | `006069AC` | 0x910 | 7 | 3 | 176 | 176 | 0 | 4,732 | 468 | 3 |  |
+| Zazakku, ZazakkuRed | `00603A9C` | 0xA20 | 11 | 41 | 10,376 | 2,804 | 104 |  | 896 | 3 |  |
+| Zora | `0060B14C` | 0xAA0 | 10 | 3 | 176 | 176 | 0 | 6,836 | 276 | 6 | K9 |
+| MiniGameRSCrowly | `00607790` | 0x8F8 |  | 13 | 3,564 | 1,460 | 0 |  | 140 |  |  |
+| MiniGameRSPeace | `00606B18` | 0x8F8 |  | 16 | 3,412 | 1,728 | 4 |  | 276 |  |  |
+<!-- end -->
+
+## 4. The other actors
+
+By group; a kind is in the first group its class or its name fits (`GROUPS` in the tool), so a few may sit in the wrong one.
+
+<!-- actor_map: others -->
+| Group | Kinds | Makers | Own functions | Own bytes | Matched upstream | Ported | Shared only inside the group | Makers in no stage file |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Link | 1 | 1 | 345 | 78,472 | 27,284 | 57,456 | 0 | 1 |
+| People | 108 | 106 | 1,925 | 378,852 | 236,348 | 2,024 | 114,188 | 5 |
+| Doors | 19 | 19 | 125 | 33,380 | 10,660 | 24 | 19,228 | 0 |
+| Pots, grass, rocks and trees laid out by the block | 39 | 23 | 201 | 66,320 | 13,956 | 700 | 22,772 | 5 |
+| Things Link picks up (rupees, hearts, fairies, parts) | 16 | 14 | 213 | 44,400 | 14,484 | 432 | 18,932 | 2 |
+| Things Link lifts or pushes | 28 | 19 | 298 | 68,608 | 25,016 | 428 | 46,776 | 8 |
+| Pictures on walls | 12 | 6 | 109 | 26,024 | 6,612 | 412 | 0 | 0 |
+| Shots, blasts and Link's tools | 45 | 42 | 640 | 190,612 | 40,232 | 1,200 | 10,144 | 36 |
+| Switches and candles | 24 | 24 | 222 | 50,348 | 19,140 | 220 | 7,464 | 1 |
+| Floors and walls that move or break | 44 | 42 | 343 | 81,388 | 29,148 | 252 | 21,816 | 4 |
+| Fields, houses and dungeons themselves | 9 | 9 | 56 | 14,000 | 4,220 | 80 | 6,868 | 0 |
+| Places that ask or tell (exits, talks, checks) | 37 | 35 | 296 | 43,824 | 21,936 | 1,760 | 9,548 | 2 |
+| Marks no one sees (cameras, events, sounds) | 33 | 33 | 275 | 48,532 | 18,744 | 492 | 3,328 | 2 |
+| Minigames | 2 | 2 | 36 | 9,868 | 1,880 | 16 | 200 | 1 |
+| Other things that stand in a room | 57 | 50 | 479 | 117,520 | 43,956 | 1,032 | 29,640 | 2 |
+| Other things | 39 | 28 | 521 | 121,136 | 40,704 | 588 | 8,544 | 5 |
+| Enemies | 126 | 97 | 3,765 | 923,488 | 272,520 | 7,000 | 110,996 | 13 |
+<!-- end -->
+
+An enemy needs a few of them: a shooter its shots, B9 the things Link picks up, and all of them Link's weapons to be hit by.
+
+## 5. What the first rooms need
+
+The way from Link's house to the end of the Eastern Palace. "On a flag" means the entry names a flag of the save, so
+whether it is there depends on the story; which flag, and when it is set, is not checked.
+
+<!-- actor_map: rooms -->
+| Where | Stage file | Enemies placed | Kinds | Makers first met here | Own bytes of those not ported |
+|---|---|---|---:|---:|---:|
+| Link's house | IndoorLight1 | none | 12 | 11 | 52,212 |
+| before his house | FieldLight27 | SoldierGreen 2 (all on a flag), SoldierBlue 2 (all on a flag), SoldierDagger 2 (all on a flag) | 28 | 19 | 86,160 |
+| before the smithy | FieldLight21 | none | 17 | 5 | 42,500 |
+| the smithy | IndoorLight19 | none | 11 | 6 | 9,396 |
+| round the castle | FieldLight18 | BuzzBlob 5 (all on a flag), Crowly 2 (all on a flag), SoldierGreen 3 (all on a flag), SoldierBlue 4 (all on a flag), SoldierDagger 2 (all on a flag), SoldierGreenSpear 2 (all on a flag), ShooterArrow 2 (all on a flag), ShooterSpear 3 (all on a flag), SoldierBomb 3 (all on a flag) | 43 | 17 | 65,308 |
+| before the Sanctuary | FieldLight11 | BuzzBlob 8 (all on a flag), SoldierBlue 1 (all on a flag), SoldierGreenSpear 2 (all on a flag) | 22 | 4 | 21,660 |
+| the Sanctuary | IndoorLight11 | none | 13 | 3 | 3,832 |
+| under the Sanctuary | CaveLight18 | Rope 7, Gooze 6, GraveyardPoe 3 | 21 | 16 | 37,252 |
+| Kakariko | FieldLight16 | none | 38 | 15 | 36,132 |
+| the bridge east of his house | FieldLight28 | BuzzBlob 3 (all on a flag), SoldierGreen 2 (all on a flag), SoldierBlue 2 (all on a flag), SoldierDagger 1 (all on a flag), Zora 1 (all on a flag), Octorok 4 (all on a flag) | 19 | 3 | 8,704 |
+| before the Eastern Palace | FieldLight20 | Amos 15, Tektight 5 (2 on a flag), Octorok 4 (all on a flag) | 34 | 8 | 29,140 |
+| Eastern Palace, first floor | DungeonEast1 | Amos 8, IronBall 5, Popo 10 | 29 | 12 | 32,104 |
+| second floor | DungeonEast2 | Amos 6, IronBall 19, Stalfos 3, Popo 4 | 30 | 5 | 12,036 |
+| its boss | DungeonEast3 | Medium 1 | 22 | 5 | 58,700 |
+<!-- end -->
+
+No enemy stands in the first rooms unless a flag says so. The first that always do are the snakes, slimes and ghosts under the Sanctuary.
+
+What the rooms before that need, each kind once (kinds of one maker show the same bytes):
+
+<!-- actor_map: firstkinds -->
+| Where | Kinds first met there, with their makers' own bytes |
+|---|---|
+| Link's house | ObjRentalItem 40, MojRentalHouse 2,124, MojRupeePaint 2,948, MassPotLight 5,908, AreaChangeScene 3,056, AreaSwitchCube 404, AreaEventTalk 40, NpcShopManRental 17,848, NpcWoodGirl 8,528, NpcBirdLift 10,680, NpcAttention1 636, NpcAttention2 636 |
+| before his house | ObjLittleBird 7,204, ObjKinSta 13,648, ObjScarecrow 5,952, MojDoorHouse 828, MojSignboard 7,204, MojTelephone 6,036, MassGrass 2,848, MassLawnLight 808, MassHammerStopLight 3,296, MapField 44, AreaLoad 992, AreaEventTalkTutorial 2,704, AreaFixedAngleCamera 456, AreaFirstSave 3,220, NpcShadowLink 7,808, NpcSahasrahla 9,560, NpcBlacksmithWife 584, EnemySoldierGreen 13,636, EnemySoldierBlue 13,636, EnemySoldierDagger 13,636, TagDummy 324 |
+| before the smithy | MojTileTornado 5,128, MassRockL 10,316, MassTreeStump 6,564, NpcMaple 11,284, NpcHintGhost 9,208 |
+| the smithy | ObjGtEvSwordA 728, TagItemEvent 1,440, MapFixed 228, NpcBlacksmith 580, NpcCommander 6,036, NpcDwarf 384 |
+| round the castle | TagDisableWallIn 188, MojHeartPiece 2,784, MojDoorHyrule 1,032, MojDoorHyruleSmall 1,860, MojDoorHyruleGate 692, MojTreasureBoxS 604, MojBarrier 4,560, MojSoliderPaint 3,396, AreaDropKinStaTree 796, AreaSimpleTalk 816, AreaBellReject 332, NpcSoldier 6,992, NpcInpa 5,956, EnemyBuzzBlob 8,368, EnemyCrowly 6,440, EnemyShooterArrow 14,784, EnemyShooterSpear 14,784, EnemySoldierBomb 5,708 |
+| before the Sanctuary | MojDoorChurch 836, MassShrubLight 8,100, NpcDanpei 6,796, NpcPriestGirl 5,928 |
+| the Sanctuary | MojDoorChurchS 708, MojHyruleSoliderPaint 2,704, NpcPriest 420 |
+| under the Sanctuary | TagCameraFocus 4,100, TagLightFocus 448, MojDoorKey 2,760, MojDoorHolocaust 8,564, MojDoorSwitch 556, MojSwitchCandle 4,568, MojSignboardStone 1,924, MojSwitchPull 4,252, MassRupee 6,012, MapDungeon 3,448, AreaChangeClip 1,236, EnemyRope 176, EnemyGooze 180, EnemyGraveyardPoe 180, TagHolocaustChecker 44, TagActivateChecker 40 |
+<!-- end -->
+
+## 6. The order
+
+B stories are the base, K stories the kinds, in the order a player meets them. Bytes are what is not ported yet; a K
+story's are its own and its family's, without "else it calls" (part 3). Files are in `src/game/enemies/`, those that
+begin with actor/ in `src/game/`.
+
+<!-- actor_map: stories -->
+| Story | What | Bytes left | Functions | Matched upstream | Its files | Tests | Waits for | For |
+|---|---|---:|---:|---:|---|---|---|---|
+| B1 | An enemy is made and set up | 8,396 | 30 | 1,220 | enemy.h, enemy.cpp | made and set up: every byte of the 0x8BC |  | Opus |
+| B2 | Its sounds, asked for by name | 2,944 | 11 | 1,392 | actor/placed_sound.cpp | which sound, where and how loud, on a sound system that notes it |  | Sonnet |
+| B3 | It moves, stands on ground and against walls | 4,076 | 9 | 2,284 | enemy_move.cpp, actor/placed_move.cpp | steps over real collision files | B1 | Opus |
+| B4 | It is drawn, and its frame ends | 6,144 | 13 | 740 | enemy_draw.cpp | colors, shaking and sizes of the model, frame by frame | B1 | Opus |
+| B5 | What may hit it, and what is noted of a hit | 5,968 | 14 | 732 | enemy_hit.cpp | every weapon against every resistance | B1, B2 | Opus |
+| B6 | It sees Link | 1,548 | 7 | 1,204 | enemy_sight.cpp | Link in and out of its sight, with and without a wall | B1 | Opus |
+| B7 | Its frame begins: hit, held or dead | 5,924 | 14 | 440 | enemy_frame.cpp | life, timers and flags after each kind of hit | B5 | Opus |
+| B8 | Which reaction a hit gives, and which way | 5,208 | 11 | 892 | enemy_react.cpp | every weapon and way of being hit | B1 | Opus |
+| B9 | It dies and leaves something | 3,912 | 20 | 1,268 | enemy_die.cpp | what it leaves for each table and each random number | B2 | Sonnet |
+| B10 | The object of the reactions is made | 4,752 | 4 | 428 | reactions.h, reactions.cpp | its bytes and its 33 states' names and functions | B1 | Opus |
+| B11 | Knocked back | 6,928 | 38 | 2,096 | reactions_blow.cpp | each function against the original's on made-up enemies | B10 | Opus |
+| B12 | Frozen, stunned, flattened and broken | 7,728 | 36 | 1,604 | reactions_held.cpp | each function against the original's on made-up enemies | B10 | Sonnet |
+| B13 | Falling and sinking | 4,128 | 7 | 112 | reactions_fall.cpp | holes, water, lava and sand from real rooms | B10 | Opus |
+| B14 | Thrown up and coming back | 7,328 | 11 | 180 | reactions_thrown.cpp | each function against the original's on made-up enemies | B10 | Opus |
+| B15 | What the kinds ask of the base | 7,492 | 76 | 4,532 | enemy_ask.cpp | each function against the original's on made-up enemies | B1 | Sonnet |
+| B16 | What the reactions share | 6,228 | 50 | 1,684 | reactions_shared.cpp | each function against the original's on made-up enemies | B10 | Sonnet |
+| K1 | The snakes under the Sanctuary | 5,836 | 27 | 1,860 | rope | its states one by one, then a whole life in a room | B1, B3, B4, B7 | Opus |
+| K2 | The slimes under the Sanctuary | 4,856 | 20 | 1,972 | gooze | its states one by one, then a whole life in a room | as K1 | Opus |
+| K3 | The ghosts under the Sanctuary, with the other four (two stories) | 12,460 | 50 | 2,820 | poe | its states one by one, then a whole life in a room | as K1 | Opus |
+| K4 | Buzz Blob | 8,368 | 30 | 3,676 | buzz_blob | its states one by one, then a whole life in a room | as K1, B8 | Opus |
+| K5 | Crows | 6,424 | 19 | 1,632 | crow | its states one by one, then a whole life in a room | as K1 | Sonnet |
+| K6 | Soldiers, their shooters and the javelin (six stories) | 42,544 | 140 | 9,864 | soldier, soldier_*, shooter, javelin | its states one by one, then a whole life in a room | as K1, B6 | Opus |
+| K7 | Soldiers with bombs | 5,544 | 18 | 1,304 | soldier_bomb | its states one by one, then a whole life in a room | as K1, B6 | Opus |
+| K8 | Octoroks | 6,484 | 30 | 2,676 | octorok | its states one by one, then a whole life in a room | as K1 | Sonnet |
+| K9 | Zoras and Ku | 7,112 | 33 | 2,404 | zora | its states one by one, then a whole life in a room | as K1 | Opus |
+| K10 | Armos statues (two stories) | 10,696 | 37 | 2,628 | armos | its states one by one, then a whole life in a room | as K1 | Opus |
+| K11 | Tektites | 5,984 | 20 | 1,876 | tektite | its states one by one, then a whole life in a room | as K1 | Sonnet |
+| K12 | Popos | 4,852 | 21 | 2,832 | popo | its states one by one, then a whole life in a room | as K1 | Sonnet |
+| K13 | Iron balls | 4,032 | 12 | 2,268 | iron_ball | its states one by one, then a whole life in a room | B1, B3, B4 | Sonnet |
+| K14 | Stalfos and its bone (two stories) | 13,780 | 48 | 4,336 | stalfos | its states one by one, then a whole life in a room | as K1 | Opus |
+| K15 | The first dungeon's boss (six stories) | 38,912 | 127 | 7,164 | medium | its states one by one, then a whole life in a room | all of B | Opus |
+| K16 | Keese | 7,636 | 30 | 2,004 | keese | its states one by one, then a whole life in a room | as K1 | Sonnet |
+<!-- end -->
+
+- **Side by side.** B1 goes first, alone: it writes the class. B2 can run beside it. After B1, the others touch no file in
+  common: B3, B4, B6, B8, B10 and B15 at once; B5 when B2 is in, then B7; B9 when B2 is in; B11 to B14 and B16 when B10 is in.
+- **Kinds need not wait for all of it.** A base function not there yet is a stop, so a kind's states can be ported and compared
+  from B1 on. "Waits for" is what it takes to see it move in a room.
+- **What every kind touches.** Its row in `src/game/actor/actor_profile.cpp` and in `tests/objects/life_run.py`
+  (`PORTED_MAKERS`). One line each, but in the same place for everyone: B1 should leave a list there with a line per kind.
+- **For Sonnet** are the stories of many small functions or of one plain machine with much matched upstream. Opus has those
+  where the order of effects or the arithmetic decides.
+- **Keese** comes late on the way but is the plain example of a kind: nine states and little else. It is a good first test of the base.
+- **After these**, 72 makers with 843 KB are left. EnemyShadowLink is 162 KB of it: nearly a third of it carries the label of
+  Link's code in the inventory (how much is a copy was not checked), so it is best done when Link is finished.
+
+## Not checked
+
+- The fields and what each base function is for come from reading; no function here has been compared with the original's.
+- Which reactions each kind can really get, and which flags the first rooms' enemies wait on.
+- Actors made by other actors or events in the first rooms: the tables hold only what the stage files place.
+- How long an enemy takes to port. The sizes say how much there is, not how fast it goes.
