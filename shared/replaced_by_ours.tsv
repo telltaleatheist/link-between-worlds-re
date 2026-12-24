@@ -1092,6 +1092,7 @@ address	upstream_source	left_out	ours	story
 00351CF8	src/work8/lead/matched_1020/00351CF8_replace_pragma1126.c	yes	src/game/common/play_camera.cpp	ALBW-356
 00352198	src/work7/gpt18/func_00352198.cpp	yes	src/game/player/link_walk.cpp	ALBW-475
 003521A8	src/work7/gpt18/func_003521A8.cpp	yes	src/game/player/link_models.cpp	ALBW-410
+003521F0	src/work7/gpt18/func_003521F0.cpp	yes	src/game/effect/effect_links.cpp	ALBW-518
 00352210	src/work8/sol2/variants/00352210_2.c	yes	src/game/common/state_mgr.cpp	ALBW-302
 0035227C	src/work7/gpt26/func_0035227C.cpp	yes	src/game/effect/effect_links.cpp	ALBW-466
 0035229C	src/work7/gpt18/func_0035229C.cpp	yes	src/game/effect/effect_played.cpp	ALBW-501
@@ -2075,6 +2076,7 @@ address	upstream_source	left_out	ours	story
 004A2704	src/work7/ds6/func_004A2704.cpp	yes	src/game/effect/effect_links.cpp	ALBW-286
 004A2754	src/work8/lead/matched_1020/004A2754_replace_pragma1126.c	yes	src/game/effect/effect_links.cpp	ALBW-386
 004A3734	src/work8/lead/matched_1020/004A3734_replace_pragma1126.c	yes	src/game/common/object_0070a500.cpp	ALBW-286
+004A3788	src/work8/lead/matched_1020/004A3788_replace_prov1.cpp	yes	src/game/effect/effect_played.cpp	ALBW-518
 004A3954	src/work5/templater/gen/func_004A3954.cpp	yes	src/game/effect/effect_links.cpp	ALBW-425
 004A3AC4	src/work7/ds6/func_004A3AC4.cpp	yes	src/game/effect/link_read.h	ALBW-425
 004A3B14	src/work5/templater/gen/func_004A3B14.cpp	yes	src/game/common/object_0070a500.cpp	ALBW-301

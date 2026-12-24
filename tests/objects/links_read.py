@@ -56,6 +56,8 @@ file as the original has written over it, every link, and each entry of the pool
   'lnkinds k v'     its user's +0x30; 'lnwhere k a b c': its +0x24, +0x28 and +0x2C
   'lnpool c n'      the pool's entries, c of them, looked for from the n-th on; 'lnpool x': none. 'lnpool t': its +0x38 none
   'lndone i'        0x00110848 with the pool's i-th entry
+  'lnfade i d'      0x004A3788 for the pool's i-th entry ('n': none) as it was with the number d
+  'lnoption k v'    0x003521F0
   'lnby k'          its link is no ActorEffects'
   'lngo k'          0x003524B0; 'lnseen k a b': its model's +0x30 and +0x168, or 'n'; 'lnpause a b': the sound system's +0x79 and +0x7A
   'lnasked'         what has been asked since the last of these operations
@@ -66,7 +68,8 @@ import arm_original
 
 OPS = ('lnread', 'lnwhole', 'lnsys', 'lnlist', 'lncount', 'lnworld', 'lnplaces', 'lnanswer', 'lnmake', 'lngive', 'lnset', 'lnstart', 'lnplay', 'lnfind',
        'lnback', 'lnput', 'lnfiles', 'lnset2', 'lnlink', 'lnagain', 'lnaudio', 'lnslink', 'lnemit', 'lnplays', 'lnslot', 'lnclose',
-       'lnreset', 'lnrun', 'lnend', 'lnbegin', 'lngo', 'lnfloor', 'lnjoint', 'lnreal', 'lnover', 'lnnumber', 'lnstep', 'lnat', 'lnunseen', 'lnkinds', 'lnpool', 'lndone', 'lnby', 'lnseen', 'lnpause', 'lnwhere', 'lnasked')
+       'lnreset', 'lnrun', 'lnend', 'lnbegin', 'lngo', 'lnfloor', 'lnjoint', 'lnreal', 'lnover', 'lnnumber', 'lnstep', 'lnat', 'lnunseen', 'lnkinds', 'lnpool', 'lndone', 'lnby', 'lnseen', 'lnpause', 'lnwhere', 'lnasked', 'lnfade',
+       'lnoption')
 AT = arm_original.HEAP + 0x3E0000   # apart from the other modules' areas
 THING, SOUND_THING, VTABLE, SOUND_VTABLE, CODE, SOUND_CODE, ARG, PLACES, STRING, WORLD, CLIPS, STATES = (
     AT + a for a in (0, 0x20, 0x40, 0x60, 0x100, 0x140, 0x300, 0x400, 0x800, 0x900, 0x1000, 0x2000))
@@ -87,6 +90,7 @@ NOT_PORTED = (START_EMITTERS, STEP_EFFECT)
 SOUNDS = (PLAY_SOUNDS, STEP_SOUNDS, STOP_SOUND, SOUND_OF)   # ported (startup_sound_play compares them): answered here when asked
 COLORS = 0x005A3A28   # the static initializer of sead's colors
 GO, SOUND_SYSTEM = 0x003524B0, 0x00711F50
+FADE_OUT, SET_OPTION = 0x004A3788, 0x003521F0
 NUMBER, FIXED_STRING, FADES = 0x00714AB0, 0x006F5BF8, SETS + 0x280   # the sets', their +0x280
 STOPS = (PLAY_EFFECTS, PLAY_SOUNDS, CLIP_NAME, FIND_GROUP, BEGIN, STEP_EFFECTS, STEP_SOUNDS, END_EFFECT, END_SET, STOP_SOUND, JOINT,
          START_EMITTERS, STEP_EFFECT, SOUND_OF)
@@ -437,6 +441,10 @@ class LinksOps:
         if kind == 'lndone':
             o.call(END_EFFECT, [u(first + 0x14) + 0x40 * x(0)])
             return self._shown()
+        if kind == 'lnfade':
+            write(OUT, words(0 if w[0] == 'n' else u(first + 0x14) + 0x40 * x(0), x(1)))
+            o.call(FADE_OUT, [OUT])
+            return self._shown()
         if kind == 'lnrun':
             if w[0] == 'none':
                 put(SINGLETON, 0)
@@ -527,6 +535,9 @@ class LinksOps:
         if kind == 'lnplay':
             write(STRING, words(SAFE_STRING, STRING + 0x10, 0, 0) + (b'' if w[1] == '-' else w[1].encode()) + b'\0')
             o.call(PLAY, [at, STRING, x(3)], [x(2)])
+            return self._shown()
+        if kind == 'lnoption':
+            o.call(SET_OPTION, [at, x(1)])
             return self._shown()
         link = u(at + 0x20)
         if kind == 'lnplays':

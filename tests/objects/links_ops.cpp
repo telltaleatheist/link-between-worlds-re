@@ -875,6 +875,13 @@ bool linksOp(const std::string& text, std::string& answer, std::string& blocks, 
     } else if (op == "lndone") {
         albw::gEffectLinkParts.endEffect(pool->entries[x(0)]);
         shown();
+    } else if (op == "lnfade") {
+        const albw::EffectPlayed played{w[0] == "n" ? nullptr : &pool->entries[x(0)], x(1)};
+        played.fadeOut();
+        shown();
+    } else if (op == "lnoption") {
+        gThings.at(x(0)).effects->setOption(int32_t(x(1)));
+        shown();
     } else if (op == "lnstep") {
         albw::gEffectLinkParts.stepEffects(gThings.at(x(0)).effects->m20);
         shown();

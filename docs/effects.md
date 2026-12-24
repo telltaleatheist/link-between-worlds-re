@@ -987,7 +987,12 @@ links stepped, the sounds' only while neither pause of the sound system (+0x79, 
 Then each effect that goes is stepped (`0x004A2934`, not ported), and one that says it is over leaves the link and its entry is free.
 
 **An effect is told to end** (`0x00110848`): bit 3 is set and bit 2 cleared, and an endless one's emitters fade out. **It is stopped at once** (`0x003F7FA0`, `0x003F7FB0`)
-when its link is let go of: each emitter of its set is killed with its particles, as `0x003F7B0C` does it, and the set leaves the list of those drawn.
+when its link is let go of: each emitter of its set is killed with its particles, as `0x003F7B0C` does it, and the set leaves the list of those drawn. Who has started one
+may also tell it to end with its emitters fading out whether it is endless or not (`0x004A3788`, `EffectPlayed::fadeOut`): the sword's charge goes so. A list's
+step does the same to a value whose last frame has gone by.
+
+**What it is for.** A thing's effects and sounds are chosen by the ground and by an option, both kept in its links: `0x0035227C` sets the first and
+`0x003521F0` the second (`ActorEffects::setGround`, `setOption`). A thing with no effects is told nothing, though it may have sounds.
 
 **What went wrong** (`0x0011130C`, `0x00111C58`) is written in one of six places when the pool has them, with the user's name and a kind: 1 no entry free, 2 a set no effect
 file has ("eset:"), 3 a place the thing does not know ("bone:"), 5 a call that needs a place and has none, 6 and 7 a file of another kind or version. A
@@ -997,7 +1002,8 @@ Kinds 1, 6 and 7 are written with no user, which the game would read through nul
 **The tests:** `effect_played` (tests/differential/test_effect_played.py) has made-up users with every kind of call and value: slots and groups looked for by names that are there and names
 between them, 40 drawn runs of 60 things a link may be asked for, each ground, option and light, a slot stepped frame by frame and back, the pool full,
 the six places filled, and what is read through null. An effect's emitters, its own step and the sounds are answered, with what they were given noted; every byte of the links, of
-each entry ever started, of the sets answered with and of the six places is compared. `effect_frame_ended` ends whole sets with their emitters and particles. `startup_model_anim`,
+each entry ever started, of the sets answered with and of the six places is compared. `effect_frame_ended` ends whole sets with their emitters and particles. `effect_fades` has effects told
+to fade out, and the option. `startup_model_anim`,
 `startup_model_play` and `startup_area` start clips of animators that tell their effects.
 
 ## The sounds that go

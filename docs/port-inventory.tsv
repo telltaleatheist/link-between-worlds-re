@@ -10440,7 +10440,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00352198	16	honest	src/work7/gpt18/func_00352198.cpp	unknown	no evidence	src/game/player/link_walk.cpp albw::player::groundState (inline)	link_walk_ground		free		
 003521A8	16	honest	src/work7/gpt18/func_003521A8.cpp	unknown	no evidence	src/game/player/link_models.cpp albw::player::Player::prepareKind (inlined)	link_kind		layout		
 003521B8	56	honest	src/work7/gpt18/func_003521B8.cpp	enemies	vtable: 7 labelled in its table(s) agree				free		003521F0
-003521F0	32	honest	src/work7/gpt18/func_003521F0.cpp	unknown	no evidence				layout		
+003521F0	32	honest	src/work7/gpt18/func_003521F0.cpp	unknown	no evidence	src/game/effect/effect_links.cpp albw::ActorEffects::setOption	effect_fades		layout		
 00352210	108	hack	src/work8/sol2/variants/00352210_2.c	unknown	no evidence	src/game/common/state_mgr.cpp StateTimeline::logFrame; src/game/effect/effect_links.cpp ActorEffects::logFrame	startup_layout_frame,link_stage_fissure_in,startup_light_calc,link_motion_play		casts		
 0035227C	32	honest	src/work7/gpt26/func_0035227C.cpp	enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C	src/game/effect/effect_links.cpp albw::ActorEffects::setGround	link_step_splash,link_step		layout		
 0035229C	12	honest	src/work7/gpt18/func_0035229C.cpp	enemies	sandwich: 12 unlabelled between 003521B8 and 00352F0C	src/game/effect/effect_played.cpp playSoundOf	effect_played		layout		003522A8
@@ -16714,7 +16714,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A323C	1220	unmatched		unknown	no evidence						
 004A3700	52	unmatched		unknown	no evidence	src/game/common/object_0070a500.cpp albw::PoolEntry40::letSetGo	effect_links				
 004A3734	84	honest	src/work8/lead/matched_1020/004A3734_replace_pragma1126.c	unknown	no evidence	src/game/common/object_0070a500.cpp albw::PoolEntry40::PoolEntry40	startup_h_tasks		casts		
-004A3788	100	honest	src/work8/lead/matched_1020/004A3788_replace_prov1.cpp	unknown	no evidence				layout		
+004A3788	100	honest	src/work8/lead/matched_1020/004A3788_replace_prov1.cpp	unknown	no evidence	src/game/effect/effect_played.cpp albw::EffectPlayed::fadeOut	effect_fades,effect_played		layout		
 004A37EC	348	no_source		player	callers: all 2 callers are player						
 004A3948	12	honest	src/work7/ds7/hid/_bulk_0010be38.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_0010be38.cpp (upstream source, built natively)	upstream_unknown_14		free		
 004A3954	20	honest	src/work5/templater/gen/func_004A3954.cpp	unknown	no evidence	src/game/effect/effect_links.cpp albw::EffectUserFile::take	effect_links		layout		

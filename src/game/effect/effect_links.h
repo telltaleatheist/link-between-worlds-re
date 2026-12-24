@@ -202,6 +202,7 @@ struct EffectPlayed {
     PoolEntry40* entry = nullptr;
     uint32_t id = 0;
     void end() const;   // inlined: 0x00110848 with its entry while that is still its own
+    void fadeOut() const;   // 0x004A3788: the same, but its emitters fade out though the effect is not an endless one
 };
 
 // A value a link has asked its owner for, and what goes on for it (0x10 bytes).
@@ -311,6 +312,7 @@ public:
     void step();
     // 0x0035227C: the kind of ground its effects, and then its sounds, are for; nothing without effects.
     void setGround(int32_t kind);
+    void setOption(int32_t option);   // 0x003521F0: the same for the option they are for
 
     // Its thing's states: the name of each, and the one it is in.
     struct States {

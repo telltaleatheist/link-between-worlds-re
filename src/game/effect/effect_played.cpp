@@ -184,10 +184,8 @@ void EffectLink::stepList(EffectLinkList& list) {
                 }
                 mine.started = 1;
             }
-            if (value.to <= list.frame && list.last < value.to && mine.played.entry && mine.played.entry->number == mine.played.id) {
-                fadeOut(*mine.played.entry);
-                mine.played.entry->m3C = (mine.played.entry->m3C & ~4u) | 8;
-            }
+            if (value.to <= list.frame && list.last < value.to)
+                mine.played.fadeOut();
         }
     }
     list.last = list.frame;
@@ -198,6 +196,14 @@ void EffectLink::stepList(EffectLinkList& list) {
 void EffectPlayed::end() const {
     if (entry && entry->number == id)
         gEffectLinkParts.endEffect(*entry);
+}
+
+// 0x004A3788
+void EffectPlayed::fadeOut() const {
+    if (!entry || entry->number != id)
+        return;
+    albw::fadeOut(*entry);
+    entry->m3C = (entry->m3C & ~4u) | 8;
 }
 
 // 0x001112A8

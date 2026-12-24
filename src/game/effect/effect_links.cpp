@@ -551,6 +551,15 @@ void ActorEffects::setGround(int32_t kind) {
         m24->m1C = kind;
 }
 
+// 0x003521F0
+void ActorEffects::setOption(int32_t option) {
+    if (!m20)
+        return;
+    m20->m28 = option;
+    if (m24)
+        m24->m20 = option;
+}
+
 // 0x00352210
 void ActorEffects::logFrame(int32_t line, float frame) {
     const int32_t at = albw_f32_to_s32(frame);

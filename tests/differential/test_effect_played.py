@@ -165,3 +165,23 @@ def effect_played(c):
     case(ONE + ['lnpool x', 'lnbegin 0 Kind0'], 'fault@1112dc')
     case(ONE + ['lngive 0 s', 'lnby 0', 'lnbegin 0 Kind0'], 'fault@3522b8')
     startup_run.run(c, 'effect_played', cases, functions=FUNCTIONS, waive=WAIVE, dead=DEAD, start=MADE_UP)
+
+
+@test('effect_fades', sources=startup_run.SOURCES + ME)
+def effect_fades(c):
+    """0x004A3788, an effect told to end with its emitters fading out, and 0x003521F0, the option a thing's effects and sounds are for."""
+    cases = []
+    begin = ['lnbegin 0 ' + g for g in ('Kind0', 'Kind1', 'Kind2', 'Zero', 'Unset')]   # sets 'ends', 'goes on', 'and on', none, none
+    alive = ['lnemit %x 5 %x' % (i, n) for i, n in ((0, 1), (1, 7), (2, 1), (3, 1))]
+    # each entry with its own number, twice; one of another number, below and above, and none
+    cases.append((NORMAL, MADE_UP + ONE + alive + begin + [o for i in range(5) for d in (i + 2, i, 0, i + 1, i + 1) for o in ('lnfade %x %x' % (i, d),)] + ['lnfade n 1', 'lnfade 9 0', 'lnfade 9 1'], None))
+    # sets that have gone to another effect since, or have no emitter alive
+    for g, n in ((4, 1), (6, 1), (5, 0), (5, -1), (5, -0x80000000), (5, 0x7FFFFFFF)):
+        cases.append((NORMAL, MADE_UP + ONE + alive + begin + ['lnemit %x %x %s' % (i, g, frame(n)) for i in range(4)] + ['lnfade %x %x' % (i, i + 1) for i in range(5)], None))
+    # one that was begun unseen (bit 2 set), ended the other way first, and numbers past the last
+    cases.append((NORMAL, MADE_UP + ONE + alive + ['lnunseen 0 1', 'lnnumber ffffffff'] + begin + ['lnfade 0 ffffffff', 'lnfade 1 1', 'lnfade 2 2', 'lndone 3', 'lnfade 3 3', 'lndone 0'], None))
+    asked = ['lnoption 0 %x' % v for v in (0, 3, 0xFFFFFFFF, 0x80000000)]
+    choice = ['lnbegin 0 Choice', 'lnoption 0 3', 'lnbegin 0 Choice']   # what fits is chosen by it
+    cases.append((NORMAL, MADE_UP + READY + ['lnmake 0'] + asked + ['lngive 0 s'] + asked, None))
+    cases.append((NORMAL, MADE_UP + ONE + asked + choice + ['lngive 0 s'] + asked, None))
+    startup_run.run(c, 'effect_fades', cases, functions=[(0x004A3788, 100), (0x003521F0, 32)], start=MADE_UP)
