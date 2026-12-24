@@ -3607,14 +3607,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0018AFD4	144	honest	src/work8/lead/matched_1020/0018AFD4_replace_pragma1126.c	unknown	no evidence				casts		
 0018B064	1320	unmatched		unknown	no evidence						
 0018B58C	396	unmatched		unknown	no evidence						
-0018B718	348	unmatched		unknown	no evidence						
+0018B718	348	unmatched		unknown	no evidence	src/game/common/met_actors.cpp albw::ActorFireBall::hitSomething	enemy_hits_fire				
 0018B874	304	unmatched		unknown	no evidence						
 0018B9A4	624	unmatched		unknown	no evidence						
-0018BC14	252	unmatched		unknown	no evidence						
+0018BC14	252	unmatched		unknown	no evidence	src/game/common/met_actors.cpp albw::ActorFireBall::leavePillar	enemy_hits_fire				
 0018BD10	1296	unmatched		unknown	no evidence						
 0018C220	224	honest	src/work8/lead/matched_1020/0018C220_replace_pragma1126.c	unknown	no evidence				casts		
 0018C300	100	honest	src/work8/lead/matched_1020/0018C300_replace_pragma1126.c	unknown	no evidence				casts		
-0018C364	36	honest	src/work7/gpt16/func_0018C364.cpp	unknown	no evidence				free		
+0018C364	36	honest	src/work7/gpt16/func_0018C364.cpp	unknown	no evidence	src/game/common/met_actors.cpp albw::ActorFireBall::metUnder	enemy_hits_fire		free		
 0018C388	60	honest	src/work7/gpt16/func_0018C388.cpp	unknown	no evidence				free		
 0018C3C4	1228	unmatched		unknown	no evidence						
 0018C890	48	honest	src/work7/gpt16/func_0018C890.cpp	unknown	no evidence				layout		
@@ -3637,7 +3637,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0018E15C	276	unmatched		unknown	no evidence						
 0018E270	660	unmatched		unknown	no evidence						
 0018E504	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_3		free		
-0018E508	212	unmatched		unknown	no evidence						
+0018E508	212	unmatched		unknown	no evidence	src/game/common/met_actors.cpp albw::ActorHookshot::caught	enemy_hits_noted				
 0018E5DC	132	honest	src/work7/ds2/f_0018E5DC.cpp	unknown	no evidence				layout		
 0018E660	12	honest	src/work5/templater/gen/func_0018E660.cpp	unknown	no evidence				free		
 0018E66C	96	honest	src/work8/lead/matched_1020/0018E66C_replace_prov1.cpp	unknown	no evidence				layout		
@@ -10390,7 +10390,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0034C74C	124	unmatched		unknown	no evidence						
 0034C7C8	284	unmatched		unknown	no evidence						
 0034C8E4	12	honest	src/work7/gpt18/func_0034C8E4.cpp	unknown	no evidence				layout		0034C8F0
-0034C8F0	304	unmatched		unknown	no evidence						
+0034C8F0	304	unmatched		unknown	no evidence	src/game/enemies/enemy_hit.cpp albw::enemies::HitRecord::take	enemy_hits_may,enemy_hits_noted				
 0034CA20	4	honest	src/work8/lead/matched_1020/0034CA20.cpp	unknown	no evidence				free		0034CA24
 0034CA24	124	honest	src/work8/game_re2/float/barrier/pass/dehacked/0034CA24.cpp	unknown	no evidence	src/game/enemies/enemy.h albw::enemies::HitRecord::clear	enemy_made_kinds,enemy_made_ways		free		
 0034CAA0	80	unmatched		unknown	no evidence	src/game/enemies/enemy.h albw::enemies::HitRecord	enemy_made_kinds,enemy_made_ways				
@@ -17971,7 +17971,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004F70A8	1432	unmatched		unknown	no evidence						
 004F7640	44	honest	src/work7/gpt28/func_004F7640.cpp	unknown	no evidence				layout		
 004F766C	280	unmatched		unknown	no evidence						
-004F7784	392	unmatched		unknown	no evidence						
+004F7784	392	unmatched		unknown	no evidence	src/game/enemies/enemy_hit.cpp albw::enemies::HitPart::noteHit	enemy_hits_noted				
 004F790C	244	unmatched		unknown	no evidence						
 004F7A00	88	honest	src/work8/sol1/004F7A00.cpp	unknown	no evidence				layout		
 004F7A58	4	honest	src/work8/audit_reloc/fix/src/004F7A58.cpp	unknown	no evidence				free		
@@ -17983,12 +17983,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004F7D3C	192	unmatched		unknown	no evidence	src/game/enemies/enemy_move.cpp albw::enemies::Enemy::easeWall	enemy_move_alone,enemy_move_ground				
 004F7DFC	36	honest	src/work8/lead/matched_1020/004F7DFC_replace_prov1.cpp	unknown	no evidence	src/game/enemies/enemy.h albw::enemies::PointSlot	enemy_made_kinds,enemy_made_ways		free		
 004F7E20	108	honest	src/work7/ds6/func_004F7E20.cpp	unknown	no evidence				layout		004F7E8C
-004F7E8C	760	unmatched		unknown	no evidence						
+004F7E8C	760	unmatched		unknown	no evidence	src/game/enemies/enemy_hit.cpp albw::enemies::Enemy::noteHit	enemy_hits_noted,enemy_hits_fire				
 004F8184	96	honest	src/work8/lead/matched_1020/004F8184.cpp	unknown	no evidence	src/game/engine/step_motion.cpp start_speed_to_reach	arith_start_speed_to_reach		free		
 004F81E4	12	honest	src/work5/templater/gen/func_004F81E4.cpp	unknown	no evidence	src/game/enemies/enemy.cpp albw::enemies::Enemy::damageScale	enemy_made_ways		free		
 004F81F0	16	honest	src/work7/gpt20/func_004F81F0.cpp	enemies	callers: all 2 callers are enemies	src/work7/gpt20/func_004F81F0.cpp (upstream source, built natively)	upstream_enemies_6		free		
 004F8200	84	unmatched		unknown	no evidence						004F8254
-004F8254	988	unmatched		unknown	no evidence						
+004F8254	988	unmatched		unknown	no evidence	src/game/enemies/enemy_hit.cpp albw::enemies::Enemy::mayBeHit	enemy_hits_may				
 004F8630	8	honest	src/work5/templater/gen/func_004F8630.cpp	unknown	no evidence				free		004F8638
 004F8638	20	honest	src/work7/gpt20/func_004F8638.cpp	unknown	no evidence	src/game/enemies/enemy_die.cpp albw::enemies::Enemy::dieLeaving	startup_enemy_death		free		
 004F864C	20	honest	src/work7/gpt20/func_004F864C.cpp	enemies	callers: all 2 callers are enemies	src/game/enemies/enemy_die.cpp albw::enemies::Enemy::dieAgainLeaving	startup_enemy_death		free		004F8660
@@ -18417,7 +18417,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00511EC0	368	unmatched		unknown	no evidence						
 00512030	204	unmatched		unknown	no evidence						
 005120FC	400	unmatched		unknown	no evidence						
-0051228C	92	honest	src/work8/lead/matched_1020/0051228C.cpp	unknown	no evidence				layout		
+0051228C	92	honest	src/work8/lead/matched_1020/0051228C.cpp	unknown	no evidence	src/game/common/met_actors.cpp albw::ActorIcicle::breakUp	enemy_hits_noted		layout		
 005122E8	968	unmatched		unknown	no evidence						
 005126B0	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence				free		
 005126B8	64	honest	src/work7/ds6/func_005126B8.cpp	unknown	no evidence				free		
@@ -24955,7 +24955,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 006592AC	340	honest	src/work8/lead/matched_1020/006592AC.cpp	enemies	callers: all 3 callers are enemies				layout		
 00659400	324	honest	src/work8/opus_fam/a1/006563C8.cpp	unknown	no evidence				layout		
 00659544	324	honest	src/work8/opus_fam/a1/006563C8.cpp	unknown	no evidence				layout		
-00659688	324	honest	src/work8/opus_fam/a1/006563C8.cpp	unknown	no evidence				layout		
+00659688	324	honest	src/work8/opus_fam/a1/006563C8.cpp	unknown	no evidence	src/game/common/state_mgr.h albw::StateMgr<ActorHookshot>::changeState	enemy_hits_noted		layout		
 006597CC	324	honest	src/work8/opus_fam/a1/006563C8.cpp	unknown	no evidence				layout		
 00659910	324	honest	src/work8/opus_fam/a1/006563C8.cpp	enemies	callers: all 2 callers are enemies				layout		
 00659A54	324	honest	src/work8/opus_fam/a1/006563C8.cpp	enemies	callers: all 10 callers are enemies				layout		

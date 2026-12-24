@@ -212,8 +212,8 @@ void Enemy::makeShapes(const EnemySpec::Shapes& which) {
             shape->update();
 
     onTouched = Found(this, &Enemy::touchedBody);
-    onFound = Found(this, &Enemy::foundLink);
-    onWeapon = Found(this, &Enemy::foundWeapon);
+    onFound = Found(this, &Enemy::noteHit);
+    onWeapon = Found(this, &Enemy::mayBeHit);
     onOther = Found(this, &Enemy::foundOther);
     const auto join = [this](CollisionTarget* target, Shape* shape) {
         if (!shape)

@@ -12,7 +12,7 @@ others, so once the base is there many can be ported at once.
 <!-- actor_map: enemies -->
 | Of the enemies | Functions | Bytes | Matched upstream | Ported | Left | Labeled unknown |
 |---|---:|---:|---:|---:|---:|---:|
-| The base (stories B1 to B16) | 322 | 76,428 | 15,488 | 22,204 | 54,224 | 51,768 |
+| The base (stories B1 to B16) | 316 | 74,896 | 15,072 | 24,344 | 50,552 | 50,236 |
 | Shared by some enemies only | 484 | 109,888 | 34,656 | 1,312 | 108,576 | 20,368 |
 | One enemy maker's own | 3,765 | 923,488 | 272,520 | 8,152 | 915,336 | 279,816 |
 <!-- end -->
@@ -39,17 +39,17 @@ blasts enemies fire (part 4).
 <!-- actor_map: whole -->
 | Whose | Functions | Bytes | Matched upstream | Ported | Of it labeled enemies | Labeled unknown |
 |---|---:|---:|---:|---:|---:|---:|
-| The enemies' base class | 145 | 34,512 | 6,400 | 15,636 | 14,236 | 20,276 |
+| The enemies' base class | 145 | 34,512 | 6,400 | 17,776 | 14,236 | 20,276 |
 | The enemies' reactions to being hit | 134 | 34,300 | 4,840 | 4,796 | 9,664 | 24,636 |
 | The class of every actor | 13 | 1,100 | 564 | 740 | 164 | 936 |
 | The class of everything placed in a room | 79 | 14,400 | 7,656 | 10,296 | 1,324 | 12,668 |
 | One maker's own | 9,933 | 2,321,384 | 833,744 | 77,348 | 872,308 | 1,015,192 |
-| Shared by two makers or more | 2,602 | 552,476 | 217,464 | 29,392 | 183,036 | 245,580 |
-| The game's: used without any actor too | 10,432 | 2,373,314 | 597,164 | 1,147,914 | 45,892 | 1,352,818 |
+| Shared by two makers or more | 2,602 | 552,476 | 217,464 | 30,960 | 183,036 | 245,580 |
+| The game's: used without any actor too | 10,432 | 2,373,314 | 597,164 | 1,149,926 | 45,892 | 1,352,818 |
 | Static initializers of the kinds' files | 388 | 228,376 | 133,232 | 0 | 15,128 | 175,000 |
 | The other static initializers | 842 | 213,384 | 107,896 | 57,976 | 0 | 163,688 |
 | Reached by nothing found: unknown | 1,509 | 67,926 | 44,916 | 17,248 | 3,636 | 54,804 |
-| **All** | 26,077 | 5,841,172 | 1,953,876 | 1,361,346 | 1,145,388 | 3,065,598 |
+| **All** | 26,077 | 5,841,172 | 1,953,876 | 1,367,066 | 1,145,388 | 3,065,598 |
 <!-- end -->
 
 The label "enemies" of docs/inventory.md is not the same set: part of it belongs to other actors, and much of the enemies'
@@ -70,7 +70,7 @@ code is labeled unknown.
 **Ported today:** actors made, set up, stepped, held and removed; their models loaded; the lists of collision; shadows; the state machine
 kinds use; and an enemy made, set up, shown, put in its place each frame and destroyed (`src/game/enemies/enemy.h`, `enemy.cpp`, `enemy_draw.cpp`), with what that asks of the placed
 actor (`src/game/actor/placed_actor.cpp`): its models, its targets, and the ground looked at under it; and an enemy moved, put on the ground and kept out of walls and others
-(`enemy_move.cpp`, `src/game/actor/placed_move.cpp`), with what it notes of the ground (`enemy_hit.cpp`). **A stop today:** the rest of the
+(`enemy_move.cpp`, `src/game/actor/placed_move.cpp`), with what it notes of the ground, what may hit it and what it notes of a hit (`enemy_hit.cpp`). **A stop today:** the rest of the
 class and its reactions. Each of those functions is declared and
 stops at its address in the file of the story that ports it, so a story touches no other's file.
 What belongs to another object (`0x004F790C`, `0x004F8738`, `0x004F9434`, `0x004FC158` and the like) is not declared: its story adds it.
@@ -219,6 +219,42 @@ Numbers that don't compare are above all others here, but for how level a pool i
 
 The tests: `enemy_ground_faces`, `enemy_ground_flags` and `enemy_ground_noted` on made-up faces, and `enemy_ground_river`, `_lava` and `_swamp` in three of the player's rooms.
 
+### What may hit it
+
+Two listeners, both in `src/game/enemies/enemy_hit.cpp`. `mayBeHit` (`0x004F8254`) is asked first of each thing that touches one of its shapes, and `noteHit`
+(`0x004F7E8C`) is told of the one that counts.
+
+**Asked, it says no** in this order:
+
+| When | To what |
+|---|---|
+| +0x670 runs | all but the kind 0x1F |
+| +0x718, +0x6F4, +0x700 runs | the net, the hammer, the hook of the Hookshot |
+| +0x67C, +0x688, +0x694, +0x6A0 runs | the sword's blows 2 and 4, 0, 1, and 3 (the top four bits of which part of the weapon it was) |
+| +0x724 runs, or bit 23 of +0x59C | the Sand Rod's magic (the element 2) |
+| the first of these that fits, when its count runs: +0x6B8, +0x6C4, +0x6D0, +0x6AC, +0x6E8, +0x70C | fire (the pillar, or the element 1), ice (the pillar, or the element 3), a whirlwind, the sword's beam, a shock wave, the boomerang |
+| +0x852 | another of its own kind |
+| +0x8A0, +0x8A4 is its number | that shock wave, that whirlwind, again |
+| its reaction (+0x4B0) takes that weapon as 0 | that weapon |
+
+Only one count is asked of the last six, so a sword that burns is asked by +0x6B8 and not by the beam's. A boomerang that comes past its own kind and its count
+starts +0x70C at 0 of 10, before the reaction is asked.
+
+**The record** (`HitRecord::take`, `0x0034C8F0`) keeps a bit for each kind of hit of the frame, and of two the one with the lower number, the later of two alike. A weapon the
+reaction takes as 1 is noted with no damage. A weapon past the table's 18, or with no reaction, is always taken.
+
+**Told**, it takes the record for its own and keeps whose the hit was at +0x7A4. Then, by who hit:
+
+- an icicle breaks (`0x0051228C`);
+- a ball of fire, with bit 25 of +0x59C, stops there (`0x0018B718`): over water it only goes out, nearer than 2 to where it was thrown it is only marked (+0x539), and else it leaves a pillar of fire
+  (kind 0x2E, `0x0018BC14`), unless its +0x53A says none;
+- a hook catches (`0x0018E508`): waiting, in its first two frames of flight, or on its way back, which it then does at 0.4 a frame or 0.7. Its number is kept at +0x79C and +0x7A0.
+
+A shape more that an enemy may be hit at (`HitPart`, made by `0x004FA95C`, not ported) has a record and a reaction of its own and does the same for an icicle and a hook
+(`0x004F7784`); with no reaction nothing is noted and any touch counts.
+
+The tests: `enemy_hits_may`, `enemy_hits_noted` and `enemy_hits_fire`.
+
 ### Where it is drawn
 
 `src/game/enemies/enemy_draw.cpp`. A kind's frame puts the model in its place last of all (`0x004F5BD8`), and what the game calls after the frame
@@ -272,19 +308,19 @@ for 16 frames, 2 when he stands or walks, 3 whatever he does but in his states 2
 | B2 | Its sounds, asked for by name | 3 | 1,772 | 760 | 1,772 | 66 |
 | B3 | It moves, stands on ground and against walls | 3 | 1,964 | 172 | 1,964 | 95 |
 | B4 | It is drawn, and its frame ends | 3 | 4,308 | 392 | 4,308 | 97 |
-| B5 | What may hit it, and what is noted of a hit | 11 | 5,128 | 432 | 1,440 | 96 |
+| B5 | What may hit it, and what is noted of a hit | 4 | 3,580 | 0 | 3,580 | 54 |
 | B6 | It sees Link | 7 | 1,548 | 1,204 | 0 | 21 |
 | B7 | Its frame begins: hit, held or dead | 14 | 5,924 | 440 | 140 | 94 |
 | B8 | Which reaction a hit gives, and which way | 8 | 4,384 | 68 | 0 | 31 |
 | B9 | It dies and leaves something | 7 | 1,340 | 156 | 1,340 | 4 |
-| B10 | The object of the reactions is made | 4 | 4,752 | 428 | 4,428 | 0 |
+| B10 | The object of the reactions is made | 5 | 4,768 | 444 | 4,428 | 92 |
 | B11 | Knocked back | 35 | 6,204 | 1,992 | 0 | 78 |
 | B12 | Frozen, stunned, flattened and broken | 36 | 7,728 | 1,604 | 0 | 37 |
 | B13 | Falling and sinking | 7 | 4,128 | 112 | 0 | 0 |
 | B14 | Thrown up and coming back | 11 | 7,328 | 180 | 0 | 0 |
 | B15 | What the kinds ask of the base | 102 | 8,036 | 5,076 | 984 | 97 |
 | B16 | What the reactions share | 59 | 6,528 | 1,984 | 472 | 78 |
-|  | **Together** | 322 | 76,428 | 15,488 | 22,204 | 97 |
+|  | **Together** | 316 | 74,896 | 15,072 | 24,344 | 97 |
 <!-- end -->
 
 The bytes hold what each part needs from outside the class and isn't ported; a function is counted in the first story that
@@ -592,12 +628,12 @@ begin with actor/ in `src/game/`.
 | B2 | Its sounds, asked for by name | 0 | 0 | 0 | actor/placed_sound.cpp | which sound, where and how loud, on a sound system that notes it |  | Sonnet |
 | B3 | It moves, stands on ground and against walls | 0 | 0 | 0 | enemy_move.cpp, actor/placed_move.cpp | steps over real collision files | B1 | Opus |
 | B4 | It is drawn, and its frame ends | 0 | 0 | 0 | enemy_draw.cpp | colors, shaking and sizes of the model, frame by frame | B1 | Opus |
-| B5 | What may hit it, and what is noted of a hit | 3,688 | 10 | 432 | enemy_hit.cpp | every weapon against every resistance | B1, B2 | Opus |
+| B5 | What may hit it, and what is noted of a hit | 0 | 0 | 0 | enemy_hit.cpp | every weapon against every resistance | B1, B2 | Opus |
 | B6 | It sees Link | 1,548 | 7 | 1,204 | enemy_sight.cpp | Link in and out of its sight, with and without a wall | B1 | Opus |
 | B7 | Its frame begins: hit, held or dead | 5,784 | 13 | 440 | enemy_frame.cpp | life, timers and flags after each kind of hit | B5 | Opus |
 | B8 | Which reaction a hit gives, and which way | 4,384 | 8 | 68 | enemy_react.cpp | every weapon and way of being hit | B1 | Opus |
 | B9 | It dies and leaves something | 0 | 0 | 0 | enemy_die.cpp | what it leaves for each table and each random number | B2 | Sonnet |
-| B10 | The object of the reactions is made | 324 | 1 | 324 | reactions.h, reactions.cpp | its bytes and its 33 states' names and functions | B1 | Opus |
+| B10 | The object of the reactions is made | 340 | 2 | 340 | reactions.h, reactions.cpp | its bytes and its 33 states' names and functions | B1 | Opus |
 | B11 | Knocked back | 6,204 | 35 | 1,992 | reactions_blow.cpp | each function against the original's on made-up enemies | B10 | Opus |
 | B12 | Frozen, stunned, flattened and broken | 7,728 | 36 | 1,604 | reactions_held.cpp | each function against the original's on made-up enemies | B10 | Sonnet |
 | B13 | Falling and sinking | 4,128 | 7 | 112 | reactions_fall.cpp | holes, water, lava and sand from real rooms | B10 | Opus |

@@ -1,6 +1,7 @@
 // An enemy (enemy.h): what may hit it, and what is noted of the ground and of a hit. Decompiled by hand; docs/enemies.md, "What the ground
 // says".
 #include "crt/arm_arith.h"
+#include "game/actor/actor_profile.h"
 #include "game/common/met_actors.h"
 #include "game/common/not_ported.h"
 #include "game/enemies/enemy.h"
@@ -12,6 +13,9 @@ namespace enemies {
 namespace {
 
 constexpr uint32_t kSandKind = 0x19, kLevel = 0x3F7EB852;   // 0.995
+// Kinds of hit (hitWeaponName) and elements (ActorReaction::element).
+enum Hit : int8_t { kFirePillar = 1, kIcePillar = 2, kMagic = 3, kSword = 5, kSwordBeam = 6, kHammer = 8, kHookshot = 9, kBoomerang = 0xA, kTornado = 0xB, kShockWave = 0xC, kInsectnet = 0xE };
+enum Element : int8_t { kFire = 1, kSand = 2, kIce = 3 };
 
 int32_t bitsOf(float v) { return albw_f32_bits_s(v); }
 
@@ -102,8 +106,145 @@ int32_t Enemy::metGround(const LineAnswer* answer) {
     return 1;
 }
 
-int32_t Enemy::foundLink(const LineAnswer*) { notPorted(0x004F7E8C); }
-int32_t Enemy::foundWeapon(const LineAnswer*) { notPorted(0x004F8254); }
+// 0x0034C8F0
+bool HitRecord::take(const ActorReaction* reaction, const LineAnswer& contact) {
+    if (!contact.hit)
+        return true;
+    const HitInfo& by = *contact.hit;
+    const int8_t kind = int8_t(by.m1);
+    uint32_t taken = 0;
+    if (reaction) {
+        taken = uint32_t(kind) > kHitWeapons ? 1 : uint8_t(reaction->taken[uint32_t(kind) < kHitWeapons ? kind : 0]);
+        if (taken == 0)
+            return false;
+    }
+    m00 |= albw_lsl(1, by.m1);
+    if (kind > int8_t(hit.m1))
+        return true;
+    number = contact.number;
+    for (int i = 0; i < 3; ++i) {
+        m08[i] = contact.normal[i];
+        place[i] = contact.place[i];
+        m3C[i] = contact.at[i];
+    }
+    hit = by;
+    m38 = contact.part;
+    if (taken == 1)
+        hit.m10 = 0;
+    return true;
+}
+
+namespace {
+
+// The hook that hit, told that it caught in something: false when none did, or when that hook goes on.
+bool hookCaught(const LineAnswer& contact) {
+    if (!contact.hit || contact.hit->m1 != kHookshot)
+        return false;
+    auto* const hook = dynamic_cast<ActorHookshot*>(Object00706E20::find(Object00706E20::sInstance, contact.number));
+    return hook && hook->caught();
+}
+
+}  // namespace
+
+// 0x004F7784
+int32_t HitPart::noteHit(const LineAnswer* contact) {
+    if (!hit)
+        return 0;
+    if (!reaction)
+        return 1;
+    if (!hit->take(reaction, *contact))
+        return 0;
+    if (auto* const icicle = dynamic_cast<ActorIcicle*>(Object00706E20::find(Object00706E20::sInstance, contact->number))) {
+        icicle->breakUp(1);
+        return 1;
+    }
+    return hookCaught(*contact);
+}
+
+// 0x004F7E8C
+int32_t Enemy::noteHit(const LineAnswer* contact) {
+    if (!hit)   // FIX (A): docs/fixes.md
+        originalFaults(0x004F7EAC, "an enemy with no record of what hit it: written through null");
+    *hit = lastHit;
+    hitBy = contact->number;
+    m4B5 = m4B4;
+    Actor* const by = Object00706E20::find(Object00706E20::sInstance, contact->number);
+    if (auto* const icicle = dynamic_cast<ActorIcicle*>(by)) {
+        icicle->breakUp(1);
+        return 0;
+    }
+    if (m59C & 0x2000000) {
+        if (auto* const fire = dynamic_cast<ActorFireBall*>(by)) {
+            fire->hitSomething();
+            return 0;
+        }
+    }
+    if (hookCaught(*contact))
+        m79C = m7A0 = contact->number;
+    return 0;
+}
+
+// 0x004F8254
+int32_t Enemy::mayBeHit(const LineAnswer* contact) {
+    if (const HitInfo* const by = contact->hit) {
+        if (m670.runs() && by->m1 != 0x1F)
+            return 0;
+        const int8_t kind = int8_t(by->m1), element = int8_t(by->m3);
+        const uint32_t blow = contact->part >> 28;
+        // These are asked by what they are; the rest, and these when their own count doesn't run, by the element too
+        switch (kind) {
+        case kInsectnet:
+            if (m718.runs())
+                return 0;
+            break;
+        case kHammer:
+            if (m6F4.runs())
+                return 0;
+            break;
+        case kHookshot:
+            if (m700.runs())
+                return 0;
+            break;
+        case kSword:
+            if ((m67C.runs() && (blow == 2 || blow == 4)) || (m688.runs() && blow == 0) || (m6A0.runs() && blow == 3) || (m694.runs() && blow == 1))
+                return 0;
+            break;
+        case kMagic:
+            if (element == kSand && ((m59C & 0x800000) || m724.runs()))
+                return 0;
+            break;
+        default:
+            break;
+        }
+        const Counter* const count = kind == kFirePillar || element == kFire ? &m6B8
+                                     : kind == kIcePillar || element == kIce ? &m6C4
+                                     : kind == kTornado                      ? &m6D0
+                                     : kind == kSwordBeam                    ? &m6AC
+                                     : kind == kShockWave                    ? &m6E8
+                                     : kind == kBoomerang                    ? &m70C
+                                                                             : nullptr;
+        if (count && count->runs())
+            return 0;
+    }
+    if (m852) {
+        const Actor* const by = Object00706E20::find(Object00706E20::sInstance, contact->number);
+        if (by && !by->profile)   // FIX (A): docs/fixes.md
+            originalFaults(0x004F84C4, "touched by an actor with no +0x2D0");
+        if (by && by->profile->id == profile->id)
+            return 0;
+    }
+    if (contact->hit) {
+        const int8_t kind = int8_t(contact->hit->m1);
+        if ((kind == kShockWave && m8A0 && m8A0 == contact->number) || (kind == kTornado && m8A4 && m8A4 == contact->number))
+            return 0;
+        if (kind == kBoomerang)
+            m70C = {0, 10, 0.1f};
+    }
+    if (!hit)   // FIX (A): docs/fixes.md
+        originalFaults(0x004F855C, "an enemy with no record of what hit it: read through null");
+    lastHit = *hit;
+    return lastHit.take(m4B0, *contact);
+}
 
 }  // namespace enemies
 }  // namespace albw

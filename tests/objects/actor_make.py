@@ -47,6 +47,7 @@ LIVE, PART, SIDE = AT + 0x1400, AT + 0x1500, AT + 0x1600
 LIVE_PTR = 0x0070B728
 ACTOR_SIZE, NODE, SIDE_RECORDS = 0x2E4, 0x2D8, 8
 MAKER_CALL = 0x004C4A70   # an actor's own maker: not ported
+ANSWERED = {CODE}   # the makers a test answers with code of its own
 MAKE_EXP_HEAP, CURRENT_HEAP, ADJUST = 0x0010B954, 0x0010DB90, 0x004A0C3C
 NEW = stage_read.NEW
 MAKE, SPAWN, FRAME, QUEUE_RECORD = 0x004C4884, 0x004C4AF4, 0x004C5100, stage_read.QUEUE_RECORD
@@ -73,7 +74,7 @@ class ActorOps:
 
     def _own_maker(self, uc, pc, size, user):
         maker = uc.reg_read(self.orig.A.UC_ARM_REG_R1)
-        if maker != CODE and maker not in PORTED_MAKERS:
+        if maker not in ANSWERED and maker not in PORTED_MAKERS:
             self.orig._not_ported(uc, pc, size, user)
 
     def _w(self, at, *words):

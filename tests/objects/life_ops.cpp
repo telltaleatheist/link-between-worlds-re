@@ -655,6 +655,8 @@ void setUpEffects(const std::vector<std::string>& w) {
 
 }  // namespace
 
+uint32_t reactionOf(const albw::ActorProfile& p, const albw::ActorReaction* r) { return reactionWord(p, r); }
+
 void shapeImage(const BlockImage::Writer& w, const albw::Shape& shape) {
     const albw::Shape* const s = &shape;
     for (uint32_t i = 0; i < 0x58; i += 4)

@@ -66,6 +66,8 @@ struct Counter {
     uint32_t now = 0;     // +0x00
     uint32_t limit = 0;   // +0x04
     float step = 1.0f;    // +0x08: 1 / limit once one is set
+
+    bool runs() const { return now < limit; }
 };
 
 // What hit the enemy, or what is noted of it (0x48 bytes). From +0x20 on it is laid out as a CollisionTarget from there, which is what
@@ -74,14 +76,27 @@ struct HitRecord {
     static constexpr uint32_t k3dsSize = 0x48;
     HitRecord() = default;   // 0x0034CAA0
     void clear() { *this = HitRecord(); }   // 0x0034CA24
+    // 0x0034C8F0, in enemy_hit.cpp: a contact is noted, when `reaction` (null: any does) takes hits of its kind at all: false, it doesn't. Of two in
+    // a frame the one with the lower kind of hit stays. A kind the reaction takes as 1 does no damage.
+    bool take(const ActorReaction* reaction, const LineAnswer& contact);
 
-    uint32_t m00 = 0;         // +0x00: 0, nothing hit it
+    uint32_t m00 = 0;         // +0x00: a bit for each kind of hit that did; 0, nothing hit it
     uint32_t number = 0;      // +0x04: whose it is that hit
-    float m08[3] = {};        // +0x08
+    float m08[3] = {};        // +0x08: the way out of what hit
     float place[3] = {};      // +0x14
     HitInfo hit{0, 0x1F, -1, 0, {}, 0, 0xFFFF, 1.0f};   // +0x20
-    uint32_t m38 = 0;         // +0x38: bits 26 and 27, and 28 to 31, are numbers of their own
-    float m3C[3] = {};        // +0x3C
+    uint32_t m38 = 0;         // +0x38: LineAnswer::part; bits 26 and 27, and 28 to 31, are numbers of their own
+    float m3C[3] = {};        // +0x3C: LineAnswer::at
+};
+
+// A shape more that something may hit an enemy at, with a record and a reaction of its own, as far as who is told of a hit asks of it (0x5C bytes;
+// 0x004FA95C, which makes one, is not ported).
+class HitPart {
+public:
+    int32_t noteHit(const LineAnswer* contact);   // 0x004F7784, for its listener (+0x38): whether it was hit
+
+    HitRecord* hit = nullptr;                  // +0x34
+    const ActorReaction* reaction = nullptr;   // +0x4C: null: nothing is noted, and it counts
 };
 
 // What the enemy's sight has touched (0xC bytes; 0x0032493C).
@@ -228,8 +243,10 @@ public:
 
     // --- what may hit it, and what is noted of a hit (enemy_hit.cpp) ---
     int32_t metGround(const LineAnswer* answer);                // 0x004F4A68, for `onGround`: the ground or a wall it comes against
-    int32_t foundLink(const LineAnswer* contact);      // 0x004F7E8C, for `onFound`
-    int32_t foundWeapon(const LineAnswer* contact);    // 0x004F8254, for `onWeapon`
+    // 0x004F8254, for `onWeapon`, asked first: whether what touched it may hit it now, noted in `lastHit`. Not one that it was hit by the like of
+    // a moment ago.
+    int32_t mayBeHit(const LineAnswer* contact);
+    int32_t noteHit(const LineAnswer* contact);        // 0x004F7E8C, for `onFound`: `lastHit` is what hit it; what hit may break or stop. Always 0
 
     // --- it sees Link (enemy_sight.cpp) ---
     int32_t touchedBody(const LineAnswer* contact);    // 0x004F7A60, for `onTouched`
@@ -398,23 +415,23 @@ public:
     uint8_t m657 = 0;                                // +0x657
     Counter m658;                                    // +0x658: as it ends its reactions are told
     Counter m664;                                    // +0x664: bit 26 of `m5A0` is set while it runs
-    // From here to +0x72C each says how long it isn't hit by one kind of thing again.
-    Counter m670;                                    // +0x670
-    Counter m67C;                                    // +0x67C
-    Counter m688;                                    // +0x688
-    Counter m694;                                    // +0x694
-    Counter m6A0;                                    // +0x6A0
-    Counter m6AC;                                    // +0x6AC
-    Counter m6B8;                                    // +0x6B8
-    Counter m6C4;                                    // +0x6C4
-    Counter m6D0;                                    // +0x6D0
+    // From here to +0x72C each says how long it isn't hit by one kind of thing again (mayBeHit).
+    Counter m670;                                    // +0x670: by anything
+    Counter m67C;                                    // +0x67C: the sword: the blows 2 and 4
+    Counter m688;                                    // +0x688: its blow 0
+    Counter m694;                                    // +0x694: its blow 1
+    Counter m6A0;                                    // +0x6A0: its blow 3
+    Counter m6AC;                                    // +0x6AC: the sword's beam
+    Counter m6B8;                                    // +0x6B8: fire
+    Counter m6C4;                                    // +0x6C4: ice
+    Counter m6D0;                                    // +0x6D0: a whirlwind
     Counter m6DC;                                    // +0x6DC
-    Counter m6E8;                                    // +0x6E8
-    Counter m6F4;                                    // +0x6F4
-    Counter m700;                                    // +0x700
-    Counter m70C;                                    // +0x70C
-    Counter m718;                                    // +0x718
-    Counter m724;                                    // +0x724
+    Counter m6E8;                                    // +0x6E8: a shock wave
+    Counter m6F4;                                    // +0x6F4: the hammer
+    Counter m700;                                    // +0x700: the hook of the Hookshot
+    Counter m70C;                                    // +0x70C: the boomerang: 10 frames, once it was hit
+    Counter m718;                                    // +0x718: the net
+    Counter m724;                                    // +0x724: the Sand Rod's magic
     Counter m730;                                    // +0x730
     Counter m73C;                                    // +0x73C
     PointSlot points[2];                             // +0x748: balls it is kept out of walls with, too: how wide, and over it where
@@ -432,9 +449,11 @@ public:
     int16_t m788 = -1;                               // +0x788
     float m78C[3] = {0.0f, 0.0f, 0.0f};              // +0x78C: written by push() before it is read
     float m798 = 1.2f;                               // +0x798
-    float m79C[3] = {0.0f, 0.0f, 0.0f};              // +0x79C
+    uint32_t m79C = 0;                               // +0x79C: the number of the hook of the Hookshot that caught in it
+    uint32_t m7A0 = 0;                               // +0x7A0: the same
+    uint32_t hitBy = 0;                              // +0x7A4: the number of what hit it this frame
     float m7A8[3] = {0.0f, 0.0f, 0.0f};              // +0x7A8: moved by this too, once: by a belt it stands on
-    HitRecord lastHit;                               // +0x7B4
+    HitRecord lastHit;                               // +0x7B4: what may hit it, until noteHit takes it for `hit`
     uint8_t mode = 0;                                // +0x7FC: 0 to 5
     // Called in place of the class's own: `m804` as it is posed, `m81C` as a motion is to start, the others in 0x004F5BD8 and `m800` in
     // 0x004F68AC.
@@ -460,7 +479,7 @@ public:
     float m84C = 0.0f;                               // +0x84C: a distance, squared (setNear)
     uint8_t m850 = 2;                                // +0x850
     uint8_t m851 = 0;                                // +0x851: how solid modelColor is
-    uint8_t m852 = 0;                                // +0x852
+    uint8_t m852 = 0;                                // +0x852: 1, its own kind doesn't hit it
     uint8_t m853 = 0;                                // +0x853
     float m854 = 0.0f;                               // +0x854
     uint8_t m858 = 1;                                // +0x858
@@ -484,8 +503,8 @@ public:
     uint8_t m89D = 0;                                // +0x89D
     uint8_t m89E = 0;                                // +0x89E
     uint8_t m89F = 0;                                // +0x89F
-    uint32_t m8A0 = 0;                               // +0x8A0
-    uint32_t m8A4 = 0;                               // +0x8A4
+    uint32_t m8A0 = 0;                               // +0x8A0: the number of a shock wave that doesn't hit it again
+    uint32_t m8A4 = 0;                               // +0x8A4: the number of a whirlwind that doesn't
     float m8A8[3] = {0.0f, 0.0f, 0.0f};              // +0x8A8: how far it came, with all that pushed it
     uint8_t m8B4 = 0;                                // +0x8B4: 1 from when the ball of its walls is asked
     uint8_t m8B5 = 0;                                // +0x8B5: made in a room of the kind 0x14

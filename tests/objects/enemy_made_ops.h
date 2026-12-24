@@ -7,9 +7,12 @@
 
 #include "block_image.h"
 
-namespace albw::enemies {
+namespace albw {
+class ActorEffects;
+namespace enemies {
 class Enemy;
 }
+}  // namespace albw
 
 namespace objtest {
 
@@ -24,6 +27,7 @@ void enemyImage(BlockImage& img, const BlockImage::Writer& w, const albw::enemie
 
 // Its effects' two links while something of it runs, each made anew, or none; and what was played since this was last asked.
 void linkEffects(bool on);
+void linkAlso(albw::ActorEffects& effects);   // the same two links for another's
 std::string playedByEnemy();
 // The two numbers of the ground that were set in them; and its model's colors with what else of it is said.
 std::string groundOfEffects();

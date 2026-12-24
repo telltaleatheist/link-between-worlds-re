@@ -6,6 +6,7 @@
 #include "game/actor/area_change_clip.h"
 #include "game/collision/collision_mgr.h"
 #include "game/common/actors.h"
+#include "game/common/state_mgr.h"
 
 namespace albw {
 
@@ -116,6 +117,39 @@ public:
     float m46C[2] = {};   // +0x46C: which way it goes, z then x
     float m474 = 0.0f;    // +0x474: how fast
     uint8_t m47E = 0;     // +0x47E: it runs
+};
+
+// An icicle that falls ("ObjIcicle").
+class ActorIcicle : public Actor006F64F4 {
+public:
+    void breakUp(int32_t shown);   // 0x0051228C: it is gone, with a sound; pieces fly when it is `shown`
+};
+
+// The hook of the Hookshot ("ObjHookShot").
+class ActorHookshot : public Actor006F64F4 {
+public:
+    enum State : int8_t { kWaits = 0, kFlies = 1, kComesBack = 6 };
+    // 0x0018E508: it caught in something. False when it goes on: caught already, or in another state.
+    bool caught();
+
+    StateMgr<ActorHookshot> state;   // +0x49C
+    uint8_t m55D = 0;     // +0x55D: it caught
+    uint8_t m55E = 0;     // +0x55E: the better one: it flies faster
+};
+
+// A ball of fire that is thrown ("ObjFireBall").
+class ActorFireBall : public Actor006F64F4 {
+public:
+    void hitSomething();                             // 0x0018B718: it goes out over water, and else leaves a pillar of fire, unless it has just been thrown
+    int32_t metUnder(const LineAnswer* answer);      // 0x0018C364: what is under it: `overWater`
+    void leavePillar();                              // 0x0018BC14: a pillar of fire where it is, and it is gone
+
+    uint8_t m4EC = 0;         // +0x4EC: which kind of pillar
+    uint8_t overWater = 0;    // +0x4F3
+    uint32_t m50C = 0;        // +0x50C: the pillar's too
+    float from[3] = {};       // +0x52C: where it was thrown from
+    uint8_t m539 = 0;         // +0x539: it hit something less than 2 from there
+    uint8_t m53A = 0;         // +0x53A: 1, it leaves none, and stays
 };
 
 // The ice of the Ice Rod.

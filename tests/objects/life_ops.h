@@ -12,6 +12,8 @@
 
 namespace albw {
 class Actor;
+struct ActorProfile;
+struct ActorReaction;
 class Shape;
 struct Placement;
 struct Object00706E20;
@@ -24,6 +26,9 @@ void actorsImage(BlockImage& img, const albw::Object00706E20& actors);
 
 // A shape at its place, which may be inside another object.
 void shapeImage(const BlockImage::Writer& w, const albw::Shape& s);
+
+// Which of the profile's reactions `r` is, as life_run.py's _profile says where a pointer into a profile points.
+uint32_t reactionOf(const albw::ActorProfile& p, const albw::ActorReaction* r);
 
 // A list's member (0x10 bytes) of the object at `owner`.
 template <class T>

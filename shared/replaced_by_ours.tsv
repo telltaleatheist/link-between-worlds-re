@@ -356,6 +356,7 @@ address	upstream_source	left_out	ours	story
 00178D58	src/work8/perm_server/00178D58_match.cpp	yes	src/game/layout/text_box.cpp	ALBW-284
 00179104	src/work8/sol2/variants/00179104_7.c	yes	src/game/common/message_text.cpp	ALBW-416
 0017A4F8	src/work7/gpt16/func_0017A4F8.cpp	yes	src/game/layout/text_box.cpp	ALBW-284
+0018C364	src/work7/gpt16/func_0018C364.cpp	yes	src/game/common/met_actors.cpp	ALBW-524
 00199178	src/work7/ds4/f_3B5F78.cpp	no	src/game/common/action_prompt.cpp	ALBW-449
 001991F0	src/work8/lead/matched_1020/001991F0_replace_hsweep2_1127.cpp	yes	src/game/common/action_prompt.cpp	ALBW-449
 00199260	src/work8/lead/matched_1020/00199260_replace_weak2tmpl_1127.cpp	yes	src/game/common/action_prompt.cpp	ALBW-449
@@ -2321,6 +2322,7 @@ address	upstream_source	left_out	ours	story
 00504CC0	src/work8/lead/matched_1020/00504CC0_replace_audit_1210.cpp	yes	src/game/graphics/model_instance.cpp	ALBW-237
 0050D454	src/work7/gpt28/func_0050D454.cpp	yes	src/game/message/msg_mgr.h	ALBW-392
 0050D47C	src/work8/audit_reloc/fix/src/0050D47C.cpp	yes	src/game/message/msg_mgr.h	ALBW-392
+0051228C	src/work8/lead/matched_1020/0051228C.cpp	yes	src/game/common/met_actors.cpp	ALBW-524
 005182D0	src/work8/lead/matched_1020/005182D0_replace_audit_1210.cpp	yes	src/game/player/player.cpp	ALBW-423
 005183A4	src/work7/gpt28/func_005183A4.cpp	yes	src/game/player/link_models.cpp	ALBW-410
 00518454	src/work7/gpt20/func_00518454.cpp	yes	src/game/common/world_objects.h	ALBW-410
@@ -2977,6 +2979,7 @@ address	upstream_source	left_out	ours	story
 00654444	src/work7/gpt22/func_00654444.cpp	yes	src/game/player/state_machine.cpp	ALBW-224
 00656CA4	src/work8/opus_fam/a1/006563C8.cpp	no	src/game/common/state_mgr.h	ALBW-400
 0065888C	src/work8/opus_fam/a1/006563C8.cpp	no	src/game/common/state_mgr.h	ALBW-311
+00659688	src/work8/opus_fam/a1/006563C8.cpp	no	src/game/common/state_mgr.h	ALBW-524
 00661C18	src/work8/lead/matched_1020/00661C18_replace_weak2tmpl_1127.cpp	yes	src/game/common/state_mgr.h	ALBW-345
 00663BDC	src/work8/opus_fam/a1/006563C8.cpp	no	src/game/common/state_mgr.h	ALBW-216
 0066BD18	src/work8/lead/matched_1020/0066BD18_replace_weak2tmpl_1127.cpp	yes	src/game/common/state_mgr.h	ALBW-382

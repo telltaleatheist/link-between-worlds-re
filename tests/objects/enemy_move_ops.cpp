@@ -14,9 +14,11 @@
 #include "game/collision/shape.h"
 #include "game/common/actors.h"
 #include "game/common/met_actors.h"
+#include "game/effect/effect_links.h"
 #include "game/enemies/enemy.h"
 #include "game/enemies/reactions.h"
 #include "life_ops.h"
+#include "made_player.h"
 #include "quiet_actor.h"
 
 namespace objtest {
@@ -26,6 +28,7 @@ namespace {
 using albw::enemies::Enemy;
 
 std::string gLog;
+void note(const std::string& what) { gLog += (gLog.empty() ? "" : " ") + what; }
 std::vector<uint32_t> gSays, gHears;
 size_t gTold, gHeard;
 bool gLinked, gOwn;   // whether its effects have their two links, and it the listeners that are its own
@@ -70,6 +73,29 @@ void placeOthers(bool on) {
             albw::Object00706E20::sInstance->begin[i] = on ? gOther[i] : nullptr;
 }
 
+Bare<albw::EffectLink> gFireLink;   // a ball of fire's
+Bare<albw::EffectUser> gFireUser;
+Bare<albw::EffectUserFile> gFireFile;
+
+// A hook with a machine of the test's.
+struct Hook : QuietActor<albw::ActorHookshot> {
+    using Mgr = albw::StateMgr<albw::ActorHookshot>;
+    void starts() { note("starts"); }
+    void ends(int32_t next) { note("ends" + hex(uint32_t(next))); }
+    void has(uint32_t which) {
+        state.owner = this;
+        if (which & 1)
+            start[1] = static_cast<Mgr::Func>(&Hook::starts);
+        if (which & 2)
+            for (Mgr::ExitFunc& e : end)
+                e = static_cast<Mgr::ExitFunc>(&Hook::ends);
+        state.enter = start;
+        state.exit = end;
+    }
+    Mgr::Func start[8] = {};
+    Mgr::ExitFunc end[8] = {};
+};
+
 albw::Actor* otherOf(uint32_t type, const std::vector<uint32_t>& v) {
     if (type == 0)
         return ::new QuietActor<albw::Actor006F64F4>;
@@ -81,6 +107,45 @@ albw::Actor* otherOf(uint32_t type, const std::vector<uint32_t>& v) {
     }
     if (type == 2)
         return ::new QuietActor<albw::Actor00726B3C>;
+    if (type == 4) {
+        auto* const icicle = ::new QuietActor<albw::ActorIcicle>;
+        linkAlso(icicle->effects);
+        return icicle;
+    }
+    if (type == 5) {
+        auto* const hook = ::new Hook;
+        hook->state.current = int8_t(v.at(0));
+        hook->state.previous = 0;
+        hook->state.count = v.at(1);
+        hook->m55D = uint8_t(v.at(2));
+        hook->m55E = uint8_t(v.at(3));
+        hook->m3E8 = v.at(4);
+        hook->has(v.at(5));
+        return hook;
+    }
+    if (type == 6) {
+        auto* const fire = ::new QuietActor<albw::ActorFireBall>;
+        fire->m4EC = uint8_t(v.at(0));
+        fire->m50C = v.at(1);
+        for (size_t i = 0; i < 3; ++i) {
+            fire->from[i] = real(v.at(2 + i));
+            fire->m3D0[i] = real(v.at(7 + i));
+        }
+        fire->m53A = uint8_t(v.at(5));
+        fire->m2E0 = v.at(6);
+        fire->record.arg13 = real(v.at(10));
+        if (v.size() > 11 && v[11]) {
+            gFireUser->file = &gFireFile.get();
+            gFireLink->user = &gFireUser.get();
+            fire->effects.m20 = &gFireLink.get();
+            albw::gEffectLinkParts.findGroup = [](albw::EffectUserFile*, const char* name) {
+                note(std::string("effect:") + name);
+                return static_cast<const albw::EffectCallGroup*>(nullptr);
+            };
+            albw::gEffectLinkParts.start = [](albw::EffectLink&, const albw::EffectStart&, int32_t, int32_t, int32_t) { return albw::EffectPlayed(); };
+        }
+        return fire;
+    }
     auto* const belt = ::new QuietActor<albw::ActorBelt>;
     belt->m46C[0] = real(v.at(0));
     belt->m46C[1] = real(v.at(1));
@@ -88,6 +153,81 @@ albw::Actor* otherOf(uint32_t type, const std::vector<uint32_t>& v) {
     belt->m42C = uint8_t(v.at(3));
     belt->m47E = uint8_t(v.at(4));
     return belt;
+}
+
+albw::enemies::HitPart gPart;
+albw::enemies::HitRecord gPartRecord;
+
+std::string record(const albw::enemies::HitRecord& r) {
+    const albw::HitInfo& h = r.hit;
+    std::string out = hex(r.m00) + "." + hex(r.number) + "." + words(r.m08, 3) + "." + words(r.place, 3);
+    out += "." + hex(h.m0 | uint32_t(h.m1) << 8 | uint32_t(uint8_t(h.kind)) << 16 | uint32_t(h.m3) << 24) + "." + words(h.way, 3);
+    return out + "." + hex(h.m10 | uint32_t(h.groups) << 16) + "." + words(&h.m14, 1) + "." + hex(r.m38) + "." + words(r.m3C, 3);
+}
+
+void setRecord(albw::enemies::HitRecord& r, const uint32_t* v) {
+    r.m00 = v[0];
+    r.number = v[1];
+    for (int i = 0; i < 3; ++i) {
+        r.m08[i] = real(v[2 + i]);
+        r.place[i] = real(v[5 + i]);
+        r.hit.way[i] = real(v[9 + i]);
+        r.m3C[i] = real(v[15 + i]);
+    }
+    r.hit.m0 = uint8_t(v[8]);
+    r.hit.m1 = uint8_t(v[8] >> 8);
+    r.hit.kind = int8_t(uint8_t(v[8] >> 16));
+    r.hit.m3 = uint8_t(v[8] >> 24);
+    r.hit.m10 = uint16_t(v[12]);
+    r.hit.groups = uint16_t(v[12] >> 16);
+    r.hit.m14 = real(v[13]);
+    r.m38 = v[14];
+}
+
+// It is told of a touch, `v` its four numbers; what came of it.
+std::string touch(Enemy& e, uint32_t which, const uint32_t* v) {
+    const uint32_t who = which & 0xF;
+    albw::enemies::HitRecord* const r = who == 0 ? &e.lastHit : who == 1 ? e.hit : who == 2 ? &gPartRecord : nullptr;
+    if ((which & 0x10 || which == 2) && r)
+        r->clear();
+    albw::HitInfo by;
+    by.m0 = 2;
+    by.m1 = uint8_t(v[0]);
+    by.kind = 1;
+    by.m3 = uint8_t(v[1]);
+    by.m10 = 7;
+    by.groups = 0x55;
+    by.m14 = 2.5f;
+    albw::LineAnswer a;
+    const float normal[3] = {0.5f, 0.25f, -1.0f};
+    for (int i = 0; i < 3; ++i) {
+        by.way[i] = float(1 + i);
+        a.normal[i] = normal[i];
+        a.place[i] = float(4 + i);
+        a.at[i] = float(7 + i);
+    }
+    a.m1C = 0.125f;
+    a.kind = 9;
+    a.number = v[3];
+    a.hit = v[0] == 0x100 ? nullptr : &by;
+    a.part = v[2];
+    gPart.hit = r;
+    gPart.reaction = e.m4B0;
+    const int32_t got = who == 0 ? e.onWeapon.met(a) : who == 1 ? e.onFound.met(a) : gPart.noteHit(&a);
+    std::string out = hex(uint32_t(got)) + "<" + (r ? record(*r) : "-") + ";" + hex(e.m70C.now) + "." + hex(e.m70C.limit) + "." + words(&e.m70C.step, 1) + ";" + hex(e.m79C) + "." + hex(e.m7A0) + "." +
+                      hex(e.hitBy) + ";" + hex(e.m4B5);
+    for (size_t i = 2; i < 6; ++i) {
+        if (!gOther[i])
+            continue;
+        out += ";" + hex(gOther[i]->m2D7);
+        if (const auto* const hook = dynamic_cast<const albw::ActorHookshot*>(gOther[i]))
+            out += "." + words(hook->m3DC, 3) + "." + hex(hook->state.count) + "." + hex(uint8_t(hook->state.current)) + "." + hex(uint8_t(hook->state.previous)) + "." + hex(hook->m55D);
+        else if (const auto* const icicle = dynamic_cast<const albw::ActorIcicle*>(gOther[i]))
+            out += icicle->sound3F0 ? ".1" : ".0";
+        else if (const auto* const fire = dynamic_cast<const albw::ActorFireBall*>(gOther[i]))
+            out += "." + hex(fire->overWater) + "." + hex(fire->m539);
+    }
+    return out + ">";
 }
 
 // What is told of a face, `v` its nine numbers; what came of it.
@@ -162,6 +302,14 @@ void set(Enemy& e, uint32_t off, uint32_t v) {
         (k ? p.place[k - 1] : p.value) = real(v);
         return;
     }
+    if (off >= 0x670 && off < 0x748) {
+        albw::enemies::Counter* const counts[] = {&e.m670, &e.m67C, &e.m688, &e.m694, &e.m6A0, &e.m6AC, &e.m6B8, &e.m6C4, &e.m6D0,
+                                                  &e.m6DC, &e.m6E8, &e.m6F4, &e.m700, &e.m70C, &e.m718, &e.m724, &e.m730, &e.m73C};
+        albw::enemies::Counter& c = *counts[(off - 0x670) / 0xC];
+        const uint32_t k = (off - 0x670) % 0xC;
+        k == 0 ? void(c.now = v) : k == 4 ? void(c.limit = v) : void(c.step = real(v));
+        return;
+    }
     switch (off) {
     case 0x54: e.record.room = int16_t(uint16_t(v)); return;
     case 0x2CC: e.m2CC = v; return;
@@ -195,7 +343,14 @@ void set(Enemy& e, uint32_t off, uint32_t v) {
     case 0x657: e.m657 = uint8_t(v); return;
     case 0x768: e.pointsSet = uint8_t(v); return;
     case 0x76C: e.m76C = uint8_t(v); return;
-    case 0x79C: case 0x7A0: case 0x7A4: three(e.m79C, 0x79C); return;
+    case 0x4B4: e.m4B4 = uint8_t(v); return;
+    case 0x4B5: e.m4B5 = uint8_t(v); return;
+    case 0x79C: e.m79C = v; return;
+    case 0x7A0: e.m7A0 = v; return;
+    case 0x7A4: e.hitBy = v; return;
+    case 0x852: e.m852 = uint8_t(v); return;
+    case 0x8A0: e.m8A0 = v; return;
+    case 0x8A4: e.m8A4 = v; return;
     case 0x7A8: case 0x7AC: case 0x7B0: three(e.m7A8, 0x7A8); return;
     case 0x7FC: e.mode = uint8_t(v); return;
     case 0x848: e.m848 = uint8_t(v); return;
@@ -256,6 +411,25 @@ bool enemyMoveOp(const std::string& text, std::string& answer, std::string& bloc
         gOther[x(0)] = other;
         return true;
     }
+    if (verb == "asks") {
+        e.m4B0 = x(0) < 4 ? &e.profile->reactions[x(0)] : nullptr;
+        return true;
+    }
+    if (verb == "taken") {
+        const_cast<albw::ActorProfile*>(e.profile)->reactions[x(0)].taken[x(1)] = int16_t(x(2));
+        return true;
+    }
+    if (verb == "record") {
+        uint32_t v[18];
+        for (size_t i = 0; i < 18; ++i)
+            v[i] = x(1 + i);
+        setRecord(x(0) ? e.lastHit : *e.hit, v);
+        return true;
+    }
+    if (verb == "pillar") {
+        albw::actorProfile(0x2E)->make = x(0) ? albw::actorProfile(360)->make : +[](const albw::Placement&) { return static_cast<albw::Actor*>(nullptr); };
+        return true;
+    }
     if (verb == "least") {
         for (size_t i = 0; i < 2; ++i)
             albw::Actor006F64F4::s706E38[i] = real(x(i));
@@ -304,6 +478,8 @@ bool enemyMoveOp(const std::string& text, std::string& answer, std::string& bloc
             e.hittingShape = nullptr;
         else if (w[0] == "effects")
             gLinked = false;
+        else if (w[0] == "hit")
+            e.hit = nullptr;
         else
             e.profile = nullptr;
         return true;
@@ -337,6 +513,16 @@ bool enemyMoveOp(const std::string& text, std::string& answer, std::string& bloc
         float push[3] = {1.0f, 2.0f, 3.0f};
         const bool met = e.pushOut(x(4) ? push : nullptr, shapeOf(x(0)), &gOthers, x(1), x(2) ? &gFirst : nullptr, x(3) < 4 ? &e.profile->reactions[x(3)] : nullptr);
         answer = std::string(met ? "1," : "0,") + bytes(push);
+    } else if (verb == "touch") {
+        albw::Object00706E20& actors = *albw::Object00706E20::sInstance;
+        const std::vector<albw::Actor*> there(actors.begin, actors.begin + actors.slotCount);
+        for (size_t i = 1; i < w.size(); i += 4) {
+            const uint32_t v[4] = {x(i), x(i + 1), x(i + 2), x(i + 3)};
+            note(touch(e, x(0), v));
+        }
+        for (size_t i = 0; i < there.size(); ++i)   // what was made stays
+            if (actors.begin[i] && actors.begin[i] != there[i])
+                addMade(actors.begin[i]);
     } else if (verb == "face") {
         for (size_t i = 1; i < w.size(); i += 9) {
             uint32_t v[9];

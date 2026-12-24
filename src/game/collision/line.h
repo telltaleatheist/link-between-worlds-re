@@ -13,7 +13,7 @@ struct HitInfo {
     uint8_t m0 = 0;            // +0x00: the last list the target was put in, as asked for
     uint8_t m1 = 0;            // +0x01: what it hits as, one of the eighteen kinds of hit (hitWeaponName); 0x1F, as a target is made: none
     int8_t kind = 0;           // +0x02: how hard (-1 a push, 0 to 2 the three damage sizes, 3 to 9 the special ones)
-    uint8_t m3 = 0;            // +0x03
+    uint8_t m3 = 0;            // +0x03: of what element (ActorReaction::element)
     float way[3] = {};         // +0x04: which way it hits; 0, 0, 0 for none
     uint16_t m10 = 0;          // +0x10: the damage
     uint16_t groups = 0;       // +0x12: whom it may touch: a bit for each ActorReaction::targetList
@@ -29,7 +29,8 @@ struct LineAnswer {
     uint32_t m24 = 0;         // +0x24
     uint32_t number = 0;      // +0x28: whose it is
     const HitInfo* hit = nullptr;   // +0x2C: a target's; null of what isn't one
-    uint32_t part = 0;        // +0x30: which part of it; a line isn't told. Of a target its +0x38, a float
+    // +0x30: which part of it; a line isn't told. Of a target its +0x38, a float; of a sword's its bits 28 to 31 say which blow it is
+    uint32_t part = 0;
     const ActorReaction* reaction = nullptr;   // +0x34: the asker's, when a target is told
     uint8_t m38 = 0;          // +0x38: a target's: what asks may be pushed
     float at[3] = {};         // +0x3C: a target's: where the shape stands that is told of

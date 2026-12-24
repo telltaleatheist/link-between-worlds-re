@@ -138,7 +138,7 @@ void Enemy::standOnGround() {
     easeWall();
     clear(m590);
     clear(m7A8);
-    m79C[2] = 0.0f;
+    hitBy = 0;
     m8B4 = 0;
 
     if (m59C & (kStands | kPushedByOthers)) {

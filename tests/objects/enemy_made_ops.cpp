@@ -316,6 +316,11 @@ void linkEffects(bool on) {
         gLink->m24 = gSounds->m1C = -1;
 }
 
+void linkAlso(albw::ActorEffects& effects) {
+    effects.m20 = &gLink.get();
+    effects.m24 = &gSounds.get();
+}
+
 std::string playedByEnemy() { return std::exchange(gLog, {}); }
 
 std::string enemyModel() { return modelText(); }
@@ -354,7 +359,7 @@ void enemyImage(BlockImage& img, const Writer& w, const Enemy& e) {
     floats(w, 0x4A0, e.hittingSize2, 3);
     const std::pair<const ActorReaction*, uint32_t> reactions[] = {{e.m4AC, 0x4AC}, {e.m4B0, 0x4B0}};
     for (const auto& [r, at] : reactions)
-        w.u32(at, r ? 1 : 0);   // null: none of what sets them is ported
+        w.u32(at, reactionOf(*e.record.profile, r));
     w.u8(0x4B4, e.m4B4);
     w.u8(0x4B5, e.m4B5);
     floats(w, 0x4B8, e.wallMiddle, 3);
@@ -377,8 +382,8 @@ void enemyImage(BlockImage& img, const Writer& w, const Enemy& e) {
     w.u16(0x50E, uint16_t(e.m50E));
     w.u32(0x510, a3(e.reactions));
     delegate(w.sub(0x514), 0x006F4C98, e.onTouched, e, e.onTouched.method == &Enemy::touchedBody, 0x004F7A60);
-    delegate(w.sub(0x524), 0x006F4C98, e.onFound, e, e.onFound.method == &Enemy::foundLink, 0x004F7E8C);
-    delegate(w.sub(0x534), 0x006F4C98, e.onWeapon, e, e.onWeapon.method == &Enemy::foundWeapon, 0x004F8254);
+    delegate(w.sub(0x524), 0x006F4C98, e.onFound, e, e.onFound.method == &Enemy::noteHit, 0x004F7E8C);
+    delegate(w.sub(0x534), 0x006F4C98, e.onWeapon, e, e.onWeapon.method == &Enemy::mayBeHit, 0x004F8254);
     delegate(w.sub(0x544), 0x006F4C98, e.onOther, e, e.onOther.method == &Enemy::foundOther, 0x004F7BB8);
     delegate(w.sub(0x554), 0x006F4C98, e.onGround, e, e.onGround.method == &Enemy::metGround, 0x004F4A68);
     floats(w, 0x564, e.m564, 3);
@@ -428,7 +433,9 @@ void enemyImage(BlockImage& img, const Writer& w, const Enemy& e) {
         w.u16(0x782 + 2 * i, uint16_t(from782[i]));
     floats(w, 0x78C, e.m78C, 3);
     w.f32(0x798, e.m798);
-    floats(w, 0x79C, e.m79C, 3);
+    w.u32(0x79C, e.m79C);
+    w.u32(0x7A0, e.m7A0);
+    w.u32(0x7A4, e.hitBy);
     floats(w, 0x7A8, e.m7A8, 3);
     hitRecord(w.sub(0x7B4), e.lastHit);
     w.u8(0x7FC, e.mode);
