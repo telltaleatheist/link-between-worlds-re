@@ -13,7 +13,10 @@
 #include "game/common/actors.h"
 #include "game/common/stage_object.h"
 #include "game/common/world_objects.h"
+#include "game/player/player.h"
+#include "game/player/state_machine.h"
 #include "life_ops.h"
+#include "quiet_actor.h"
 
 namespace objtest {
 
@@ -23,6 +26,7 @@ using albw::CollisionMgr;
 using albw::CollisionTarget;
 
 std::vector<CollisionTarget*> gTargets;
+std::vector<QuietSwingDoor*> gDoors;   // whose each target is, or null
 std::array<albw::ActorReaction, 16> gReactions;
 std::vector<std::string> gTold;
 uint32_t gReplies, gLeft;
@@ -170,10 +174,16 @@ bool hitVerb(const std::string& verb, const std::vector<std::string>& w, const s
     const auto x = [&](size_t i) { return uint32_t(std::stoul(w.at(i), nullptr, 16)); };
     const auto plain = [&](size_t i) { return w.at(i) == "-" ? nullptr : colliders.at(x(i))->shape; };
     answer = "-";
-    if (verb == "target") {
+    if (verb == "target" || verb == "door") {
         const sead::ScopedCurrentHeapSetter current(courseHeap());
         void* const block = sead::allocFromCurrentHeap(CollisionTarget::k3dsSize, sizeof(CollisionTarget));
-        gTargets.push_back(new (block) CollisionTarget(sead::Heap::address3dsOf(block)));
+        gDoors.push_back(verb == "door" ? ::new QuietSwingDoor : nullptr);
+        void* place = block;
+        if (gDoors.back()) {   // the door's own, made again so that it is in the heap as the original's
+            gDoors.back()->target.~CollisionTarget();
+            place = &gDoors.back()->target;
+        }
+        gTargets.push_back(::new (place) CollisionTarget(sead::Heap::address3dsOf(block)));
         gOwn.push_back(std::make_unique<Hearer>(hex(uint32_t(gOwn.size()))));
         answer = whole(*gTargets.back());
     } else if (verb == "aim") {
@@ -207,6 +217,11 @@ bool hitVerb(const std::string& verb, const std::vector<std::string>& w, const s
         else
             CollisionMgr::removeTarget(t);
         answer = lists() + " " + whole(t);
+    } else if (verb == "unasks") {
+        QuietSwingDoor& door = *gDoors.at(x(0));
+        door.m474 = uint8_t(x(1));
+        albw::player::gameHost().call3249B4(&door);
+        answer = hex(door.m474) + " " + lists() + " " + whole(door.target);
     } else if (verb == "react") {
         albw::ActorReaction& r = gReactions.at(x(0)) = {};
         r.targetList = int16_t(uint16_t(x(1)));

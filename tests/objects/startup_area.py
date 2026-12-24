@@ -35,7 +35,7 @@ What sets the scene (nothing compared):
 
 What calls (compared: everything the calls can write):
   'rycall f a b'       0 0x0016B5B8 for the area a over b frames; 1 to 4 0x0027355C, 0x00271AB8, 0x00271D94, 0x00272C20; 5
-                       0x0016B8DC; 6 0x00270784 over a frames; 7 0x003879FC of object a
+                       0x0016B8DC; 6 0x00270784 over a frames; 7 0x003879FC of object a; 8 0x002706E0 over a frames
   'ryshow path n c v'  0x0027033C over n frames, with the color v (c 1) or none; the path @: the very text of filter 5's file
   'ryplay k n q ..'    0x001696F8 of filter k's animator over n frames, +0x58 q (100: a count of -1; 200: as Link's states ask, and what it answers left out); six words for each
                        animation asked for
@@ -53,7 +53,7 @@ LIGHT, ASSETS, FILTERS, SINGLETON, ENGINE, LINK, PLAY, ROOM, ACTORS = (0x0070BB1
                                                                       0x0070FB60, 0x00708998, 0x00709DF8, 0x00706E20)
 RESET, NEW, MAKE_FILTER, SET_UP, MAKE_ANIMATOR, SET_ANIMATION, SET_UP_ANIMATOR = (0x001B8B1C, 0x0010BAB4, 0x0016D9C0, 0x0016CF38, 0x0016A2FC,
                                                                                   0x0016A2A4, 0x0016A02C)
-CALLS = (0x0016B5B8, 0x0027355C, 0x00271AB8, 0x00271D94, 0x00272C20, 0x0016B8DC, 0x00270784, 0x003879FC)
+CALLS = (0x0016B5B8, 0x0027355C, 0x00271AB8, 0x00271D94, 0x00272C20, 0x0016B8DC, 0x00270784, 0x003879FC, 0x002706E0)
 SHOW, PLAY_ANIMATIONS, LIGHTS_NUMBER, SAFE_STRING = 0x0027033C, 0x001696F8, 0x00588C58, 0x006F5988
 FILE_ROOT, LIST_BY_KEY, ENTRY_BY_INDEX, READ = 0x003C7A20, 0x00560EF8, 0x005610A8, 0x001B8290
 ANSWERS = (0x0010B3E4, 0x00109494)     # mov r0, #0 or #1, then bx lr
@@ -269,7 +269,7 @@ class AreaOps:
                     o.call(0x0010CF28, [size, heap, 4])
         elif kind == 'rycall':
             f = x[0]
-            args = {0: lambda: [g, x[1]], 5: lambda: [g], 6: lambda: [p, x[1]], 7: lambda: [self._object(x[1])]}.get(f, lambda: [a])()
+            args = {0: lambda: [g, x[1]], 5: lambda: [g], 6: lambda: [p, x[1]], 8: lambda: [p, x[1]], 7: lambda: [self._object(x[1])]}.get(f, lambda: [a])()
             call(CALLS[f], args, [x[2]] if f == 0 else [])
             return self._line()
         elif kind == 'ryshow':

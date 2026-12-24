@@ -789,6 +789,8 @@ class MachineWorld(parts.PartsWorld):
             say(call([self.addr(args[0]), word(1)])[2])
         elif at == 0x002D5350:
             call([action(), word(1), word(2)], [word(3)])
+        elif at == 0x002D56A8:
+            call([action()], [word(1)])
         elif at == 0x002D57FC:
             call([action(), word(1)], [word(2)])
         elif at == 0x002D5AB0:

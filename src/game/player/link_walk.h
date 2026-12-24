@@ -37,6 +37,9 @@ bool passedFrame(const LinkModel::Motion& motion, float frame);
 
 // 0x002900EC: the walking speed, by how far the stick is pushed and what he carries.
 float walkSpeed(StateMachine& machine, int32_t flat);
+// 0x002D56A8: his steps with something in hand, his feet going where the stick points and his body facing as it did: a twentieth of the stick's
+// way times `scale` a step, with one motion for forward and back and one for sideways, and that of his upper body while the stick is let go.
+void walkAiming(StateAction& action, float scale);
 // 0x002D5350: the motion of going at `speed` (standing, two walks by `seven` and 10 to run) and its rate, then the
 // footsteps. With `walk` the upper body is left alone.
 void walkMotion(StateAction& action, int32_t walk, int32_t seven, float speed);

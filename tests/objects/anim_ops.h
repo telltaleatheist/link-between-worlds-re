@@ -238,6 +238,29 @@ bool op(const std::string& op, const std::vector<std::string>& text, X x, ModelI
             const float v = h3dReadCurve(h, curve, {&gSlot, 1}, toFloat(x(i)));
             answer += words(&v, 1) + ":" + hx(gSlot.key ? h.contents.address3ds + gSlot.key - 1 : 0) + "," + words(&gSlot.rounds, 7) + ";";
         }
+    } else if (op == "yadoor") {
+        static albw::Actor00726954& door = *::new objtest::QuietSwingDoor;
+        const std::string gone = text.size() > 1 ? text[1] : "";
+        door.instance = gone == "i" ? nullptr : inst;
+        door.animator = gone == "a" ? nullptr : a;
+        albw::player::gameHost().call1E4090(&door, int32_t(x(0)));
+        answer = line(inst);
+    } else if (op == "yatrack") {
+        const auto& clip = *static_cast<const BchAnimation*>(dynamic_cast<BchResource*>(last)->animations.ptrs[x(0)]);
+        answer.clear();
+        for (size_t i = 2; i < text.size(); ++i) {
+            uint32_t bits[16] = {0xFFFFFFFFu};
+            for (uint32_t k = 1; k < 16; ++k)
+                bits[k] = 0x3F800000u + k;
+            BchBonePose pose;
+            static_assert(sizeof pose == sizeof bits, "a joint's pose is 16 words");
+            std::memcpy(static_cast<void*>(&pose), bits, sizeof pose);
+            albw::player::gameHost().call568068(clip, &pose, int32_t(x(1)), toFloat(x(i)));
+            std::memcpy(bits, &pose, sizeof bits);
+            float shown[16];
+            std::memcpy(shown, bits, sizeof shown);
+            answer += words(shown, 16) + ";";
+        }
     } else if (op == "yafind") {
         const auto* const bch = dynamic_cast<BchResource*>(last);
         const std::string name = nameOf(text[2], bch, inst), gone = text.size() > 3 ? text[3] : "";

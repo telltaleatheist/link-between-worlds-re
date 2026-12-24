@@ -311,6 +311,12 @@ inline uint32_t runDo(const std::string& what) {
     else if (what == "place") s.placeMade();
     else if (what == "hearts") s.readHeartsAgain();
     else if (what == "fails") s.gaugeFails();
+    else if (what == "asked" || what == "unasked") {
+        auto& ui = *albw::Object007142C8::sInstance;
+        ui.playScreen = what == "asked" ? &s : nullptr;
+        albw::player::gameHost().call519D38(&ui);
+        ui.playScreen = nullptr;
+    }
     else if (what == "bring") s.bringGauge();
     else if (what == "point") s.pointAtGauge();
     else if (what == "start") s.startGauge();

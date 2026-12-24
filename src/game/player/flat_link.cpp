@@ -75,6 +75,19 @@ ModelAnimator* animated(const BchResource* file, const char* name, uint32_t kind
 
 }  // namespace
 
+// 0x002D3110
+void FlatLink::setListed(bool on) {
+    ModelInstance2& instance = there(painting, 0x002D3124);
+    if (on)
+        instance.flags |= 1;
+    instance.setMeshes07(on ? 1 : 0);
+    instance.drawList2(on ? 1 : 0, -1);
+    if (on)
+        instance.flags |= 0x8000;
+    else
+        instance.flags &= ~0x8001u;
+}
+
 int32_t FlatLink::JointCall::placed(display::BchSkeleton&, int32_t) { notPorted(0x002D1BB8); }
 
 // 0x002D34B4

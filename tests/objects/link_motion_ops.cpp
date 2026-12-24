@@ -119,6 +119,7 @@ void give(const std::string& name, uint32_t v) {
     else if (name == "c3") h.machine.mBC[7] = uint8_t(v);
     else if (name == "c4") h.machine.mBC[8] = uint8_t(v);
     else if (name == "c5") h.machine.mBC[9] = uint8_t(v);
+    else if (name == "c9") h.machine.mBC[0xD] = uint8_t(v);
     else std::abort();
 }
 
@@ -237,6 +238,9 @@ bool linkMotionOp(const std::string& text, std::string& answer, std::string& blo
     } else if (verb == "endfade") {
         motion().endFade();
         answer = motionText(m, motion());
+    } else if (verb == "frame") {
+        albw::player::gameHost().call28D700(&motion(), toFloat(x(1)), toFloat(x(2)));
+        answer = motionText(m, motion());
     } else if (verb == "ended") {
         answer = hx(motion().ended());
     } else if (verb == "standing") {
@@ -258,6 +262,7 @@ bool linkMotionOp(const std::string& text, std::string& answer, std::string& blo
         const bool is = what == "shield"    ? machine.shieldInHand()
                         : what == "item24"  ? machine.item24InHand()
                         : what == "lamp"    ? machine.lampAtHand()
+                        : what == "follows" ? machine.shieldMayFollow()
                         : what == "carries" ? StateMachine::carries(him().player, int32_t(x(1)))
                                             : machine.getsThing(int32_t(x(1)));
         answer = hx(is);

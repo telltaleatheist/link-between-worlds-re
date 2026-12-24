@@ -356,6 +356,42 @@ def random_cases():
     return out
 
 
+ASKED = [(0x002DEFCC, 12), (0x002DEFD8, 212), (0x004EA118, 8), (0x00296098, 28), (0x002964B8, 444), (0x0048BD24, 8), (0x002590C4, 80)]
+
+# The jump table's own words, data and not code; the pitch is 0.5 at the least (0x00296574)
+ASKED_DEAD = [(a, 'run') for a in range(0x002DF050, 0x002DF074, 4)] + [(0x002590E0, 'held')]
+
+
+def asked_cases():
+    """What Link's states ask of it: the sounds stopped as the world scrolls, those of the world's things let start again, and the
+    music as he goes through a crack."""
+    out = []
+    pool = ['spool 1 5 5 1', 'spool 0 0 6 0', 'spool 0 0 7 1', 'spool 1 8 8 0']
+    for player in range(0x3FFFFFF, 0x400000D):
+        out.append((MADE + pool + ['sinfo %x 0' % player, call('scrolls'), call('scrolled', '0'), call('scrolls')], None))
+    out.append((MADE + pool + ['sinfo ffffffff 0', call('scrolls')], None))
+    out.append((MADE + [call('scrolls'), 'slcount 5 1', call('scrolls'), call('allows'), call('allows')], None))
+    out.append((MADE + [call('kinddrop'), call('allows')], None))   # no sound may start as a place is dropped, and then each may again
+    # the crack: every tenth frame and those about each limit, with music that is a stream and that is not, in the lists it changes and others
+    held = machines((0, 0, 0x21, 1), (1, 0, 0, 2), (2, 1, 0x22, 8), (3, 3, 0x23, 0), (4, 3, 0, 0), (5, 0, 0x24, 0x80), (6, 2, 0x25, 1))
+    frames = [*range(0, 340, 10), *range(116, 124), *range(318, 323), *range(628, 636), 1000, 65536, 0xFFFF, -1, -30, 0x7FFFFFFF, -0x80000000]
+    frames += random.Random(514).sample(range(700), 60)
+    for stream in (1, 0):
+        out.append((MADE + held + ['ssnd 0 0 %d' % stream] + [call('warp', '%x' % (f & 0xFFFFFFFF)) for f in frames], None))
+    out.append((MADE + ['sm2w 1c 1', 'sm2w 4c 1', call('warp', '50')], None))   # lists that count what they do not have
+    out.append((MADE + ['ssnd 0 0 1', call('warp', '50')] + machines((0, 3, 0x21, 1)) + [call('warp', '50')], None))
+    out.append((MADE + held + [call('halt'), call('halt')], None))
+    out.append((MADE + [call('halt')], None))
+    for null, what, at in (('system', 'scrolls', 0x2DEFCC), ('pool3c', 'scrolls', 0x2DEFE4), ('system', 'allows', 0x4EA118), ('pool38', 'allows', 0x29753C)):
+        out.append((MADE + ['swnull ' + null, call(what)], 'fault@%x' % at))
+    return out
+
+
+@test('startup_world_sound_asked', sources=startup_run.SOURCES + ME)
+def world_sound_asked(c):
+    startup_run.run(c, 'startup_world_sound_asked', [(NORMAL, *case) for case in asked_cases()], functions=ASKED, dead=ASKED_DEAD, start=[MADE])
+
+
 def made_cases():
     return (entering_cases() + group_cases() + going_cases() + frame_cases() + random_cases() + missing_cases())
 

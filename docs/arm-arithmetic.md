@@ -212,7 +212,7 @@ for NaN in general (#693):
 | Caller | fmodf's arguments | The compares that see the result |
 |---|---|---|
 | `0x00122688` (call at `0x001226EC`) | field `+0x8C` of the object in r4, and `[r5 + 8]`; a negative value is wrapped first (`vcmpe` at `0x001226C0`, `ble`, which an unordered value takes) | `0x001227D8` (`vcmpe s0, s19`, `vmovlo`) and `0x001227E8` (`vcmpe s19, s16`, `vmovlo`, s16 = 0) |
-| `0x0013346C` (call at `0x001334C4`) | its float argument and `[r1 + 8]`; wrapped first when below 0 (`vcmpe` at `0x00133498`, `bhs`, which an unordered value takes) | none here: the result is passed on to `0x00568068` (a tail call), and from there to `0x00690E0C` (not traced further) |
+| `0x0013346C` (call at `0x001334C4`) | its float argument and `[r1 + 8]`; wrapped first when below 0 (`vcmpe` at `0x00133498`, `bhs`, which an unordered value takes) | none here: the result is passed on to `0x00568068` (a tail call), and from there to `0x00690E0C` (`h3dPlayTrack`, `src/game/sdk/h3d_play.cpp`) |
 | `0x003F42A4` (call at `0x003F42D4`) | s0, and the time of the last key (`[r0]`), when the looping flag `[r5 + 0xC]` is set | `0x003F42E0` (`bls`), `0x003F42F4` (`blt`), `0x003F430C` (`bls`), the key search at `0x003F4334` (`bgt`), and `0x003F4374` (`vcmp`, `bne`) before the division |
 
 Whether a length of zero ever reaches these in play: not checked.

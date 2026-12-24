@@ -107,6 +107,12 @@ bool StateMachine::shieldInHand() const {
     return him.part40C.m28[1] != 0 && !him.m5AC.flat() && m84 == 0;
 }
 
+// 0x0053F958
+bool StateMachine::shieldMayFollow() const {
+    const Player& him = there(player, 0x0053F95C);
+    return him.part40C.m28[1] != 0 && albw_f32_bits(him.m5AC.m04) == 0x3F800000u && mBC[0xD] != 0;   // +0xC9
+}
+
 // 0x0053F164
 bool StateMachine::item24InHand() const {
     const Player& him = there(player, 0x0053F16C);
@@ -211,6 +217,19 @@ void LinkModel::Motion::step(float wall, bool held) {
     m06 = 0;
     animator->apply(*instance, 0);   // 0x00168E9C
     animator->plays0.ptr->m10 = rate;
+}
+
+// 0x0028D700
+void LinkModel::Motion::setFrame(float at, float rate) {
+    for (int32_t i = 0; i < animator->plays0.num; ++i) {
+        AnimatorPlay& play = animator->plays0.ptr[i];
+        const bool fromEnd = arm_fcmp(rate, 0.0f).lt() && arm_fcmp(at, 0.0f).eq();
+        play.m08 = play.m0C = fromEnd ? play.m14 : at;
+        play.m10 = rate;
+        play.m18 = 0;
+        play.m26 = 1;
+        play.m25 = 1;
+    }
 }
 
 // 0x0028D7B4

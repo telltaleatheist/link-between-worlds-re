@@ -12,7 +12,9 @@
 #include "game/common/fader_tasks.h"
 #include "game/common/met_actors.h"
 #include "game/common/object_0070bb18.h"
+#include "game/graphics/model_instance2.h"
 #include "game/common/world_objects.h"
+#include "game/player/flat_link.h"
 #include "game/player/link_leap.h"
 #include "game/player/player.h"
 #include "game/player/player_host.h"
@@ -59,7 +61,6 @@ struct AskHost final : GameHost {
         GameHost::call4102BC(a, b);
         albw::sound::setSoundLibrary(&own);
     }
-    void call2D56A8(StateAction*, float rate) override { note("2d56a8:" + word(rate)); }
     void call18B874(float* at, const float* speed, uint32_t way, int32_t strong, uint32_t number) override {
         note("18b874:" + three(at) + "," + three(speed) + "," + hex(way) + "," + hex(uint32_t(strong)) + "," + hex(number));
     }
@@ -67,10 +68,6 @@ struct AskHost final : GameHost {
 
 // One actor of each class he asks about, in link_asks_read.py's order.
 struct QuietDoor : QuietActor<albw::Actor007260C8> {
-    uint32_t action(uint32_t*) override { return 0; }
-    int32_t act(albw::ActorDeed&) override { return 0; }
-};
-struct QuietSwingDoor : QuietActor<albw::Actor00726954> {
     uint32_t action(uint32_t*) override { return 0; }
     int32_t act(albw::ActorDeed&) override { return 0; }
 };
@@ -326,6 +323,13 @@ std::string asked(GameHost& host, const std::string& what, const std::vector<std
         host.call377220(&probe, p.m2CC, f(6), int32_t(x(7)), int32_t(x(8)));
         const float from[3] = {f(0), f(1), f(2)}, to[3] = {f(3), f(4), f(5)};
         return metBy(probe, probe.goes(from, to));
+    } else if (what == "listed") {
+        host.call2D3110(p.m604->m28, int32_t(x(0)));
+        const albw::display::ModelInstance2& painting = *p.m604->m28->painting;
+        std::string out = hex(painting.flags) + ":";
+        for (int32_t i = 0; i < painting.meshes.ptrNum; ++i)
+            out += hex(static_cast<albw::display::MeshDraw*>(painting.meshes.ptrs[i])->mesh07) + ",";
+        return out;
     } else if (what == "lands") {
         p.m604->ground.kind = uint8_t(x(0));
         if (w.size() > 1)

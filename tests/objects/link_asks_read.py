@@ -22,14 +22,12 @@ from links_read import SAFE_STRING
 OPS = ('la',)
 TRIG, HOLD = 0x340, 0x44C   # in the input: the third controller's buttons
 FRAME, MAY, SEARCH = 0x001DE420, 0x0014DDEC, 0x001EA96C
-WALKS, FIRE, VARIABLE = 0x002D56A8, 0x0018B874, 0x004102BC
-ANSWERED = (WALKS, FIRE, VARIABLE)
+FIRE, VARIABLE = 0x0018B874, 0x004102BC
+ANSWERED = (FIRE, VARIABLE)
 # Not ported and not answered: both sides stop there. What his states ask, and what makes each kind of action that isn't
 STOPS = (
-    0x00147DBC, 0x00148354, 0x00148724, 0x001DD3A0, 0x001E4090, 0x001E5FC4, 0x001E6778, 0x001E8A70, 0x002706E0, 0x0028D700,
-    0x0029218C, 0x00296098, 0x002964B8, 0x002C1658, 0x002D3110, 0x002DEFCC, 0x002FDB08, 0x003249B4, 0x004D80EC, 0x004E2880, 0x004EA118,
-    0x004EAF8C, 0x004EB418, 0x004EBA34, 0x00510288, 0x00510388, 0x00519D38, 0x0052E2B8, 0x0052E7D8, 0x0053F2D4, 0x0053F958, 0x005416A0,
-    0x00556068, 0x00568068, 0x00361FA4, 0x00361B04, 0x00361BEC, 0x00362198)
+    0x00147DBC, 0x00148354, 0x00148724, 0x001DD3A0, 0x001E5FC4, 0x001E6778, 0x0029218C, 0x002C1658, 0x004D80EC, 0x004E2880,
+    0x00510288, 0x00510388, 0x0052E2B8, 0x0052E7D8, 0x0053F2D4, 0x005416A0, 0x00556068, 0x00361FA4, 0x00361B04, 0x00361BEC, 0x00362198)
 KINDS = (
     0x0032079C, 0x00347950, 0x00366FC8, 0x002DD468, 0x002D6F2C, 0x003782D4, 0x0038EFE8, 0x002DCA80, 0x00379068, 0x0028F108, 0x002DBAF4,
     0x0038DF24, 0x002567B0, 0x00365C84)
@@ -60,7 +58,6 @@ class LinkAsksOps:
             from startup_run import Fault
             raise Fault('notported@%x' % pc)
         r = [o.reg(i) for i in range(4)]
-        s0 = uc.reg_read(o.A.UC_ARM_REG_S0)
         three = lambda at: ','.join('%x' % u(at + 4 * i) for i in range(3))
         text = lambda at: o.cstr(u(at + 4))   # a sead::SafeString's
         if pc == SEARCH:
@@ -68,9 +65,7 @@ class LinkAsksOps:
             step.says, step.begun = {}, [(k, uc.reg_read(k)) for k in step.kept]   # it runs itself, up to where it looks
             return
         said = '%x' % pc
-        if pc == WALKS:
-            said += ':%x' % s0
-        elif pc == FIRE:
+        if pc == FIRE:
             said += ':%s,%s,%x,%x,%x' % (three(r[0]), three(r[1]), r[2], r[3], u(uc.reg_read(o.A.UC_ARM_REG_SP)))
         elif pc == VARIABLE:
             if r[0] == 1 or self.asking:   # by itself; and the ground's own sound (0x004EAA74), which asks the library itself
@@ -256,6 +251,10 @@ class LinkAsksOps:
             run(0x00377220, THING, u(him + 0x2CC), x(7), x(8), floats=[x(6)])
             o.o.write(places, numbers(0, 6))
             return met(run(0x00376DF8, THING, places, places + 0xC))
+        elif what == 'listed':   # his painting: its flags, and whether each of its meshes may be drawn
+            run(0x002D3110, u(moves + 0x28), x(0))
+            painting = u(u(moves + 0x28) + 8)
+            return '%x:' % u(painting + 0x164) + ''.join('%x,' % o.u8(u(u(painting + 0x64) + 4 * i) + 0x89) for i in range(u(painting + 0x5C)))
         elif what == 'lands':   # on a kind of ground; and with a number more, with no Link for the sound system
             o.o.write(moves + 0x33C, bytes([x(0)]))
             if len(w) > 1:

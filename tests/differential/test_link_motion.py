@@ -324,3 +324,34 @@ def whole_cases():
 def link_motion_whole(c):
     dead = words((0x0028C2FC, 0x0028C318), (0x0028C720, 0x0028C740), (0x0028C784, 0x0028C788))
     startup_run.run(c, 'link_motion_whole', whole_cases(), functions=WHOLE, dead=dead, start=MADE)
+
+
+def frame_cases():
+    out = []
+    numbers = (0.0, -0.0, 1.5, 40.0, -2.0, NAN)
+    # a motion at each frame by each rate, that of the end taken at 0 when it goes backward, and what follows; two that play at once too
+    ops = [ask('upper', 7), ask('lower', 0x16), step('upper'), step('lower')]
+    for at in numbers:
+        for rate in (1.0, -1.0, 0.0, -0.0, NAN):
+            ops += [lo('frame', m, *(v if v == NAN else b(v) for v in (at, rate))) for m in BOTH]
+        if at != NAN:   # the original turns a joint by it for as long as it is no number
+            ops += [step(m) for m in BOTH]
+    out.append((NORMAL, MADE + ops, None))
+    out.append((NORMAL, MADE + [lo('frame', 'upper', b(3.0), ONE), ask('upper', 7), step('upper'), step('upper'), ask('upper', 0x16, 0, 1, 8), step('upper'),
+                                lo('frame', 'upper', 0, b(-1.0)), step('upper'), step('upper')], None))
+    ops = [PLAIN]
+    for shield in (0, 1, 0xFFFFFFFF):
+        for wall in (ONE, 0, '3f7fffff', NAN):
+            for may in (0, 1, 0x80):
+                ops += ['lo him shield %x wall %s c9 %x' % (shield, wall if isinstance(wall, str) else '%x' % wall, may), 'lo is follows']
+    out.append((NORMAL, MADE + ops, None))
+    out.append((NORMAL, MADE + [PLAIN, 'lo gone player', 'lo is follows'], 'fault@53f95c'))
+    return out
+
+
+@test('link_motion_frame', sources=startup_run.SOURCES + ME)
+def link_motion_frame(c):
+    """0x0028D700, a motion put at a frame, and 0x0053F958, whether his shield may follow what he does."""
+    # Each of his two animators has one play
+    dead = ((0x0028D714, 'held'), (0x0028D734, 'failed'), (0x0028D738, 'failed'), (0x0028D794, 'held'))
+    startup_run.run(c, 'link_motion_frame', frame_cases(), functions=[(0x0028D700, 160), (0x0053F958, 52)], dead=dead, start=MADE)

@@ -594,6 +594,9 @@ public:
     // 0x002DEE24: over the second list, each entry in use stopped over `frames` unless its sound is on the sound player 2 or
     // 3 or has bit 4 of its user parameter, and given back with `frames` 0; one not in use given back.
     void stopForPlace(int32_t frames);
+    // 0x002DEFD8 (through 0x002DEFCC, with 30), as the picture goes over to the next field: over the second list, each entry in use stopped
+    // over `frames` unless its sound is on the sound player 2, 3, 5, 6, 7 or 10, and given back with `frames` 0; one not in use given back.
+    void stopForScroll(int32_t frames);
     // 0x002DF220, each frame: over the second list, each entry in use stepped, but with the sounds paused (the sound
     // system's +0x79), and one not in use given back.
     void calc();

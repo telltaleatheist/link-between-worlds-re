@@ -385,3 +385,33 @@ SHARED_DEAD += dead('failed', 0x00584C78, 0x00584C80) + dead('held', 0x00584C7C)
 @test('startup_model_play', sources=startup_run.SOURCES + ME)
 def model_play(c):
     startup_run.run(c, 'startup_model_play', [(NORMAL, o, s) for o, s in SHARED], functions=SHARED_FUNCTIONS, dead=SHARED_DEAD, start=[BEE, DOOR, DEMO, CHURCH])
+
+
+def track(number, last, tracks):
+    frames = [0.0, 0.25, 1.0, last / 2 + 0.375, last - 1.0, float(last), last + 3.0, -1.0]
+    return ['yatrack %x %x %s' % (number, t, ' '.join(bits(f) for f in frames)) for t in range(tracks)]
+
+
+SAME = floats(0x870, 0.5, 1.5, 2.0, 0.25, 0.5, 0.75, 1.0, 2.0, 3.0)
+TRACKS = [(o, None) for o in (
+    BEE + track(0, 12, 3) + track(1, 60, 3),
+    HYRULE + track(0, 20, 1), CHURCH + track(0, 11, 1),
+    # numbers that stay the same, with each part left alone, by one bit of it and by all; and one number of the turn by a curve
+    *(BEE + SAME + ['bpoke 86c c0', 'bpoke 86d ff', 'bpoke 86e %x' % e, 'bpoke 86f %x' % f] + track(0, 12, 1) for e, f in ((0, 0), (7, 0), (0x38, 0), (0xC0, 1), (0xFF, 1), (1, 0), (0x20, 0), (0x40, 0))),
+    BEE + SAME + ['bpoke 86c c0', 'bpoke 86d f7', 'bpoke 86e 0', 'yaword 884 8a0'] + track(0, 12, 1),
+    # of matrices: nothing written
+    BEE + ['bpoke 86a 9'] + track(0, 12, 2))]
+
+
+@test('startup_model_track', sources=startup_run.SOURCES + ME)
+def model_track(c):
+    """0x00568068: one track of an animation at a frame, with nothing kept from one frame to the next."""
+    startup_run.run(c, 'startup_model_track', [(NORMAL, o, s) for o, s in TRACKS], functions=[(0x00568068, 56), (0x00690E0C, 388)], start=[BEE])
+
+
+@test('startup_model_door', sources=startup_run.SOURCES + ME)
+def model_door(c):
+    """0x001E4090: a door's animation from its start, shown at once; the one that plays already too, from its start again."""
+    one = HYRULE + ['yanew 1 0 1']
+    cases = [(one + [op for n in (0, 1, 1, 0) for op in ['yadoor %x' % n] + FRAME * 3], None), (one + ['yadoor 0 a'], 'fault@1689b0'), (one + ['yadoor 0 i'], 'fault@169228')]
+    startup_run.run(c, 'startup_model_door', [(NORMAL, o, s) for o, s in cases], functions=[(0x001E4090, 76)], start=[HYRULE])

@@ -39,6 +39,17 @@ bool namedByGround(SoundSystem& sound, sead::FixedSafeString<64>& name) {
     return true;
 }
 
+int32_t anotherVersion(uint32_t first, int32_t last) {
+    GameInput* const input = GameInput::sInstance;
+    if (!input)
+        originalFaults(0x00111A64, "no game input");   // FIX (A): docs/fixes.md
+    const auto version = [input] { return uint32_t((uint64_t(input->random.getU32()) * 3) >> 32); };
+    uint32_t id = first + version();
+    while (id == uint32_t(last))
+        id = first + version();
+    return int32_t(id);
+}
+
 // 0x004EB78C
 void footstep(SoundSystem& sound, float rate) {
     if (!sound.player)
@@ -48,15 +59,8 @@ void footstep(SoundSystem& sound, float rate) {
     namedByGround(sound, name);
     name.assureTermination();
     const uint32_t first = sound.itemId(sead::SafeString(name.cstr()));
-    GameInput* const input = GameInput::sInstance;
-    if (!input)
-        originalFaults(0x00111A64, "no game input");   // FIX (A): docs/fixes.md
-    const auto version = [input] { return uint32_t((uint64_t(input->random.getU32()) * 3) >> 32); };
-    uint32_t id = first + version();
-    while (id == uint32_t(sound.m70))
-        id = first + version();
-    sound.m70 = int32_t(id);
-    const char* const label = sound.itemLabel(id);
+    sound.m70 = anotherVersion(first, sound.m70);
+    const char* const label = sound.itemLabel(uint32_t(sound.m70));
     if (!label)
         originalFaults(0x004994BC, "a footstep the archive has no label for");   // FIX (A): docs/fixes.md
     sead::BufferedSafeString(name).format(label);

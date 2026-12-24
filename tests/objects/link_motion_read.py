@@ -14,9 +14,10 @@ hex, a float its bits. `m` is upper or lower, one of the two motions.
   ask m n a f t    0x0028D580
   step m w h       0x0028D820
   endfade m        0x0028D7B4
+  frame m a r      0x0028D700: at the frame a, with the rate r
   ended m          0x0053EDBC
   standing         0x0053F7CC
-  is x [s]         0x0054000C (shield), 0x0053F164 (item24), 0x0052E8B4 (lamp), 0x0052E920 for the state s (carries), 0x0053FF0C (gets)
+  is x [s]         0x0054000C (shield), 0x0053F164 (item24), 0x0052E8B4 (lamp), 0x0053F958 (follows), 0x0052E920 for the state s (carries), 0x0053FF0C (gets)
   joint j w*12     0x003790A0 for the chest (0), the head, the left hand, the left shoulder or the neck (4), its place those words
   face n           0x0028C8EC
   show             0x0028C76C
@@ -44,14 +45,15 @@ PLAYER, MACHINE, STANDS, OTHER, EFFECTS, LINK, SOUNDS, LISTS, EVENTS, PLACE, SCR
 EVENTS_AT, PLACE_AT = 0x0070B728, 0x00709DF8
 ASK, STEP, ENDFADE, ENDED, STANDING, NAMES, PLACED, FACE, SHOW, GLOW, LIT, PLAIN, WHOLE, FLASH, LIGHT = (
     0x0028D580, 0x0028D820, 0x0028D7B4, 0x0053EDBC, 0x0053F7CC, 0x0070FC30, 0x003790A0, 0x0028C8EC, 0x0028C76C, 0x0028C4F8, 0x0028C788, 0x0028C8A0, 0x0028C068, 0x0028C1B0, 0x0028C5D0)
-IS = {'shield': 0x0054000C, 'item24': 0x0053F164, 'lamp': 0x0052E8B4, 'carries': 0x0052E920, 'gets': 0x0053FF0C}
+IS = {'shield': 0x0054000C, 'item24': 0x0053F164, 'lamp': 0x0052E8B4, 'carries': 0x0052E920, 'gets': 0x0053FF0C, 'follows': 0x0053F958}
+FRAME = 0x0028D700
 STATE_NAMES, BEFORE_STATES = 0x005C88D4, 0x00711198   # the static initializer that writes what is before the state table
 SPRING, SPRING_REST, STAND = 0x0014D7F4, 0x0014D8A4, 0x004D7EB0
 # name: where, and its size
 HIM = {'sword': (PLAYER + 0x434, 4), 'shield': (PLAYER + 0x438, 4), 'item24': (PLAYER + 0x4C4, 4), 'wall': (PLAYER + 0x5B0, 4),
        'held': (PLAYER + 0x620, 4), 'b0': (PLAYER + 0x699, 1), 'b1': (PLAYER + 0x6A5, 1), 'b2': (PLAYER + 0x6B1, 1), 'ready': (PLAYER + 0x6BD, 1),
        'hearts': (PLAYER + 0x598, 1), 'most': (PLAYER + 0x599, 1), 'water': (STANDS + 0x328, 4), 'deep': (STANDS + 0x33C, 1),
-       'state': (MACHINE + 0x42, 2), 'now': (OTHER + 0x42, 2), 'item': (MACHINE + 0x84, 1), 'c3': (MACHINE + 0xC3, 1), 'c4': (MACHINE + 0xC4, 1), 'c5': (MACHINE + 0xC5, 1)}
+       'state': (MACHINE + 0x42, 2), 'now': (OTHER + 0x42, 2), 'item': (MACHINE + 0x84, 1), 'c3': (MACHINE + 0xC3, 1), 'c4': (MACHINE + 0xC4, 1), 'c5': (MACHINE + 0xC5, 1), 'c9': (MACHINE + 0xC9, 1)}
 MOTIONS = {'upper': 0x3C, 'lower': 0x5C}
 SMALL = {0x50: 2, 0x52: 2, 0x70: 2, 0x72: 2, 0x41: 1, 0x42: 1, 0x61: 1, 0x62: 1, 0xC8: 1, 0xCA: 1, 0xCB: 1, 0xCC: 1, 0xCD: 1}
 BUDGET = 400_000_000
@@ -150,6 +152,9 @@ class LinkMotionOps:
             answer = self._motion(w[0]) + log
         elif verb == 'endfade':
             o.call(ENDFADE, [m + MOTIONS[w[0]]])
+            answer = self._motion(w[0])
+        elif verb == 'frame':
+            o.call(FRAME, [m + MOTIONS[w[0]]], [x(1), x(2)])
             answer = self._motion(w[0])
         elif verb == 'ended':
             answer = '%x' % o.call(ENDED, [m + MOTIONS[w[0]]])

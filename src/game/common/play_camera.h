@@ -126,6 +126,8 @@ struct CameraStates {
     bool leave(bool& newest, int32_t& handle);
     // 0x001E8B28: every view that follows Link given 0.0 at its +0x108.
     void clear108();
+    // 0x001E8A78: every view that follows Link turned as he goes flat on a wall, or off it.
+    void turnFlat();
     // 0x00530780: the pose and StereoLook kept last; false with none.
     bool last(CameraPose& pose, StereoLook& look) const;
 
@@ -164,6 +166,7 @@ struct CameraView {
     bool lookTo(int32_t& handle, const float place[3], const PlacedLook& look, int32_t frames, int32_t mode, const float limits[3]);
     // 0x001E8268, which runs on into the states' change: that view now looks at `place`.
     bool lookOn(int32_t handle, const float place[3], const PlacedLook& look);
+    void turnFlat();         // 0x001E8A70: CameraStates::turnFlat
     void clearStates108();   // 0x001E8B20: CameraStates::clear108
     // 0x001E8C44 (falling into 0x001E8C4C; place_request.cpp): the current view's CameraState::flatLook.
     void flatLook(float place[3], int32_t& turn) const;

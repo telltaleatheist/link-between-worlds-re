@@ -862,15 +862,15 @@ public:
         return word("call587F74", S{w.name(s), World::text(name.cstr()), World::hex(uint32_t(zero))});
     }
     Object007142C8* object7142C8() override { return static_cast<Object007142C8*>(o7142C8); }
-    void call519D38(void* o) override { w.tag("call519D38", S{w.name(o)}); }
+    void call519D38(Object007142C8* o) override { w.tag("call519D38", S{w.name(o)}); }
     void soundCall(const char* tag, void* s, const sead::SafeString& name, int32_t zero) {
         w.tag(tag, S{w.name(s), World::text(name.cstr()), World::hex(uint32_t(zero))});
     }
     void call4E9BEC(sound::SoundSystem* s, const sead::SafeString& name, int32_t zero) override { soundCall("call4E9BEC", s, name, zero); }
     void call2DF0B0(sound::SoundSystem* s, const sead::SafeString& name, int32_t zero) override { soundCall("call2DF0B0", s, name, zero); }
     void call14E500(Actor006F64F4* s, const sead::SafeString& name, int32_t zero) override { soundCall("call14E500", s, name, zero); }
-    void call4EB418(sound::SoundSystem* s, int32_t zero, int32_t one) override {
-        w.tag("call4EB418", S{w.name(s), World::hex(uint32_t(zero)), World::hex(uint32_t(one))});
+    void call4EB418(sound::SoundSystem* s, Actor006F64F4* by, int32_t one) override {
+        w.tag("call4EB418", S{w.name(s), w.name(by), World::hex(uint32_t(one))});
     }
     void call4EB5E8(sound::SoundSystem* s) override { w.tag("call4EB5E8", S{w.name(s)}); }
     void call4A1B9C(EffectLink* m344, const char* text) override { w.tag("call4A1B9C", S{"L", SlotHost::low(m344), World::text(text)}); }
@@ -1135,7 +1135,7 @@ public:
     void call1DC928(Player* p, int32_t flag) override { w.tag("call1DC928", S{w.name(p), World::hex(uint32_t(flag))}); }
     int32_t call5416A0(Actor* o) override { return word("call5416A0", S{w.name(o)}); }
     int32_t call2FDB08(void* part, int32_t zero) override { return word("call2FDB08", S{w.name(part), World::hex(uint32_t(zero))}); }
-    void call2D3110(void* o, int32_t zero) override { w.tag("call2D3110", S{w.name(o), World::hex(uint32_t(zero))}); }
+    void call2D3110(FlatLink* o, int32_t zero) override { w.tag("call2D3110", S{w.name(o), World::hex(uint32_t(zero))}); }
     void call2E1B70(ViewHandle* h) override { w.tag("call2E1B70", S{bufField(h)}); }
     void call1E4090(Actor00726954* a, int32_t one) override { w.tag("call1E4090", S{w.name(a), World::hex(uint32_t(one))}); }
     void call3249B4(Actor00726954* a) override { w.tag("call3249B4", S{w.name(a)}); }
@@ -1191,10 +1191,10 @@ public:
                               World::text(a.name.cstr()), w.name(a.heap), w.name(a.device), World::hex(a.m4C)});
         return static_cast<display::BchResource*>(w.retPtr("call504D48"));
     }
-    void call568068(const display::BchAnimation& d, SlitAnimSample* out, int32_t flag, float frame) override {
+    void call568068(const display::BchAnimation& d, display::BchBonePose* out, int32_t flag, float frame) override {
         w.tag("call568068", S{w.name(d.h3d), w.name(out), hx(flag), bits(frame)});
         for (float& f : out->scale) f = word32f(w.retWord("sample"));
-        for (float& f : out->mtx) f = word32f(w.retWord("sample"));
+        for (float& f : out->matrix) f = word32f(w.retWord("sample"));
     }
     static float word32f(uint32_t u) {
         float f;
@@ -1769,6 +1769,7 @@ void addMachine(World& w, MachineHost& host) {
         case 0x0053EE40: number(passedFrame(motion(), real(3))); break;
         case 0x002900EC: number(albw_f32_bits(walkSpeed(machine(), int32_t(hex(3))))); break;
         case 0x002D5350: walkMotion(machine().action(), int32_t(hex(3)), int32_t(hex(4)), real(5)); break;
+        case 0x002D56A8: walkAiming(machine().action(), real(3)); break;
         case 0x002D57FC: stepSounds(machine().action(), int32_t(hex(3)), real(4)); break;
         case 0x002D55E8: number(uint32_t(groundState(machine().action()))); break;
         case 0x002D5A38: number(uint32_t(dropsDown(machine().action()))); break;

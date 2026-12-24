@@ -268,3 +268,12 @@ def collision_hits_stops(c):
 def collision_hits_tube(c):
     """0x004336CC: a cylinder as it is made, over memory full of something else."""
     startup_run.run(c, 'collision_hits_tube', [(NORMAL, BOOT + ['col tube'], None)], functions=[(0x004336CC, 0x98)], start=BOOT)
+
+
+@test('collision_hits_door', sources=startup_run.SOURCES + ME)
+def collision_hits_door(c):
+    """0x003249B4: a door's target taken out of the collision, once."""
+    ops = [BALLS[0], BALLS[1], 'col door', 'col target', *BALLS[3:], aim(0, 0, 1, room=1), aim(1, 1, 1, room=1), 'col into 1 0', 'col into 0 0']
+    for v in (0, 1, 0, 0x80):
+        ops += ['col unasks 0 %x' % v, 'col into 0 2']
+    startup_run.run(c, 'collision_hits_door', [(NORMAL, THERE + ops, None)], functions=[(0x003249B4, 40)], start=THERE)

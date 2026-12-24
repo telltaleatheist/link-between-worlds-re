@@ -4,11 +4,17 @@
 #define ALBW_GAME_COMMON_MET_ACTORS_H
 
 #include "game/actor/area_change_clip.h"
+#include "game/collision/collision_mgr.h"
 #include "game/common/actors.h"
 
 namespace albw {
 
 class Collider;
+
+namespace display {
+class ModelAnimator;
+class ModelInstance;
+}  // namespace display
 
 // What an actor is given when he does something to it (on the caller's stack; the rest of it is not set).
 struct ActorDeed {
@@ -32,7 +38,14 @@ public:
 // The doors that swing.
 class Actor00726954 : public Actor007260C8 {
 public:
+    void play(int32_t animation);   // 0x001E4090: the animation played from its start, and shown at once
+    void stopAsking();              // 0x003249B4: its target taken out of the collision
+
+    CollisionTarget target;     // +0x410
+    uint8_t m474 = 0;           // +0x474: it is in the collision
+    display::ModelInstance* instance = nullptr;    // +0x47C
     Collider* m484 = nullptr;   // +0x484: what stands in the way; taken out of the collision as he comes in by it
+    display::ModelAnimator* animator = nullptr;    // +0x48C
     uint8_t m4A8 = 0;           // +0x4A8
     uint8_t m4A9 = 0;           // +0x4A9: 0, its first flag set locks it; 1, its first flag not set
     uint8_t m4AA = 0;           // +0x4AA

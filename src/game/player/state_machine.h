@@ -37,6 +37,7 @@
 #include "game/player/player.h"
 #include "game/player/player_model.h"
 #include "game/player/state_action.h"
+#include "game/sdk/h3d_model.h"
 #include "game/sead/disposer.h"
 #include "game/sead/safe_string.h"
 #include "game/sound/sound_system.h"
@@ -56,13 +57,6 @@ struct SoundArgs688F58 {
 using albw::LineQuery;
 using albw::Object70BB18;
 using albw::Object70BB18Entry;
-
-// What 0x00568068 writes: a scale and a matrix (0x13346C's caller's stack, from +0x48).
-struct SlitAnimSample {
-    uint32_t m00 = 0;      // +0x00: not written by the callers
-    float scale[3] = {};   // +0x04
-    float mtx[12] = {};    // +0x10
-};
 
 // The actions, one alternative per kind (the empty one only before the machine's constructor builds the first).
 using ActionSlot = std::variant<std::monostate, WaitAction, StandInAction<1>, StandInAction<2>, ShieldAction,
@@ -189,10 +183,10 @@ public:
     virtual int32_t call537C14(Player* player, int32_t number) = 0;    // 0x00537C14 on the Player's +0x40C
     virtual int32_t call587F74(sound::SoundSystem* sound, const sead::SafeString& name, int32_t zero) = 0;   // 0x00587F74
     virtual Object007142C8* object7142C8() = 0;                                                   // [0x007142C8]
-    virtual void call519D38(void* object) = 0;                                          // 0x00519D38
+    virtual void call519D38(Object007142C8* object) = 0;                                          // 0x00519D38
     virtual void call4E9BEC(sound::SoundSystem* sound, const sead::SafeString& name, int32_t zero) = 0;   // 0x004E9BEC
     virtual void call2DF0B0(sound::SoundSystem* sound, const sead::SafeString& name, int32_t zero) = 0;   // 0x002DF0B0
-    virtual void call4EB418(sound::SoundSystem* sound, int32_t zero, int32_t one) = 0;               // 0x004EB418
+    virtual void call4EB418(sound::SoundSystem* sound, Actor006F64F4* by, int32_t speaks) = 0;               // 0x004EB418
     virtual void call4EB5E8(sound::SoundSystem* sound) = 0;                                           // 0x004EB5E8
     virtual void call4A1B9C(EffectLink* link, const char* text) = 0;   // 0x004A1B9C (its first argument, on the stack)
     virtual void call14E500(Actor006F64F4* actor, const sead::SafeString& name, int32_t zero) = 0;   // 0x0014E500
@@ -289,7 +283,7 @@ public:
     virtual void call1DC928(Player* player, int32_t flag) = 0;                          // 0x001DC928
     virtual int32_t call5416A0(Actor* actor) = 0;                                       // 0x005416A0
     virtual int32_t call2FDB08(void* part, int32_t zero) = 0;                           // 0x002FDB08
-    virtual void call2D3110(void* object, int32_t zero) = 0;                            // 0x002D3110
+    virtual void call2D3110(FlatLink* flat, int32_t on) = 0;                            // 0x002D3110
     virtual void call2E1B70(ViewHandle* handle) = 0;                                   // 0x002E1B70
     virtual void call1E4090(Actor00726954* actor, int32_t one) = 0;                        // 0x001E4090
     virtual void call3249B4(Actor00726954* actor) = 0;                                     // 0x003249B4
@@ -314,7 +308,7 @@ public:
     virtual int32_t call584B94(Object0070B728* object, uint32_t flag) = 0;                // 0x00584B94: whether a flag is set
     virtual void call4CDF40(Object0070B728* object, uint32_t id, uint32_t on) = 0;        // 0x004CDF40
     virtual display::BchResource* call504D48(const display::RenderMgr::LoadArg& arg) = 0;          // 0x00504D48 on [0x0070BC28]
-    virtual void call568068(const display::BchAnimation& animation, SlitAnimSample* out, int32_t flag, float frame) = 0;   // 0x00568068
+    virtual void call568068(const display::BchAnimation& animation, display::BchBonePose* out, int32_t track, float frame) = 0;   // 0x00568068
     virtual int32_t call540304(sound::SoundSystem* sound) = 0;                           // 0x00540304
     virtual int32_t call58843C(sound::SoundSystem* sound, const Room* room) = 0;         // 0x0058843C
     virtual void call4EC4FC(sound::SoundSystem* sound, int32_t frames, int32_t one) = 0;   // 0x004EC4FC
@@ -416,6 +410,8 @@ public:
     // What picks his motion (link_motion.cpp; docs/link.md, "How Link moves").
     // 0x0054000C: he has a shield, is no part of a wall, and neither +0xC3 nor the item in use (+0x84) puts it away.
     bool shieldInHand() const;
+    // 0x0053F958: he has a shield and is off the wall, and +0xC9 is set.
+    bool shieldMayFollow() const;
     // 0x0053F164: he has item 0x24 and no sword, his hands hold nothing, and he is in a state without flag 0x200 or talking.
     bool item24InHand() const;
     // 0x0052E8B4: the lamp is on one of his buttons, and he is not lighting something with it (state 0x9C).

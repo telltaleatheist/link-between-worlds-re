@@ -7,6 +7,7 @@ collision_hits.cpp runs ours. Numbers and floats' bits are hex; colliders lend t
   came c x*3      where the collider c's plain shape was before
   into i l        0x004A8BFC: into the list l of its room;  every i l: 0x004A9948, of every room;  beside i l: its second node put in that list
   leave i         0x004A9120: out of both
+  door            a target made as the one a door has;  unasks i v: 0x003249B4 on that door, its +0x474 v
   react k v*19    the reaction k: its group, then how it takes each of the eighteen kinds of hit;  reactof k a j: that of the actor a's profile, the j-th
   actor n k       the reaction k ('-': none) at the actor n's +0x3A0
   instead n j     the actor life_run.py made as the j-th takes the actor n's place in the table, and its number
@@ -31,7 +32,7 @@ REACTION = 0x38
 MGR, MAP, ACTORS = 0x00709D28, 0x0070C8E0, 0x00706E20
 NEW, NEW_TARGET, INTO, EVERY, LEAVE, NEW_TUBE, FIND = 0x0010BAB4, 0x004EE484, 0x004A8BFC, 0x004A9948, 0x004A9120, 0x004336CC, 0x0052FBA0
 WAYS = {'here': 0x004A8F40, 'rooms': 0x004A9640, 'along': 0x004A9BDC}
-VERBS = ('target', 'aim', 'came', 'into', 'every', 'beside', 'leave', 'react', 'reactof', 'actor', 'instead', 'tube', 'meets', 'hit')
+VERBS = ('target', 'aim', 'came', 'into', 'every', 'beside', 'leave', 'door', 'unasks', 'react', 'reactof', 'actor', 'instead', 'tube', 'meets', 'hit')
 TARGET_SIZE = 0x64
 BUDGET = 40_000_000
 
@@ -114,7 +115,7 @@ class HitOps:
         x = lambda i: int(w[i], 16)
         plain = lambda i: 0 if w[i] == '-' else u(colliders[x(i)] + 0x18)
         self._start()
-        if verb == 'target':
+        if verb in ('target', 'door'):
             t = o.course._in_heap(lambda: o.call(NEW_TARGET, [o.call(NEW, [TARGET_SIZE])]))
             self.targets.append(t)
             return self._whole(len(self.targets) - 1)
@@ -146,6 +147,14 @@ class HitOps:
             else:
                 o.call({'into': INTO, 'every': EVERY, 'leave': LEAVE}[verb], [m, t] + ([x(1)] if verb != 'leave' else []))
             return self._lists() + ' ' + self._whole(x(0))
+        if verb == 'unasks':
+            t = self.targets[x(0)]
+            kept = o.u8(t + 0x64)   # what is there is not the door's
+            write(t + 0x64, bytes([x(1)]))
+            o.call(0x003249B4, [t - 0x410])
+            is_in = o.u8(t + 0x64)
+            write(t + 0x64, bytes([kept]))
+            return '%x ' % is_in + self._lists() + ' ' + self._whole(x(0))
         if verb == 'react':
             write(REACTIONS + REACTION * x(0), bytes(4) + struct.pack('<H', x(1)) + bytes(8) + struct.pack('<18H', *(x(2 + i) for i in range(18))) + bytes(6))
             return '-'

@@ -26,6 +26,7 @@ namespace albw {
 class Actor;
 class ByamlIter;
 class DungeonMap;
+class PlayScreen;
 class StageObject;
 struct StageRoom;
 struct HeapSafeString;
@@ -724,6 +725,7 @@ struct Object007142C8 {
         uint8_t mD = 0;   // +0x0D
         uint8_t mE = 0;   // +0x0E
     };
+    PlayScreen* playScreen = nullptr;   // +0xE4 (play_screen.h)
     // +0xE8: the wheel of items (0x0045F6B0), as far as a slot of the Items page writes it.
     struct ItemWheel {
         uint16_t m122 = 0;   // +0x122

@@ -2,6 +2,8 @@
 // archive's lookups and the table of ground names given by the case. One line a command:
 //     name KIND TEXT | item NAME ID | label ID TEXT
 //     ground PLAYER KIND NAME                        0x004EBC10 on a record of NAME
+//     speak PLAYER RECORD NAME S0 S1 S2 S3 M6C       0x004EAF8C; throw PLAYER BY SPEAKS S0 S1 S2 S3 M6C: 0x004EB418
+//     away PLAYER M80                                0x004EBA34
 //     step PLAYER KIND S0 S1 S2 S3 M70 RATE          0x004EB78C, the game's random state and the last step before
 #include <cstdint>
 #include <cstdio>
@@ -21,6 +23,7 @@
 #include "game/sead/heap.h"
 #include "game/sdk/ctr_host.h"
 #include "game/player/player.h"
+#include "game/sound/link_sounds.h"
 #include "game/sound/link_steps.h"
 #include "game/sound/sound_system.h"
 
@@ -28,6 +31,11 @@ namespace {
 std::string names[25];
 std::map<std::string, uint32_t> items;
 std::map<uint32_t, std::string> labels;
+albw::player::Player* him;
+
+void played(const char* how, const albw::Actor006F64F4* who, const sead::SafeString& name, bool record) {
+    std::printf("%s %s %s %d\n", how, who == him ? "link" : "other", name.cstr(), record);
+}
 }  // namespace
 
 albw::GameInput* albw::GameInput::sInstance;
@@ -52,6 +60,16 @@ bool albw::sound::startStep(SoundSystem&, const sead::SafeString& name, Part10A4
     return true;
 }
 
+bool albw::Actor006F64F4::playSound(const sead::SafeString& name, sound::Part10A464* record) {
+    played("plays", this, name, record != nullptr);
+    return true;
+}
+
+bool albw::Actor006F64F4::playFollowingSound(const sead::SafeString& name, sound::Part10A464* record) {
+    played("follows", this, name, record != nullptr);
+    return true;
+}
+
 // What random.cpp's makers call, which nothing here does.
 uint64_t nn::os::GetSystemTick() { std::abort(); }
 void* sead::allocFromHeap(uint32_t, sead::Heap*, int, size_t) { std::abort(); }
@@ -68,7 +86,9 @@ int main() {
     Object0070FB60::sInstance = static_cast<Object0070FB60*>(block(sizeof(Object0070FB60)));
     auto* const moves = static_cast<player::PlayerPart604*>(block(sizeof(player::PlayerPart604)));
     Object0070FB60::sInstance->m18 = moves;
-    auto* const link = static_cast<player::Player*>(block(sizeof(player::Player)));
+    him = static_cast<player::Player*>(block(sizeof(player::Player)));
+    auto* const other = static_cast<player::Player*>(block(sizeof(player::Player)));
+    auto* const record = static_cast<sound::Part10A464*>(block(1));   // only whether there is one
     std::string line;
     while (std::getline(std::cin, line)) {
         std::istringstream in(line);
@@ -88,7 +108,7 @@ int main() {
             labels[id].clear();
             in >> labels[id];
         } else if (command == "ground") {
-            sound->player = word() ? link : nullptr;
+            sound->player = word() ? him : nullptr;
             moves->ground.kind = uint8_t(word());
             std::string name;
             in >> name;
@@ -96,8 +116,25 @@ int main() {
             record.copy(sead::SafeString(name.c_str()));
             const bool found = sound::namedByGround(*sound, record);
             std::printf("R %X %s\n", found ? 1 : 0, record.cstr());
+        } else if (command == "away") {
+            sound->player = word() ? him : nullptr;
+            sound->m78[8] = uint8_t(word());
+            sound::swordPutAway(*sound);
+        } else if (command == "speak" || command == "throw") {
+            sound->player = word() ? him : nullptr;
+            const bool second = word() != 0;
+            std::string name;
+            in >> name;
+            for (uint32_t& s : GameInput::sInstance->random.state) s = word();
+            sound->m6C = int32_t(word());
+            if (command == "speak")
+                sound::speak(*sound, sead::SafeString(name.c_str()), second ? record : nullptr);
+            else
+                sound::thrown(*sound, second ? other : nullptr, name != "0");
+            const uint32_t* const s = GameInput::sInstance->random.state;
+            std::printf("last %X random %X %X %X %X\n", uint32_t(sound->m6C), s[0], s[1], s[2], s[3]);
         } else if (command == "step") {
-            sound->player = word() ? link : nullptr;
+            sound->player = word() ? him : nullptr;
             moves->ground.kind = uint8_t(word());
             for (uint32_t& s : GameInput::sInstance->random.state) s = word();
             sound->m70 = int32_t(word());

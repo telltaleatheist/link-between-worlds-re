@@ -7500,3 +7500,26 @@ address	status	ported_where	reaching_tests	story	note
 005465D0	full	src/game/player/link_leap.cpp albw::player::leapMeets	link_leap_field,link_leap_pool,link_walks_field	ALBW-514	decompiled by hand from the machine code; from places drawn on the floors
 004EB5E8	full	src/game/sound/link_sounds.cpp albw::sound::landing	link_leap_lands,link_walks_field	ALBW-514	decompiled by hand from the machine code; on each kind of ground
 0014E500	full	src/game/actor/placed_sound.cpp albw::Actor006F64F4::playFollowingSound	startup_following_sound	ALBW-514	decompiled by hand from the machine code; with and without a record, its kind's own sound, and names that are cut
+004EAF8C	full	src/game/sound/link_sounds.cpp albw::sound::speak	link_steps_voice	ALBW-517	decompiled by hand from the machine code; a sound with three versions and one without, every one of them the last, and long names
+004EB418	full	src/game/sound/link_sounds.cpp albw::sound::thrown	link_steps_voice	ALBW-517	decompiled by hand from the machine code; by another and by none, with his voice and without
+004EBA34	full	src/game/sound/link_sounds.cpp albw::sound::swordPutAway	link_steps_voice	ALBW-517	decompiled by hand from the machine code; the byte set and not, with Link and without
+0048BD24	full	src/game/sound/music_machine2.cpp albw::sound::MusicMachine3::setVolume	startup_world_sound_asked	ALBW-517	decompiled by hand from the machine code; as the music warps; runs on into 0x0048BD2C, which ours does itself
+002590C4	full	src/game/sound/music_machine2.cpp albw::sound::MusicMachine3::setPitch	startup_world_sound_asked	ALBW-517	decompiled by hand from the machine code; as the music warps, over a sound that is a stream and one that is not
+002964B8	full	src/game/sound/music_machine2.cpp albw::sound::MusicMachine2::warp	startup_world_sound_asked	ALBW-517	decompiled by hand from the machine code; at frames up to and past every limit
+00296098	full	src/game/player/player_host.h albw::player::GameHost::call296098	startup_world_sound_asked	ALBW-517	decompiled by hand from the machine code; the second machine's lists stopped
+004EA118	full	src/game/player/player_host.h albw::player::GameHost::call4EA118	startup_world_sound_asked	ALBW-517	decompiled by hand from the machine code; the objects may start sounds again
+002DEFCC	full	src/game/player/player_host.h albw::player::GameHost::call2DEFCC	startup_world_sound_asked	ALBW-517	decompiled by hand from the machine code; 0x002DEFD8 over 30 frames
+002DEFD8	full	src/game/sound/scene_sound.cpp albw::sound::Pool107AF8::stopForScroll	startup_world_sound_asked	ALBW-517	decompiled by hand from the machine code; a sound on every player, at once and over frames
+001E8A70	full	src/game/common/play_camera.cpp albw::CameraView::turnFlat	way_in_turns	ALBW-517	decompiled by hand from the machine code; the view's states told; runs on into 0x001E8A78, called
+001E8A78	full	src/game/common/play_camera.cpp albw::CameraStates::turnFlat	way_in_turns	ALBW-517	decompiled by hand from the machine code; views of each kind, none and all of them following
+002706E0	full	src/game/graphics/area_change.cpp albw::display::PostEffectHolder::showWaiting	startup_area_waits	ALBW-517	decompiled by hand from the machine code; with one waiting and none, the holder's own shown and not
+002D3110	full	src/game/player/flat_link.cpp albw::player::FlatLink::setListed	link_asks_each	ALBW-517	decompiled by hand from the machine code; into the list and out of it, twice each
+0053F958	full	src/game/player/link_motion.cpp albw::player::StateMachine::shieldMayFollow	link_motion_frame	ALBW-517	decompiled by hand from the machine code; each of the three it asks for missing
+0028D700	full	src/game/player/link_motion.cpp albw::player::LinkModel::Motion::setFrame	link_motion_frame	ALBW-517	decompiled by hand from the machine code; frames and rates, numbers and not, and the steps after
+002D56A8	full	src/game/player/link_walk.cpp albw::player::walkAiming	link_walk_aiming	ALBW-517	decompiled by hand from the machine code; every way of the stick against every way he faces
+00568068	full	src/game/sdk/h3d_play.cpp albw::display::h3dPlayTrack	startup_model_track	ALBW-517	decompiled by hand from the machine code; baked and curved tracks of the player's files, at frames in them and past; runs on into 0x005680A0 for a baked one, called
+00690E0C	full	src/game/sdk/h3d_play.cpp albw::display::playCurves	startup_model_track	ALBW-517	decompiled by hand from the machine code; with no slots; numbers that stay the same and parts left alone
+001E4090	full	src/game/common/met_actors.cpp albw::Actor00726954::play	startup_model_door	ALBW-517	decompiled by hand from the machine code; every animation of a model
+003249B4	full	src/game/common/met_actors.cpp albw::Actor00726954::stopAsking	collision_hits_door	ALBW-517	decompiled by hand from the machine code; in the collision and not
+00519D38	full	src/game/player/player_host.h albw::player::GameHost::call519D38	play_screen_asked	ALBW-517	decompiled by hand from the machine code; with a picture and none
+002FDB08	full	src/game/player/player_host.h albw::player::GameHost::call2FDB08	way_in_asked	ALBW-517	decompiled by hand from the machine code; with the events there and not

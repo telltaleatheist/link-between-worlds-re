@@ -69,8 +69,8 @@ def link_asks_walks(c):
 STATES = {0x0: None, 0x1: None, 0x2: None, 0x3: None, 0x4: None, 0x5: None, 0x6: None,
     0x7: None, 0x8: None, 0x9: None, 0xA: None, 0x31: None, 0x32: None, 0x33: None, 0x34: None, 0x35: None,
     0x36: 'notported@4e2880', 0x4A: None, 0x4B: None, 0x53: 'notported@148724', 0x54: None, 0x55: None, 0x56: 'notported@4c4a70', 0x57: None,
-    0x58: 'fault@520a9c', 0x59: 'notported@28d700', 0x5A: 'fault@520b50', 0x5B: None, 0x5C: 'fault@52138c', 0x5D: None, 0x5E: None,
-    0x5F: 'notported@2defcc', 0x60: None, 0x61: 'fault@3a6a10', 0x63: 'notported@4d80ec', 0x64: 'notported@4d80ec', 0x65: None,
+    0x58: 'fault@520a9c', 0x59: 'fault@520b50', 0x5A: 'fault@520b50', 0x5B: None, 0x5C: 'fault@52138c', 0x5D: None, 0x5E: None,
+    0x5F: None, 0x60: None, 0x61: 'fault@3a6a10', 0x63: 'notported@4d80ec', 0x64: 'notported@4d80ec', 0x65: None,
     0x66: None, 0x78: None, 0x79: None, 0x7A: None, 0x91: 'fault@52a064'}
 # His items, each by its number, on the button of the first slot
 ITEMS = {0x1: None, 0x2: 'notported@38df24', 0x3: 'notported@1dd3a0', 0x4: 'notported@4e2880', 0x5: None, 0x6: 'notported@347950',
@@ -131,6 +131,7 @@ def link_asks_each(c):
         kinds + [ask('sand', 0), ask('sand', 1), ask('events'), ask('room')] +
         [op for v in (1, 0) for op in (ask('flag', 0x161, v), ask('kind', 4, 4, 0x161, 0x162), ask('kind', 0, 4, 0x21, 0x161))] + [ask('flag', 0x3C4, 1), ask('kind', 5, 4, 1, 0x3C4)],
         [ask('class', i) for i in range(10, 15)],
+        [ask('listed', on) for on in (1, 1, 0, 0, 1)] + frames(2),
         [ask('light', 1.5, 0.5, -7.0, 4.8), ask('light', 0.0, -1.0, 2.0, 0.0)] + ['la ask effect Land', 'la ask effect -'] +
         ['la ask named %x SE_PL_JUMP' % kind for kind in (0, 1, 8, 0x18)] +
         [op for name in SOUNDS for op in ('la ask start ' + name, 'la ask stop %s 0' % name, 'la ask hold ' + name, 'la ask stop %s 5' % name)] +

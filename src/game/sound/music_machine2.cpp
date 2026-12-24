@@ -1,9 +1,11 @@
 // The second music machine's states, its four calls and the sound system's calls into it (docs/sound.md, "The second
 // machine's handlers").
+#include "crt/arm_arith.h"
 #include "crt/arm_float.h"
 #include "game/common/game_tables.h"
 #include "game/common/not_ported.h"
 #include "game/common/world_objects.h"
+#include "game/engine/mtx_math.h"
 #include "game/sead/safe_string.h"
 #include "game/sound/music_machines.h"
 #include "game/sound/sound_library.h"
@@ -74,6 +76,65 @@ void MusicMachine2::execute00296434() {
     ramp->set(1.0f, 60);
     state.changeState(0);
     system(0x004EB988).raisePlayerVolumes(60.0f);
+}
+
+// 0x0048BD24
+void MusicMachine3::setVolume(float volume, int32_t frames) {
+    if (handle.sound)
+        soundLibrary().setVolume(*handle.sound, volume, frames);   // 0x0040E1BC
+}
+
+// 0x002590C4
+void MusicMachine3::setPitch(float pitch) {
+    if (!arm_fcmp(pitch, 0.0f).hi())
+        return;
+    SoundLibrary& library = soundLibrary();
+    StreamSoundHandle stream;
+    library.attachStream(stream, handle);
+    if (stream.sound)
+        library.setSoundCC(*stream.sound, pitch);
+    library.detachStream(stream);
+}
+
+// 0x002964B8
+void MusicMachine2::warp(int32_t frames) {
+    const int32_t square = int32_t(uint32_t(frames) * uint32_t(frames));
+    float width = float(square) * albw_f32_from_bits(0x3727C5ACu);   // 0.00001
+    if (albw_f32_bits_s(width) > 0x40800000)
+        width = 4.0f;
+    float sine, cosine;
+    angle_table_pair(gameTables().sinCos, &sine, &cosine, uint32_t(square) * 250000u);
+    float pitch;
+    if (arm_fcmp(sine, 0.0f).hs()) {
+        pitch = albw_vfp_mla(1.0f, sine, width);
+    } else {
+        const float down = sine * sine * width;
+        pitch = albw_vfp_mls(1.0f, down, 0.5f);
+    }
+    if (arm_fcmp(pitch, 0.5f).lo())
+        pitch = 0.5f;
+    else if (arm_fcmp(pitch, 4.0f).gt())
+        pitch = 4.0f;
+    float volume = 1.0f;
+    if (frames >= 120) {
+        volume = albw_vfp_mls(1.0f, float(frames - 120), albw_f32_from_bits(0x3BA3D70Au));   // 0.005
+        if (arm_fcmp(volume, 0.0f).lo())
+            volume = 0.0f;
+    }
+    const auto each = [&](sead::OffsetList& list, bool quieter) {
+        if (list.count == 0)
+            return;
+        for (sead::ListNode* n = list.startEnd.next; n != &list.startEnd; n = n->next) {
+            MusicMachine3& machine = *machineOf(n);
+            if (!machine.handle.attached())
+                continue;
+            if (quieter)
+                machine.setVolume(volume, 0);
+            machine.setPitch(pitch);
+        }
+    };
+    each(lists[0], true);
+    each(lists[3], false);
 }
 
 // 0x002960B4

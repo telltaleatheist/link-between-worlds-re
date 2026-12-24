@@ -41,8 +41,8 @@ import arm_original
 OPS = ('sfent', 'sfgrp', 'sframp', 'sfact', 'sfown', 'sfjoin', 'sfwait', 'sfsnd', 'sfview', 'sfroom', 'sfmeet', 'sfput',
        'sfnull', 'sfrun', 'sfcall', 'sftree', 'sfinfo', 'sfpos')
 FRAME = 0x004E9A08
-CURRENT_VOLUME, SET_C8, SET_CC, SEQUENCE, TEMPO, SEQUENCE_END, INLINE_D8 = \
-    0x0056A138, 0x0040DB44, 0x0040E1A8, 0x0040C5C0, 0x00410260, 0x0040C58C, 0x001DFD74
+CURRENT_VOLUME, SET_C8, SET_CC, SEQUENCE, TEMPO, SEQUENCE_END, INLINE_D8, INLINE_CC = \
+    0x0056A138, 0x0040DB44, 0x0040E1A8, 0x0040C5C0, 0x00410260, 0x0040C58C, 0x001DFD74, 0x002590FC
 NODE_MAKE, NODE_ADD, NODE_VALUE, NODE_STEP, RAMP_SET = 0x0010B7D8, 0x0010B7A4, 0x0057E558, 0x0048F288, 0x0010C7F8
 VIEW_PTR, MAP_PTR = 0x00708998, 0x0070C8E0
 AREA = arm_original.HEAP + 0x90000   # apart from the other modules' areas
@@ -82,7 +82,8 @@ class SoundFrameOps:
         for a, h in ((CURRENT_VOLUME, self.on_current), (SET_C8, self._float('c8')), (SET_CC, self._float('cc')),
                      (SEQUENCE, self.on_sequence), (TEMPO, self._float('tm')), (SEQUENCE_END, lambda *a: None)):
             s._patch(a, h)
-        s._patch(INLINE_D8, self.on_inline_d8, ret=False)
+        s._patch(INLINE_D8, self.on_inline('d8'), ret=False)
+        s._patch(INLINE_CC, self.on_inline('cc'), ret=False)
         o.uc.ctl_flush_tb()
 
     # --- the library's calls ---
@@ -101,10 +102,9 @@ class SoundFrameOps:
         o = self.o
         o.put(o.reg(0), 0 if self.plain else o.u32(o.reg(1)))
 
-    def on_inline_d8(self, uc, pc, size, user):   # vstrne s0, [r0, #0xd8]
-        o = self.o
-        if o.reg(0):
-            o.calls.append('d8:%s,%x' % (self.s.sound_id(o.reg(0)), uc.reg_read(o.A.UC_ARM_REG_S0)))
+    def on_inline(self, tag):   # vstrne s0, [r0, #0xd8], or #0xcc: written there with no call
+        note = self._float(tag)
+        return lambda *a: note(*a) if self.o.reg(0) else None
 
     def info_text(self, info):
         """The three words of a start's info that no other start fills (+0x0C to +0x14)."""

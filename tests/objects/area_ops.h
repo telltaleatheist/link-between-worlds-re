@@ -449,6 +449,7 @@ bool op(const std::string& op, const std::vector<std::string>& text, X x, std::s
         case 5: lights->tellLink(); break;
         case 6: albw::player::gameHost().call270784(h, int32_t(x(1))); break;
         case 7: object(x(1)).step(); break;
+        case 8: albw::player::gameHost().call2706E0(h, int32_t(x(1))); break;
         }
         answer = line();
     } else if (op == "ryshow") {

@@ -268,6 +268,13 @@ def steps(c):
     run(c, 'play_screen_steps', screen_cases(), functions=SCREEN, waive=NO_SCREEN)
 
 
+@test('play_screen_asked', sources=startup_run.SOURCES + ME)
+def asked(c):
+    """0x00519D38: the gauge told that there isn't energy enough, by the interface's object."""
+    ops = P('put flags 80', 'do bring', 'put flags 8c', 'steps 28', 'do unasked', 'steps 3', 'do asked', 'steps 14', 'lose gauge', 'do asked')
+    run(c, 'play_screen_asked', [(SHOWN + ops, None)], functions=[(0x00519D38, 20)])
+
+
 GAUGE = [(0x0031C064, 84), (0x0031C0B8, 88), (0x0031C110, 484), (0x0031C2F4, 176), (0x0031C3A4, 188), (0x0031C464, 76), (0x0031C4B0, 216), (0x0031C588, 4),
          (0x0031C58C, 4), (0x0031C590, 84), (0x0031C5E4, 4), (0x0031C5E8, 76), (0x0031C634, 192), (0x0031C6F4, 56), (0x0031C72C, 20), (0x0031C740, 20),
          (0x0031C754, 128), (0x0031C7D4, 2208), (0x00546258, 12), (0x00546264, 72), (0x004CD878, 68)]

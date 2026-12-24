@@ -181,6 +181,28 @@ def walking(c):
     case(c, 'drawn speeds', lines)
 
 
+@test('link_walk_aiming', sources=SRC)
+def aiming(c):
+    """0x002D56A8: the stick let go, below 0, a NaN and pushed; every way he faces and goes, and the edges of forward and sideways; the scale, drawn."""
+    rnd = random.Random(2568)
+    lines = ['set Mdl m52 12']
+
+    def goes(push, way, faces, scale=0x3F800000):
+        return ['set Sword m24 %X' % push, 'ret call54C998 %X' % way, 'ret facing ' + ' '.join('%X' % v for v in faces), 'l5 2D56A8 @M %X' % scale, 'dump']
+    ahead = (0, 0x3F800000, 0x3F800000)   # its y is not read
+    for push in ODD + [0xBF800000, 0x3F800000, 0x3DCCCCCD]:
+        lines += goes(push, 0x20000000, ahead)
+    for k in range(64):
+        lines += goes(0x3F800000, k << 26, ahead)
+    # What he faces scaled, so that the two together are about 0.7071, either sign
+    for sign in (1, -1):
+        for size in around(0x3F350565) + around(0x3F350481) + [NAN, NEG_NAN, INF]:
+            lines += goes(0x3F800000, 0, (0, 0, size ^ (0 if sign > 0 else 0x80000000)))
+    for _ in range(200):
+        lines += goes(f32(rnd, [0x3F800000], 0, 1), rnd.getrandbits(32), [f32(rnd, [], -1, 1) for _ in range(3)], f32(rnd, [0x3F800000], 0, 2))
+    case(c, 'aiming', lines)
+
+
 @test('link_walk_steps', sources=SRC)
 def steps(c):
     """0x002D57FC: every motion from -1 to 15 on a floor by each of the flags and +0x168, on the flat and not, with the

@@ -23,8 +23,8 @@ place camera_read.py's 'cplace', the input startup_inputprep.py's 'iprep' and 'y
   'wistart', 'wistep', 'wiend', 'wiwithdraw', 'wiforget', 'wigone'   the event's slots +0x10, +0x1C, +0x20, +0x24, +0x28, +0x00
   'wiaim'                  0x002FD2CC
   'wipart v|none'          its slot +0x2C with an actor whose +0x2E0 is v
-  'wifind x y z|none', 'winamed n r', 'wiagain i', 'wicrack', 'wiclear', 'widrop'
-                           0x0053B3E8, 0x00276664, 0x0019AD50, 0x0051AA0C, 0x001E8B20, 0x004EF004
+  'wifind x y z|none', 'winamed n r', 'wiagain i', 'wicrack', 'wiclear', 'widrop', 'witurn', 'wiask'
+                           0x0053B3E8, 0x00276664, 0x0019AD50, 0x0051AA0C, 0x001E8B20, 0x004EF004, 0x001E8A70, 0x002FDB08
 """
 import struct
 
@@ -33,7 +33,7 @@ import play_camera_read
 
 OPS = ('wiready', 'wimake', 'wiput', 'wiact', 'wipace', 'wievents', 'wiother', 'wilink', 'wiui', 'wiworld', 'wiheap', 'wiactors', 'wipool',
        'wiplayer', 'wicontrollers', 'wieyes', 'wilack', 'wistart', 'wistep', 'wiend', 'wiwithdraw', 'wiforget', 'wigone', 'wiaim', 'wipart', 'wifind', 'winamed', 'wiagain',
-       'wicrack', 'wiclear', 'widrop')
+       'wicrack', 'wiclear', 'widrop', 'witurn', 'wiask')
 AT = arm_original.HEAP + 0x3F0000   # apart from the other modules' areas
 (EVENT, OTHERS, EVENTS, UI, PART80, PART158, STATE_A, STATE_B, PLACE, FOUND, TOLD, TOLD_VT, CODE, TABLES, ACTORS, TABLE, SLOTS, POOL, ENTRIES,
  NOW) = (AT + a for a in (0, 0x100, 0x300, 0x400, 0x800, 0xA00, 0xC00, 0xC40, 0xC80, 0xCA0, 0xCC0, 0xCE0, 0xD00, 0xE00, 0x1000, 0x5000, 0x5100, 0x5200,
@@ -41,7 +41,7 @@ AT = arm_original.HEAP + 0x3F0000   # apart from the other modules' areas
 SIZE, MAKE = 0x84, 0x002FDFE8
 START, STEP, END, WITHDRAWN, FORGOTTEN, GONE, PART = 0x10, 0x1C, 0x20, 0x24, 0x28, 0, 0x2C
 AIM, FIND, NAMED, AGAIN, CRACK, CLEAR, DROP, ASK = (0x002FD2CC, 0x0053B3E8, 0x00276664, 0x0019AD50, 0x0051AA0C, 0x001E8B20, 0x004EF004, 0x004CDDEC)
-EYES = 0x0012F62C
+EYES, TURN = 0x0012F62C, 0x001E8A70
 (WORLD_PTR, EVENTS_PTR, MAP_PTR, CAMERA_PTR, LINK_PTR, UI_PTR, INPUT_PTR, SOUND_PTR, ACTORS_PTR, RENDER_PTR, LIGHTS_PTR, CONTROLLERS_PTR) = (
     0x00709DF8, 0x0070B728, 0x0070C8E0, 0x00708998, 0x0070FB60, 0x007142C8, 0x007124F0, 0x00711F50, 0x00706E20, 0x0070B960, 0x0070BB18, 0x00714EE8)
 LACK = {'world': WORLD_PTR, 'events': EVENTS_PTR, 'map': MAP_PTR, 'camera': CAMERA_PTR, 'link': LINK_PTR, 'ui': UI_PTR, 'input': INPUT_PTR,
@@ -320,6 +320,11 @@ class WayInOps:
             return self._run(AGAIN, u(INPUT_PTR), x(0))
         if kind == 'wicrack':
             return self._run(CRACK, u(UI_PTR))
+        if kind == 'wiask':
+            write(EVENTS + 0x10, b'\1')
+            return self._run(0x002FDB08, EVENT, answer=True)
+        if kind == 'witurn':
+            return self._run(TURN, u(u(CAMERA_PTR) + 0x18))
         if kind == 'wiclear':
             return self._run(CLEAR, u(u(CAMERA_PTR) + 0x18))
         # 'widrop'

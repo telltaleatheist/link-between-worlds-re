@@ -4976,7 +4976,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001E4018	44	honest	src/work4/agent8/func_001E4018.cpp	unknown	no evidence				layout		
 001E4044	24	honest	src/work8/lead/matched_1020/001E4044_replace_arity2.cpp	enemies	callers: all 5 callers are enemies				layout		
 001E405C	52	honest	src/work4/agent8/func_001E405C.cpp	enemies	sandwich-wide: 17 unlabelled between 001E4044 and 001E461C				layout		
-001E4090	76	honest	src/work4/agent8/func_001E4090.cpp	enemies	sandwich-wide: 17 unlabelled between 001E4044 and 001E461C				layout		
+001E4090	76	honest	src/work4/agent8/func_001E4090.cpp	enemies	sandwich-wide: 17 unlabelled between 001E4044 and 001E461C	src/game/common/met_actors.cpp albw::Actor00726954::play	startup_model_door		layout		
 001E40DC	24	honest	src/work4/agent8/func_001E40DC.cpp	enemies	sandwich-wide: 17 unlabelled between 001E4044 and 001E461C				layout		
 001E40F4	24	honest	src/work4/agent8/func_001E40F4.cpp	enemies	sandwich-wide: 17 unlabelled between 001E4044 and 001E461C				layout		
 001E410C	24	honest	src/work4/agent8/func_001E410C.cpp	enemies	sandwich-wide: 17 unlabelled between 001E4044 and 001E461C				free		001E4124
@@ -5115,8 +5115,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001E8620	64	honest	src/work8/lead/matched_1020/001E8620_replace_prov1.cpp	unknown	no evidence				layout		
 001E8660	844	unmatched		unknown	no evidence	src/game/common/play_camera.cpp albw::CameraStates::leave	play_camera_look,camera_tour				
 001E89AC	196	unmatched		unknown	no evidence	src/game/common/play_camera.cpp albw::CameraStates::leaveAll	play_camera				
-001E8A70	8	honest	src/work8/lead/matched_1020/001E8A70_replace_prov1.cpp	unknown	no evidence				layout		001E8A78
-001E8A78	168	unmatched		unknown	no evidence						
+001E8A70	8	honest	src/work8/lead/matched_1020/001E8A70_replace_prov1.cpp	unknown	no evidence	src/game/common/play_camera.cpp albw::CameraView::turnFlat	way_in_turns		layout		001E8A78
+001E8A78	168	unmatched		unknown	no evidence	src/game/common/play_camera.cpp albw::CameraStates::turnFlat	way_in_turns				
 001E8B20	8	honest	src/work8/lead/matched_1020/001E8B20_replace_prov1.cpp	unknown	no evidence	src/game/common/play_camera.cpp albw::CameraView::clearStates108	way_in_parts		layout		001E8B28
 001E8B28	180	hack	src/work8/recheck100/func_001E8B28.cpp	unknown	no evidence	src/game/common/play_camera.cpp albw::CameraStates::clear108	way_in_parts		layout		
 001E8BDC	8	honest	src/work8/lead/matched_1020/001E8BDC_replace_prov1.cpp	unknown	no evidence				layout		001E8BE4
@@ -6617,7 +6617,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00258ED4	80	honest	src/work8/lead/matched_1020/00258ED4.cpp	unknown	no evidence	src/game/sound/sound_commands.cpp MusicMachine3::setSoundE4	startup_sound_commands		layout		
 00258F24	56	honest	src/work8/lead/matched_1020/00258F24_replace_pragma1126.c	unknown	no evidence	src/game/sound/world_sound.cpp MusicMachine3::resume65	startup_world_sound		casts		
 00258F5C	360	unmatched		unknown	no evidence	src/game/sound/sound_commands.cpp MusicMachine3::start	startup_sound_commands				
-002590C4	84	unmatched		unknown	no evidence						
+002590C4	84	unmatched		unknown	no evidence	src/game/sound/music_machine2.cpp albw::sound::MusicMachine3::setPitch	startup_world_sound_asked				
 00259118	68	honest	src/work7/gpt16/func_00259118.cpp	unknown	no evidence	src/game/sound/world_sound.cpp MusicMachine3::clearSoundE4	startup_world_sound		layout		
 0025915C	88	honest	src/work7/ds2/f_0025915C.cpp	unknown	no evidence	src/game/sound/music_machine3_frames.cpp MusicMachine3::execute0025915C	startup_sound_commands		casts		
 002591B4	96	honest	src/work8/lead/matched_1020/002591B4_replace_pragma1126.c	unknown	no evidence	src/game/sound/world_sound.cpp MusicMachine1::stageEntered	startup_world_sound		casts		
@@ -7058,7 +7058,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002701E0	288	unmatched		unknown	no evidence	src/game/graphics/asset_singleton.cpp albw::display::PostEffectHolder::createInstance	startup_post_filter,startup_asset_singleton,startup_render_setup,startup_root_prepare,startup_main_loop				
 00270300	60	honest	src/work8/nm2/sw2703_gcopy.cpp	player	callers: all 2 callers are player				layout		
 0027033C	932	unmatched		unknown	no evidence	src/game/graphics/area_change.cpp albw::display::PostEffectHolder::show	startup_area				
-002706E0	164	unmatched		player	callers: all 4 callers are player						
+002706E0	164	unmatched		player	callers: all 4 callers are player	src/game/graphics/area_change.cpp albw::display::PostEffectHolder::showWaiting	startup_area_waits				
 00270784	32	honest	src/work7/gpt25/func_00270784.cpp	unknown	no evidence	src/game/graphics/area_change.cpp albw::display::PostEffectHolder::hide	startup_area		free		
 002707A4	212	unmatched		unknown	no evidence	src/game/graphics/area_change.cpp albw::display::PostEffectHolder::fadeOthers	startup_area				
 00270878	168	unmatched		player	callers: all 2 callers are player	src/game/graphics/area_change.cpp albw::display::PostEffectHolder::fadeIn	link_shown				
@@ -7474,7 +7474,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0028C954	3100	unmatched		player	string: Link_SheathChange (5)	src/game/player/player_model.cpp LinkModel::LinkModel	link_body				
 0028D570	16	honest	src/work8/lead/matched_1020/0028D570_replace_prov1.cpp	player	sandwich: 10 unlabelled between 0028C954 and 0028E084	src/game/player/player_model.cpp LinkModel::~LinkModel	link_body		free		
 0028D580	384	honest	src/work8/lead/matched_1020/0028D580_replace_pragma1126.c	unknown	no evidence	src/game/player/link_motion.cpp LinkModel::Motion::ask	link_motion_choice		casts		
-0028D700	164	unmatched		player	sandwich: 10 unlabelled between 0028C954 and 0028E084						
+0028D700	164	unmatched		player	sandwich: 10 unlabelled between 0028C954 and 0028E084	src/game/player/link_motion.cpp albw::player::LinkModel::Motion::setFrame	link_motion_frame				
 0028D7A4	16	honest	src/work5/templater/gen/func_0028D7A4.cpp	player	sandwich: 10 unlabelled between 0028C954 and 0028E084	src/game/player/link_walk.cpp albw::player::setRate	link_walk_motion,link_walk_kind0		layout		
 0028D7B4	40	honest	src/work7/gpt25/best/func_0028D7B4.cpp	player	sandwich: 10 unlabelled between 0028C954 and 0028E084	src/game/player/link_motion.cpp LinkModel::Motion::endFade	link_motion_play		layout		
 0028D7DC	68	hack	src/work8/permuter_match/0028D7DC.c	player	sandwich: 10 unlabelled between 0028C954 and 0028E084				casts		
@@ -7708,14 +7708,14 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0029603C	8	honest	src/work8/nm1/fh_0029603C.cpp	unknown	no evidence				layout		00296044
 00296044	76	honest	src/work8/lead/matched_1020/00296044.cpp	unknown	no evidence				layout		
 00296090	8	honest	src/work5/templater/gen/func_00296090.cpp	unknown	no evidence	src/game/player/action_stage.cpp StageAction::frame (UraOmoteOut, inlined)	link_stage_fissure_out		layout		00296098
-00296098	28	honest	src/work7/gpt17/func_00296098.cpp	unknown	no evidence				free		
+00296098	28	honest	src/work7/gpt17/func_00296098.cpp	unknown	no evidence	src/game/player/player_host.h albw::player::GameHost::call296098	startup_world_sound_asked		free		
 002960B4	188	unmatched		unknown	no evidence	src/game/sound/music_machine2.cpp MusicMachine2::call002960B4	startup_sound_commands				
 00296170	32	honest	src/work7/gpt17/func_00296170.cpp	unknown	no evidence				free		
 00296190	576	unmatched		unknown	no evidence	src/game/sound/world_sound.cpp MusicMachine2::stopForPlace	startup_world_sound				
 002963D0	100	honest	src/work8/lead/matched_1020/002963D0.cpp	unknown	no evidence				layout		
 00296434	112	honest	src/work8/lead/matched_1020/00296434_replace_rauto_1211.cpp	unknown	no evidence	src/game/sound/music_machine2.cpp MusicMachine2::execute00296434	startup_sound_commands		layout		
 002964A4	20	honest	src/work7/gpt17/func_002964A4.cpp	unknown	no evidence	src/game/player/action_stage.cpp StageAction::frame (UraOmoteOut, inlined)	link_stage_fissure_out		layout		002964B8
-002964B8	484	unmatched		unknown	no evidence						
+002964B8	484	unmatched		unknown	no evidence	src/game/sound/music_machine2.cpp albw::sound::MusicMachine2::warp	startup_world_sound_asked				
 0029669C	232	unmatched		unknown	no evidence	src/game/sound/world_sound.cpp MusicMachine2::playKind8	startup_world_sound				
 00296784	8	honest	src/work5/templater/gen/func_00296784.cpp	unknown	no evidence	src/game/sound/music_machine2.cpp SoundSystem::markPlaying	startup_sound_commands		layout		0029678C
 0029678C	184	honest	src/work8/lead/matched_1020/0029678C_replace_hsweep1_1127.cpp	unknown	no evidence	src/game/sound/music_machine2.cpp MusicMachine2::markPlaying	startup_sound_commands		layout		
@@ -8736,7 +8736,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002D2AEC	404	unmatched		player	sandwich-wide: 22 unlabelled between 002D1C78 and 002D3CD4						
 002D2C80	960	unmatched		player	sandwich-wide: 22 unlabelled between 002D1C78 and 002D3CD4						
 002D3040	208	unmatched		player	sandwich-wide: 22 unlabelled between 002D1C78 and 002D3CD4						
-002D3110	132	hack	src/work8/sol1/002D3110.c	player	sandwich-wide: 22 unlabelled between 002D1C78 and 002D3CD4				casts		
+002D3110	132	hack	src/work8/sol1/002D3110.c	player	sandwich-wide: 22 unlabelled between 002D1C78 and 002D3CD4	src/game/player/flat_link.cpp albw::player::FlatLink::setListed	link_asks_each		casts		
 002D3194	660	unmatched		player	sandwich-wide: 22 unlabelled between 002D1C78 and 002D3CD4						
 002D3428	140	honest	src/work7/ds3/func_002D3428.cpp	player	sandwich-wide: 22 unlabelled between 002D1C78 and 002D3CD4	src/game/player/flat_link.cpp albw::player::FlatLink::startBody	link_step		layout		
 002D34B4	1620	unmatched		player	sandwich-wide: 22 unlabelled between 002D1C78 and 002D3CD4	src/game/player/flat_link.cpp albw::player::FlatLink::FlatLink	link_move,link_made				
@@ -8794,7 +8794,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002D55C4	12	honest	src/work5/templater/gen/func_002D55C4.cpp	actor-base	sandwich-wide: 25 unlabelled between 002D4390 and 002D57F8				layout		002D55D0
 002D55D0	24	honest	src/work7/gpt17/func_002D55D0.cpp	unknown	no evidence	src/game/player/state_machine.cpp albw::player::requestState	link_machine_request		free		
 002D55E8	192	honest	src/work8/lead/matched_1020/002D55E8_replace_fnx.cpp	actor-base	sandwich-wide: 25 unlabelled between 002D4390 and 002D57F8	src/game/player/link_walk.cpp albw::player::groundState	link_walk_ground,link_walk_kind0		layout		
-002D56A8	336	unmatched		actor-base	sandwich-wide: 25 unlabelled between 002D4390 and 002D57F8						
+002D56A8	336	unmatched		actor-base	sandwich-wide: 25 unlabelled between 002D4390 and 002D57F8	src/game/player/link_walk.cpp albw::player::walkAiming	link_walk_aiming				
 002D57F8	4	honest	src/work7/ds7/hid_empty.cpp	actor-base	actor-base: in 25 classes' vtables, player only by vtable	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2		free		
 002D57FC	568	unmatched		actor-base	sandwich: 1 unlabelled between 002D57F8 and 002D5A34	src/game/player/link_walk.cpp albw::player::stepSounds	link_walk_steps,link_walk_kind0				
 002D5A34	4	honest	src/work7/ds7/hid_empty.cpp	actor-base	actor-base: in 19 classes' vtables, player only by vtable	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_player_2		free		
@@ -8860,8 +8860,8 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002DEE24	212	honest	src/work8/lead/matched_1020/002DEE24.cpp	unknown	no evidence	src/game/sound/world_sound.cpp Pool107AF8::stopForPlace	startup_world_sound		layout		
 002DEEF8	8	honest	src/work5/templater/gen/func_002DEEF8.cpp	unknown	no evidence				layout		002DEF00
 002DEF00	204	honest	src/work8/lead/matched_1020/002DEF00.cpp	unknown	no evidence				layout		
-002DEFCC	12	honest	src/work5/templater/gen/func_002DEFCC.cpp	unknown	no evidence				layout		002DEFD8
-002DEFD8	216	honest	src/work8/lead/matched_1020/002DEFD8.cpp	unknown	no evidence				layout		
+002DEFCC	12	honest	src/work5/templater/gen/func_002DEFCC.cpp	unknown	no evidence	src/game/player/player_host.h albw::player::GameHost::call2DEFCC	startup_world_sound_asked		layout		002DEFD8
+002DEFD8	216	honest	src/work8/lead/matched_1020/002DEFD8.cpp	unknown	no evidence	src/game/sound/scene_sound.cpp albw::sound::Pool107AF8::stopForScroll	startup_world_sound_asked		layout		
 002DF0B0	8	honest	src/work5/templater/gen/func_002DF0B0.cpp	unknown	no evidence	src/game/sound/sound_entries.cpp SoundSystem::stopPoolNamed	startup_sound_commands		layout		002DF0B8
 002DF0B8	188	honest	src/work8/lead/matched_1020/002DF0B8.cpp	unknown	no evidence	src/game/sound/sound_entries.cpp Pool107AF8::stopByName	startup_sound_commands		layout		
 002DF174	8	honest	src/work5/templater/gen/func_002DF174.cpp	unknown	no evidence	src/game/sound/sound_entries.cpp SoundSystem::stopPoolSound	startup_sound_commands		layout		002DF17C
@@ -9289,7 +9289,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 002FD59C	72	honest	src/work8/nm3/v_fd5.cpp	unknown	no evidence	src/game/common/place_request.cpp albw::WayInEvent::askCrack	place_request_walk		layout		
 002FD5E4	416	unmatched		unknown	no evidence	src/game/common/place_request.cpp albw::WayInEvent::askRoom	next_room_ask,next_room_maps				
 002FD784	900	unmatched		unknown	no evidence	src/game/common/place_request.cpp albw::WayInEvent::askWalk	place_request_walk,place_request_maps				
-002FDB08	56	honest	src/work7/gpt25/best/func_002FDB08.cpp	unknown	no evidence				layout		
+002FDB08	56	honest	src/work7/gpt25/best/func_002FDB08.cpp	unknown	no evidence	src/game/player/player_host.h albw::player::GameHost::call2FDB08	way_in_asked		layout		
 002FDB40	132	honest	src/work8/lead/matched_1020/002FDB40_replace_pragma1126.c	unknown	no evidence	src/game/common/place_request.cpp albw::WayInEvent::askFlatRoom	next_room_ask,next_room_maps		casts		
 002FDBC4	296	no_source		unknown	no evidence	src/game/common/way_in_event.cpp albw::WayInEvent::end	way_in,way_in_room,way_in_maps				
 002FDCEC	312	unmatched		unknown	no evidence	src/game/common/way_in_event.cpp albw::WayInEvent::start	way_in,way_in_room,way_in_maps				
@@ -9878,7 +9878,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0032495C	8	honest	src/work4/agent5/b6/func_001E6948.cpp	enemies	vtable: 132 labelled in its table(s) agree	src/work4/agent5/b6/func_001E6948.cpp (upstream source, built natively)	upstream_enemies_5		free		
 00324964	48	honest	src/work7/gpt25/best/func_00324964.cpp	unknown	no evidence				layout		
 00324994	32	honest	src/work7/gpt25/best/func_00324994.cpp	enemies	sandwich: 4 unlabelled between 0032495C and 00324A18				layout		003249B4
-003249B4	44	honest	src/work7/gpt17/func_003249B4.cpp	unknown	no evidence				layout		
+003249B4	44	honest	src/work7/gpt17/func_003249B4.cpp	unknown	no evidence	src/game/common/met_actors.cpp albw::Actor00726954::stopAsking	collision_hits_door		layout		
 003249E0	56	honest	src/work7/gpt17/func_003249E0.cpp	unknown	no evidence				layout		
 00324A18	4	honest	src/work8/lead/matched_1020/00324A18.cpp	enemies	vtable: 2 labelled in its table(s) agree				free		00324A1C
 00324A1C	20	honest	src/work7/gpt17/func_00324A1C.cpp	enemies	vtable: 57 labelled in its table(s) agree				free		
@@ -16065,7 +16065,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0048BCE0	20	honest	src/work8/nm1/r_0048BCD8.cpp	unknown	no evidence	src/game/sound/sound_parts.cpp albw::sound::Entry109A64::handle0048BCD8	startup_sound_frame		layout		
 0048BCF4	28	honest	src/work7/ds5/func_0048BCF4.cpp	unknown	no evidence	src/game/sound/sound_library.h SoundLibrary::pauseSound; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary	startup_sound_commands		layout		
 0048BD10	20	honest	src/work5/templater/gen/func_0048BD10.cpp	sound-lib	callers: all 2 callers are sound-lib	src/game/sound/sound_library.h SoundLibrary::setSoundCC; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary::setSoundCC	startup_step_sounds		layout		
-0048BD24	8	honest	src/work5/templater/gen/func_0048BD24.cpp	unknown	no evidence				free		0048BD2C
+0048BD24	8	honest	src/work5/templater/gen/func_0048BD24.cpp	unknown	no evidence	src/game/sound/music_machine2.cpp albw::sound::MusicMachine3::setVolume	startup_world_sound_asked		free		0048BD2C
 0048BD2C	20	honest	src/work5/templater/gen/func_0048BD2C.cpp	unknown	no evidence	src/game/sound/sound_library.h SoundLibrary::setVolume; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary	startup_sound_commands		layout		
 0048BD40	156	unmatched		unknown	no evidence	src/game/app/engine_singleton.cpp albw::EngineSingleton::EngineSingleton (the second listener put in the list)	startup_boot				
 0048BDDC	268	honest	src/work8/lead/matched_1020/0048BDDC.c	unknown	no evidence	src/game/sead/controller_mgr.cpp sead::CtrDevice::calc	startup_input_frame,startup_pad_read		casts		
@@ -17716,7 +17716,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004EA08C	84	unmatched		unknown	no evidence	src/game/sound/world_sound.cpp SoundSystem::kindMade	startup_world_sound				
 004EA0E0	36	honest	src/work7/gpt28/func_004EA0E0.cpp	unknown	no evidence				layout		
 004EA104	20	honest	src/work5/templater/gen/func_004EA104.cpp	sound-lib	symbol: SoundMgr::playSE(const sead::SafeString&, int) ; SoundMgr* =	src/game/actor/placed_sound.cpp albw::sound::SoundSystem::playAtLink	link_scene_asked,link_scene_missing		layout		
-004EA118	8	honest	src/work5/templater/gen/func_004EA118.cpp	sound-lib	sandwich: 8 unlabelled between 004EA104 and 004EA9E4				layout		
+004EA118	8	honest	src/work5/templater/gen/func_004EA118.cpp	sound-lib	sandwich: 8 unlabelled between 004EA104 and 004EA9E4	src/game/player/player_host.h albw::player::GameHost::call4EA118	startup_world_sound_asked		layout		
 004EA120	8	honest	src/work5/templater/gen/func_004EA120.cpp	sound-lib	sandwich: 8 unlabelled between 004EA104 and 004EA9E4	src/game/sound/sound_commands.cpp SoundSystem::playMusic	startup_sound_commands		layout		
 004EA128	52	honest	src/work7/gpt28/func_004EA128.cpp	sound-lib	sandwich: 8 unlabelled between 004EA104 and 004EA9E4				layout		
 004EA15C	24	honest	src/work7/gpt20/func_004EA15C.cpp	sound-lib	sandwich: 8 unlabelled between 004EA104 and 004EA9E4	src/game/sound/world_sound.cpp SoundSystem::worldFrame	startup_world_sound		layout		
@@ -17741,7 +17741,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004EAE34	36	honest	src/work7/gpt28/func_004EAE34.cpp	unknown	no evidence				layout		
 004EAE58	176	unmatched		objects	string: SE_OBJ_PL_LIFT_L (1)						
 004EAF08	132	unmatched		objects	string: SE_OBJ_PL_LIFT (1)						
-004EAF8C	492	unmatched		objects	sandwich: 7 unlabelled between 004EAF08 and 004EB388						
+004EAF8C	492	unmatched		objects	sandwich: 7 unlabelled between 004EAF08 and 004EB388	src/game/sound/link_sounds.cpp albw::sound::speak	link_steps_voice				
 004EB178	28	honest	src/work7/gpt28/func_004EB178.cpp	objects	sandwich: 7 unlabelled between 004EAF08 and 004EB388	src/game/sound/world_sound.cpp SoundSystem::allowSounds	link_scene_through_0,link_scene_through_1,link_scene_through_2,link_scene_through_3,link_scene_through_4,link_scene_through_5,link_scene_asked,link_scene_missing		layout		
 004EB194	192	honest	src/work8/lead/matched_1020/004EB194_replace_rauto_1211.c	objects	sandwich: 7 unlabelled between 004EAF08 and 004EB388				casts		
 004EB254	252	unmatched		objects	sandwich: 7 unlabelled between 004EAF08 and 004EB388	src/game/sound/world_sound.cpp SoundSystem::placeAsked	startup_world_sound				
@@ -17749,7 +17749,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004EB36C	20	honest	src/work7/gpt20/func_004EB36C.cpp	objects	sandwich: 7 unlabelled between 004EAF08 and 004EB388				layout		
 004EB380	8	honest	src/work5/templater/gen/func_004EB380.cpp	objects	sandwich: 7 unlabelled between 004EAF08 and 004EB388	src/game/sound/sound_entries.cpp SoundSystem::keepEntry	startup_sound_commands		layout		
 004EB388	144	honest	src/work8/lead/matched_1020/004EB388_replace_pragma1126.c	objects	string: SE_OBJ_PL_THROW_L (1)				casts		
-004EB418	140	honest	src/work8/lead/matched_1020/004EB418_replace_pragma1126.c	objects	string: SE_OBJ_PL_THROW (1)				casts		
+004EB418	140	honest	src/work8/lead/matched_1020/004EB418_replace_pragma1126.c	objects	string: SE_OBJ_PL_THROW (1)	src/game/sound/link_sounds.cpp albw::sound::thrown	link_steps_voice		casts		
 004EB4A4	36	honest	src/work7/gpt20/func_004EB4A4.cpp	unknown	no evidence	src/game/sound/sound_commands.cpp SoundSystem::stopMusicNow	startup_sound_commands		layout		
 004EB4C8	76	honest	src/work7/ds6/func_004EB4C8.cpp	enemies	callers: all 5 callers are enemies				layout		
 004EB514	16	honest	src/work7/gpt20/func_004EB514.cpp	unknown	no evidence	src/work7/gpt20/func_004EB514.cpp (upstream source, built natively)	upstream_unknown_14		free		
@@ -17768,7 +17768,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004EB9F4	44	honest	src/work7/gpt28/func_004EB9F4.cpp	player	sandwich: 7 unlabelled between 004EB78C and 004EBA34	src/game/sound/scene_sound.cpp SoundSystem::loadHeapStart	scene_sound_change		layout		
 004EBA20	12	honest	src/work5/templater/gen/func_004EBA20.cpp	player	sandwich: 7 unlabelled between 004EB78C and 004EBA34	src/work5/templater/gen/func_004EBA20.cpp (upstream source, built natively); src/game/player/action_wait.cpp albw::player::setSound7C	upstream_player_5, link_wait_act_button		free		
 004EBA2C	8	honest	src/work5/templater/gen/func_004EBA2C.cpp	player	sandwich: 7 unlabelled between 004EB78C and 004EBA34				layout		
-004EBA34	100	unmatched		player	string: SE_PL_SWORD_PUT_IN (1)						
+004EBA34	100	unmatched		player	string: SE_PL_SWORD_PUT_IN (1)	src/game/sound/link_sounds.cpp albw::sound::swordPutAway	link_steps_voice				
 004EBA98	144	unmatched		player	string: SE_PL_Sword_SWING (1)						
 004EBB28	48	honest	src/work7/gpt28/func_004EBB28.cpp	player	sandwich: 1 unlabelled between 004EBA98 and 004EBB58	src/game/sound/sound_commands.cpp SoundSystem::playMusicRow	startup_sound_commands		layout		
 004EBB58	176	unmatched		player	string: SE_PL_LANDING (1)						
@@ -18541,7 +18541,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00519594	1464	unmatched		game-ui	string: UIMgrGame (1)						
 00519B4C	64	honest	src/work8/lead/matched_1020/00519B4C.cpp	unknown	no evidence				layout		
 00519B8C	428	honest	src/work8/lead/matched_1020/00519B8C.cpp	unknown	no evidence				layout		
-00519D38	20	honest	src/work5/templater/gen/func_00519D38.cpp	unknown	no evidence				layout		
+00519D38	20	honest	src/work5/templater/gen/func_00519D38.cpp	unknown	no evidence	src/game/player/player_host.h albw::player::GameHost::call519D38	play_screen_asked		layout		
 00519D4C	40	honest	src/work7/gpt28/func_00519D4C.cpp	unknown	no evidence				layout		
 00519D74	252	unmatched		unknown	no evidence						
 00519E70	1204	unmatched		npcs	string: npc_name_zelda (4)						
@@ -19431,7 +19431,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0053F910	32	honest	src/work7/gpt21/func_0053F910.cpp	unknown	no evidence	src/game/player/player_frame.cpp albw::player::StateMachine::stateFlag2	link_frame		free		
 0053F930	8	honest	src/work8/nm1/fh_0053F930.cpp	unknown	no evidence				layout		0053F938
 0053F938	32	honest	src/work8/nm1/r_0053F930.cpp	unknown	no evidence				free		
-0053F958	52	honest	src/work7/gpt21/func_0053F958.cpp	unknown	no evidence				layout		
+0053F958	52	honest	src/work7/gpt21/func_0053F958.cpp	unknown	no evidence	src/game/player/link_motion.cpp albw::player::StateMachine::shieldMayFollow	link_motion_frame		layout		
 0053F98C	12	honest	src/work5/templater/gen/func_0053F98C.cpp	unknown	no evidence	src/game/player/player_frame.cpp albw::player::StateMachine::asked	link_frame_wall,link_frame		layout		
 0053F998	32	honest	src/work7/gpt21/func_0053F998.cpp	unknown	no evidence	src/game/player/player_frame.cpp albw::player::StateMachine::gaugePutsOut	link_frame_gauge		free		
 0053F9B8	8	honest	src/work8/nm2/fwd/f_0053F9B8.cpp	unknown	no evidence	src/game/graphics/place_light.cpp albw::Object0070FB60::part14ByteC0	startup_place_light		layout		0053F9C0
@@ -20475,7 +20475,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00567904	504	unmatched		unknown	no evidence	src/game/graphics/light_give.cpp albw::display::LightInstance::writeState	startup_light_calc,startup_calc_draw				
 00567AFC	1076	unmatched		unknown	no evidence	src/game/graphics/light_give.cpp albw::display::LightInstance::writePlace	startup_light_calc,startup_calc_draw				
 00567F30	312	unmatched		unknown	no evidence	src/game/sdk/h3d_play.cpp albw::display::h3dPlayVisibility	startup_model_anim				
-00568068	56	hack	src/work7/gpt21/func_00568068.cpp	unknown	no evidence						005680A0
+00568068	56	hack	src/work7/gpt21/func_00568068.cpp	unknown	no evidence	src/game/sdk/h3d_play.cpp albw::display::h3dPlayTrack	startup_model_track				005680A0
 005680A0	288	unmatched		unknown	no evidence	src/game/sdk/h3d_play.cpp albw::display::playBaked	startup_model_anim				
 005681C0	100	hack	src/work8/sol2/variants/005681C0_0.cpp	unknown	no evidence	src/game/graphics/mesh_draw.cpp drawWhole	startup_mesh_shape				
 00568224	428	unmatched		unknown	no evidence	src/game/graphics/mesh_draw.cpp drawSeenPosed	startup_mesh_shape				
@@ -26034,7 +26034,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0069077C	864	unmatched		unknown	no evidence	src/game/sdk/h3d_play.cpp albw::display::h3dBlendJoints	startup_model_anim				
 00690ADC	428	honest	src/work8/lead/matched_1020/00690ADC.c	unknown	no evidence	src/game/sdk/h3d_play.cpp albw::display::playCurves	startup_model_anim		casts		
 00690C88	388	honest	src/work8/lead/matched_1020/00690C88_replace_pragma1126.c	unknown	no evidence	src/game/sdk/h3d_element.cpp albw::display::h3dReadNine	camera_curves,camera_tour		casts		
-00690E0C	392	honest	src/work8/lead/matched_1020/00690E0C.c	unknown	no evidence				casts		
+00690E0C	392	honest	src/work8/lead/matched_1020/00690E0C.c	unknown	no evidence	src/game/sdk/h3d_play.cpp albw::display::playCurves	startup_model_track		casts		
 00690F94	608	unmatched		unknown	no evidence	src/game/sdk/h3d_play.cpp albw::display::addCurves	startup_model_anim				
 006911F4	64	honest	src/work7/gpt22/probe_006911F4_mask0.cpp	unknown	no evidence	src/game/sdk/h3d_element.cpp albw::display::h3dReadOne	camera_curves,camera_tour		free		
 00691234	116	honest	src/work7/gpt22/probe_00691234_commonfloat0.cpp	unknown	no evidence	src/game/sdk/h3d_element.cpp albw::display::h3dReadThree	camera_curves,camera_tour		layout		

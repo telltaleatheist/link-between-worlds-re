@@ -223,6 +223,11 @@ inline bool op(const std::string& op, const std::string& text, std::string& answ
     else if (what == "resume") s->machine2->resume65All(int32_t(w[0]));
     else if (what == "kind8") s->machine2->playKind8();
     else if (what == "clear") s->machine2->clearPlayer0();
+    else if (what == "scrolled") s->pool3C->stopForScroll(int32_t(w[0]));
+    else if (what == "scrolls") albw::player::gameHost().call2DEFCC(s);
+    else if (what == "allows") albw::player::gameHost().call4EA118(s);
+    else if (what == "warp") albw::player::gameHost().call2964B8(s->machine2, w[0]);
+    else if (what == "halt") albw::player::gameHost().call296098(s->machine2);
     else std::abort();
     answer += " " + after(blocks);
     return true;

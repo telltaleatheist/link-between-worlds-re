@@ -334,3 +334,19 @@ DEAD = (
 def area(c):
     cases = [(NORMAL, START + part(), None) for part in CASES] + [(NORMAL, START + ops, stop) for ops, stop in stops()]
     startup_run.run(c, 'startup_area', cases, dead=DEAD, start=START, functions=FUNCTIONS)
+
+
+def waits():
+    """The filter that waits (0x002706E0): none, and one, with the holder's own filter over the screen, on its way and off; the frames."""
+    show = lambda name, frames=0: 'ryshow %s%s %x 0 0' % (ENV, name, frames)
+    own = lambda done, of, on, color: [poke('f4', 0x18, 4, done), poke('f4', 0x1C, 4, of), poke('f4', 0x35, 1, on), poke('f4', 0x10, 4, color)]
+    ops = ['rycall 8 5', show('PEFilter.bch'), show('PEForestFog.bch', 5)]
+    for state in ((0, 9, 0, 0xFF000000), (0, 9, 1, 0x00FFFFFF), (0, 9, 1, 0x01FFFFFF), (9, 9, 1, 0x00FFFFFF), (8, 9, 1, 0), (0x80000000, 9, 1, 0)):
+        for frames in (0, 1, 7, 0xFFFFFFFF, 0x7FFFFFFF):
+            ops += own(*state) + ['ryfil 1c ff', 'ryfil 20 5', 'rycall 8 %x' % frames, 'rycall 8 %x' % frames]
+    return ops + own(0, 9, 1, 0) + [show('PEForestFog.bch', 5), 'ryfil 20 6', 'rycall 8 3']
+
+
+@test('startup_area_waits', sources=startup_run.SOURCES + ME)
+def area_waits(c):
+    startup_run.run(c, 'startup_area_waits', [(NORMAL, START + waits(), None)], start=START, functions=[(0x002706E0, 156)])

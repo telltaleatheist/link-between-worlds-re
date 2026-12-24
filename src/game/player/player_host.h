@@ -18,6 +18,7 @@
 #include "game/common/not_ported.h"
 #include "game/common/object_0070bb18.h"
 #include "game/common/play_camera.h"
+#include "game/common/play_screen.h"
 #include "game/common/room_exit.h"
 #include "game/common/stage_lookups.h"
 #include "game/common/stage_object.h"
@@ -27,6 +28,7 @@
 #include "game/common/world_objects.h"
 #include "game/effect/effect_links.h"
 #include "game/graphics/asset_singleton.h"
+#include "game/graphics/bch_animation.h"
 #include "game/graphics/model_animator.h"
 #include "game/graphics/render_mgr.h"
 #include "game/graphics/render_singleton.h"
@@ -35,12 +37,14 @@
 #include "game/player/link_models.h"
 #include "game/player/link_walk.h"
 #include "game/player/effect_slots.h"
+#include "game/player/flat_link.h"
 #include "game/player/player.h"
 #include "game/player/player_buttons.h"
 #include "game/player/player_events.h"
 #include "game/player/player_model.h"
 #include "game/player/state_machine.h"
 #include "game/player/state_machine_events.h"
+#include "game/sdk/h3d_play.h"
 #include "game/sead/heap.h"
 #include "game/sound/link_sounds.h"
 #include "game/sound/link_steps.h"
@@ -269,22 +273,40 @@ public:
     int32_t call5465D0(StateAction* action, LeapProbe* probe, uint32_t* angle, float length, float down) override { return leapMeets(*action, *probe, *angle, length, down); }
     void call4EB5E8(sound::SoundSystem* system) override { sound::landing(there(system, 0x004EB5F0)); }
 
+    void call1E8A70(CameraView* view) override { view->turnFlat(); }
+    void call4EA118(sound::SoundSystem* system) override { there(there(system, 0x004EA118).pool38, 0x0029753C).allowStarts(); }
+    void call2DEFCC(sound::SoundSystem* system) override { there(there(system, 0x002DEFCC).pool3C, 0x002DEFE4).stopForScroll(0x1E); }
+    void call28D700(LinkModel::Motion* motion, float at, float rate) override { motion->setFrame(at, rate); }
+    void call519D38(Object007142C8* object) override {
+        if (object->playScreen)
+            object->playScreen->gaugeFails();
+    }
+    void call4EB418(sound::SoundSystem* system, Actor006F64F4* by, int32_t speaks) override { sound::thrown(there(system, 0x004EB424), by, speaks != 0); }
+    int32_t call53F958(StateMachine* machine) override { return machine->shieldMayFollow(); }
+    void call4EAF8C(sound::SoundSystem* system, const sead::SafeString& name, int32_t) override { sound::speak(there(system, 0x004EAFE0), name, nullptr); }
+    void call2D56A8(StateAction* action, float scale) override { walkAiming(*action, scale); }
+    void playSwordPutIn(sound::SoundSystem* system) override { sound::swordPutAway(there(system, 0x004EBA34)); }
+    int32_t call2FDB08(void* event, int32_t) override {   // the event of a way in
+        Object0070B728* const events = Object0070B728::sInstance;
+        return events && events->ask(static_cast<WayInEvent*>(event));
+    }
+    void call2D3110(FlatLink* flat, int32_t on) override { there(flat, 0x002D3118).setListed(on != 0); }
+    void call1E4090(Actor00726954* door, int32_t animation) override { door->play(animation); }
+    void call3249B4(Actor00726954* door) override { door->stopAsking(); }
+    void call2706E0(display::PostEffectHolder* holder, int32_t frames) override { holder->showWaiting(frames); }
+    void call568068(const display::BchAnimation& animation, display::BchBonePose* out, int32_t track, float frame) override {
+        display::h3dPlayTrack(*animation.h3d, animation.record, uint32_t(track), *out, frame);
+    }
+    void call296098(sound::MusicMachine2* machine) override { there(machine, 0x00296098).stopMachines(0x10000, -1, 0, 0); }
+    void call2964B8(sound::MusicMachine2* machine, uint32_t frames) override { there(machine, 0x002964B8).warp(int32_t(frames)); }
+
     // Not ported.
     uint32_t call4D80EC(float*, const float*, uint32_t) override { notPorted(0x004D80EC); }
     int32_t call53F2D4(StateMachine*, const float*, const float*, uint32_t) override { notPorted(0x0053F2D4); }
     int32_t call52E7D8(Player*, int32_t) override { notPorted(0x0052E7D8); }
-    void call1E8A70(CameraView*) override { notPorted(0x001E8A70); }
-    void call4EA118(sound::SoundSystem*) override { notPorted(0x004EA118); }
-    void call2DEFCC(sound::SoundSystem*) override { notPorted(0x002DEFCC); }
-    void call28D700(LinkModel::Motion*, float, float) override { notPorted(0x0028D700); }
     void call29218C(StateMachine*, int32_t, uint32_t, int32_t, int32_t) override { notPorted(0x0029218C); }
     int32_t call1DD3A0(Player*) override { notPorted(0x001DD3A0); }
     int32_t call52E2B8(Player*) override { notPorted(0x0052E2B8); }
-    void call519D38(void*) override { notPorted(0x00519D38); }
-    void call4EB418(sound::SoundSystem*, int32_t, int32_t) override { notPorted(0x004EB418); }
-    int32_t call53F958(StateMachine*) override { notPorted(0x0053F958); }
-    void call4EAF8C(sound::SoundSystem*, const sead::SafeString&, int32_t) override { notPorted(0x004EAF8C); }
-    void call2D56A8(StateAction*, float) override { notPorted(0x002D56A8); }
     void call18B874(float*, const float*, uint32_t, int32_t, uint32_t) override { notPorted(0x0018B874); }
     void call4E2880(EffectSlot*, uint32_t, int32_t, int32_t, int32_t, float) override { notPorted(0x004E2880); }
     void call147DBC(Actor00725B28*) override { notPorted(0x00147DBC); }
@@ -294,19 +316,10 @@ public:
     uint32_t call148724(int32_t, float*, uint32_t, uint32_t, int32_t) override { notPorted(0x00148724); }
     int32_t refindActor(PlayerPartBase*) override { notPorted(0x00556068); }
     void actorPlace20(PlayerPartBase*, float*) override { notPorted(0x00556068); }   // only once that has said yes
-    void playSwordPutIn(sound::SoundSystem*) override { notPorted(0x004EBA34); }
     void call1E6778(PlayerRail*, Player*, uint8_t, int8_t, int32_t, float) override { notPorted(0x001E6778); }
     int32_t call1E5FC4(PlayerRail*, float*, uint32_t*, int32_t, int32_t, float) override { notPorted(0x001E5FC4); }
     int32_t call5416A0(Actor*) override { notPorted(0x005416A0); }
-    int32_t call2FDB08(void*, int32_t) override { notPorted(0x002FDB08); }
-    void call2D3110(void*, int32_t) override { notPorted(0x002D3110); }
-    void call1E4090(Actor00726954*, int32_t) override { notPorted(0x001E4090); }
-    void call3249B4(Actor00726954*) override { notPorted(0x003249B4); }
     PointTriples* call2C1658(display::ModelInstance2*) override { notPorted(0x002C1658); }
-    void call2706E0(display::PostEffectHolder*, int32_t) override { notPorted(0x002706E0); }
-    void call568068(const display::BchAnimation&, SlitAnimSample*, int32_t, float) override { notPorted(0x00568068); }
-    void call296098(sound::MusicMachine2*) override { notPorted(0x00296098); }
-    void call2964B8(sound::MusicMachine2*, uint32_t) override { notPorted(0x002964B8); }
 
 private:
     template <class T>

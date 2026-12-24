@@ -51,6 +51,10 @@ public:
     // 0x00258038: the tracks of `mask` of the stream the handle holds moved to `volume` over `frames`; nothing when
     // it holds no stream.
     void setTrackVolume(uint32_t mask, float volume, int32_t frames);
+    // 0x0048BD24: the volume of the sound it holds.
+    void setVolume(float volume, int32_t frames);
+    // 0x002590C4: the pitch of the stream it holds, when `pitch` is over 0.
+    void setPitch(float pitch);
     // 0x00258520: after a play by name (0x00294404). Nothing once it is marked started (+0x64). With +0x68 or +0x69
     // set, `frames` (at least 1) is kept at +0x44; otherwise `frames` above 0 is kept there, and with 0 or less the
     // sound it has set up is started (the library's startPrepared) and its state chosen.
@@ -216,6 +220,10 @@ public:
     // has no bit 4, the machines of the second and third lists of the battle room's end (bit 8) are freed too
     // (freeKinds), +0x1A8 cleared and +0x128's bits 0x60. Returns whether one was stopped.
     bool stopMachines(uint32_t mask, int32_t which, int32_t frames, int32_t keepHeld);
+    // 0x002964B8, each frame as Link goes through a crack between the worlds, `frames` since he began: the pitch of the music swings up and
+    // down, faster and wider all the time, between half and four times its own, that of the fourth list's machines too; from 120 frames on
+    // the first list's grow quiet, over 200 frames.
+    void warp(int32_t frames);
     // 0x00296BD0: every machine that plays stopped over `frames`, those held too (stopMachines).
     void stopAll(int32_t frames);
     // 0x0029450C: every machine of the second and third lists stopped at once, reset and freed.

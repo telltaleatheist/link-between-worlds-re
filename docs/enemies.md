@@ -45,11 +45,11 @@ blasts enemies fire (part 4).
 | The class of everything placed in a room | 79 | 14,400 | 7,656 | 8,792 | 1,324 | 12,668 |
 | One maker's own | 9,933 | 2,321,384 | 833,744 | 77,328 | 872,308 | 1,015,192 |
 | Shared by two makers or more | 2,602 | 552,476 | 217,464 | 28,296 | 183,036 | 245,580 |
-| The game's: used without any actor too | 10,432 | 2,373,314 | 597,164 | 1,138,902 | 45,892 | 1,352,818 |
+| The game's: used without any actor too | 10,432 | 2,373,314 | 597,164 | 1,142,142 | 45,892 | 1,352,818 |
 | Static initializers of the kinds' files | 388 | 228,376 | 133,232 | 0 | 15,128 | 175,000 |
 | The other static initializers | 842 | 213,384 | 107,896 | 57,976 | 0 | 163,688 |
 | Reached by nothing found: unknown | 1,509 | 67,926 | 44,916 | 17,248 | 3,636 | 54,804 |
-| **All** | 26,077 | 5,841,172 | 1,953,876 | 1,343,914 | 1,145,388 | 3,065,598 |
+| **All** | 26,077 | 5,841,172 | 1,953,876 | 1,347,154 | 1,145,388 | 3,065,598 |
 <!-- end -->
 
 The label "enemies" of docs/inventory.md is not the same set: part of it belongs to other actors, and much of the enemies'

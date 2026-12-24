@@ -73,7 +73,7 @@ struct DoorHost final : GameHost {
     void call2919DC(StateMachine* machine) override { machine->m84 = 0; }
     void call28D7A4(albw::LinkModel::Motion* motion, float speed) override { motion->animator->plays0.ptr->m10 = speed; }
     void setLookAt(albw::LinkModel* model, bool on, const float* at, float pull, float keep) override { model->lookAt(on, at, pull, keep); }
-    void call2D3110(void* painting, int32_t v) override { ask("2d3110," + hx(painting == him().m604->m28) + "," + hx(uint32_t(v))); }
+    void call2D3110(FlatLink* painting, int32_t v) override { ask("2d3110," + hx(painting == him().m604->m28) + "," + hx(uint32_t(v))); }
     void call1DE378(Player*, const float* at, uint32_t way) override { ask("1de378," + words(at, 3) + "," + hx(way)); }
 };
 DoorHost& host() {

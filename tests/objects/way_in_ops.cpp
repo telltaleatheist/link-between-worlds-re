@@ -476,6 +476,11 @@ bool wayInOp(const std::string& text, std::string& answer, std::string& blocks, 
         plain([] { Ui::sInstance->leavePart80(); });
     } else if (op == "wiclear") {
         plain([] { albw::PlayCamera::sInstance->view->clearStates108(); });
+    } else if (op == "wiask") {
+        gEvents.m10 = 1;
+        run([] { return hex(uint32_t(albw::player::gameHost().call2FDB08(&event(), 0))); });
+    } else if (op == "witurn") {
+        plain([] { albw::player::gameHost().call1E8A70(albw::PlayCamera::sInstance->view); });
     } else if (op == "widrop") {
         plain([] { World::sInstance->dropOldField(); });
     } else {

@@ -236,7 +236,7 @@ void WaitAction::frame(int16_t state, uint32_t flag) {
         break;
     case 3: {   // KokkoJump
         if ((pressed(*m48) & 1) != 0) {
-            host.call4EB418(host.object711F50(), 0, 1);
+            host.call4EB418(host.object711F50(), nullptr, 1);
             const float none[3] = {0.0f, 0.0f, 0.0f};
             host.call1DC3C4(player, none, 0);
             requestState(*this, 7);

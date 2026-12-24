@@ -20,6 +20,8 @@ is our side. Every value is a hexadecimal word, a float its bits.
   'yafind k i name [x]'   its table's place i: the last file's animation of that name, a material's (k 1, 0x00169608) or a skeletal one
                      (k 0, 0x00169688); x 'r' in no file, 'a' with no animator
   'yaname i'         0x005229E8
+  'yadoor n [x]'     0x001E4090: a door's animation n; x 'a' without its animator, 'i' without its model
+  'yatrack n t f..'  0x00568068: track t of the last file's animation n at each frame in turn, over a pose of numbers of its own
   'yabind i'         0x00133870, the targets of the animation 0x7777 before
   'yaagain ...' 'yawant ...'   'yaask's request through 0x0016898C and 0x001692F8
   'yareq n f k'      0x002C11E8's request
@@ -41,11 +43,11 @@ import struct
 
 import arm_original
 
-OPS = ('yabytes', 'yaslot', 'yacurve', 'yanew', 'yaask', 'yaplay', 'yastep', 'yawrite', 'yap', 'yaa', 'yai', 'yaw', 'yapose', 'yatarget', 'yaword',
+OPS = ('yabytes', 'yaslot', 'yacurve', 'yatrack', 'yadoor', 'yanew', 'yaask', 'yaplay', 'yastep', 'yawrite', 'yap', 'yaa', 'yai', 'yaw', 'yapose', 'yatarget', 'yaword',
        'yaname', 'yafind', 'yabind', 'yaagain', 'yawant', 'yareq', 'yaout', 'yasetup', 'yajoint', 'yamesh', 'yarest', 'yaarg', 'yastates')
 STEP, WRITE, PLAY = 0x00169A80, 0x00168E9C, 0x001696F8
 MAKE, SET, SET_UP, NEW, SET_HEAP = 0x0016A2FC, 0x0016A2A4, 0x0016A02C, 0x0010BAB4, 0x0010983C
-READ = 0x005670D8
+READ, TRACK = 0x005670D8, 0x00568068
 FIND, BIND, AGAIN, WANT, REQUEST, OUT, JOINT, MESH, REST, ARG, STATES = (
     (0x00169688, 0x00169608), 0x00133870, 0x0016898C, 0x001692F8, 0x002C11E8, 0x00584D1C, 0x00564A78, 0x00584C14, 0x003B59C8, 0x002C2C9C, 0x00522E7C)
 SAFE_STRING = 0x006F5988
@@ -53,7 +55,7 @@ BUDGET = 40_000_000
 AT, SIZE = 0x2F000000, 0x2000   # this module's own memory: the request 'yaplay' hands over, and the weights 'yai' makes
 WEIGHTS = AT + 0x100
 SLOT = AT + 0x80
-TEXT, OUT_AT = AT + 0x1000, AT + 0x1800
+TEXT, OUT_AT, DOOR = AT + 0x1000, AT + 0x1800, AT + 0x1900
 EFFECTS, PLAY_EFFECT, NAME_OF = AT + 0x1F00, 0x0010F958, 0x005229E8
 
 
@@ -293,6 +295,13 @@ class AnimOps:
             return '-'
         if kind in OPS[-12:]:
             return self._shared(kind, words)
+        if kind == 'yadoor':
+            o.map(AT, SIZE)
+            gone = words[1] if len(words) > 1 else ''
+            o.put(DOOR + 0x47C, 0 if gone == 'i' else inst)
+            o.put(DOOR + 0x48C, 0 if gone == 'a' else a)
+            o.call(0x001E4090, [DOOR, int(words[0], 16)], budget=BUDGET)
+            return self._line(inst)
         x = [int(w, 16) for w in words]
         u, put, write = o.u32, o.put, o.o.write
         if kind == 'yaask':
@@ -345,6 +354,14 @@ class AnimOps:
             write(SLOT, struct.pack('<8I', x[0] and o.resload.bch_file[0] + x[0], *x[1:]))
         elif kind == 'yacurve':
             return ''.join(self._read(o.resload.bch_file[0] + x[0], f) for f in x[1:])
+        elif kind == 'yatrack':
+            o.map(AT, SIZE)
+            record, out = u(u(u(o.resload.last + 0xDC) + 4 * x[0])), ''
+            for f in x[2:]:
+                write(OUT_AT, struct.pack('<16I', 0xFFFFFFFF, *(0x3F800000 + i for i in range(1, 16))))
+                o.call(TRACK, [record, OUT_AT, x[1]], (f,), budget=BUDGET)
+                out += self._words(OUT_AT, 16) + ';'
+            return out
         elif kind == 'yatarget':
             write(u(u(a + 0x94) + 0x14 * x[0]) + 2 * x[1], struct.pack('<H', x[2]))
         return '-'

@@ -107,6 +107,31 @@ float walkSpeed(StateMachine& machine, int32_t flat) {
     return speed;
 }
 
+// 0x002D56A8
+void walkAiming(StateAction& action, float scale) {
+    StateMachineHost& host = action.machine->host;
+    const float pushed = action.m48->m24;
+    if (arm_fcmp(pushed, 0.0f).le()) {
+        host.playAnim(&action.model->lower, action.model->upper.number, 1, true, 6);
+        return;
+    }
+    const float speed = (scale * albw_f32_from_bits(0x3D4CCCCDu)) * pushed;   // 0.05
+    const uint32_t way = host.call54C998(action.m48, *action.angle);
+    float x, z;
+    angle_table_pair(host.sinCos(), &x, &z, way);
+    action.m38[0] = speed * x;
+    action.m38[2] = speed * z;
+    float faces[3];
+    host.call4D80A4(faces, *action.angle, 1.0f);
+    faces[1] = 0.0f;
+    float goes[3] = {action.m38[0], action.m38[1], action.m38[2]};
+    vec3_normalize(goes);
+    const float dot = albw_vfp_mla(albw_vfp_mla(faces[0] * goes[0], faces[1], goes[1]), faces[2], goes[2]);
+    // Within an eighth of a turn of the way he faces or of straight behind him (0.7071, by the bits): forward or back, else sideways.
+    const bool along = albw_f32_bits_s(dot) > 0x3F350565 || albw_f32_bits(dot) > 0xBF350565u;
+    host.call2D5350(&action, 1, along ? 0xD : 0xE, speed);
+}
+
 // 0x002D5350
 void walkMotion(StateAction& action, int32_t walk, int32_t seven, float speed) {
     StateMachineHost& host = action.machine->host;

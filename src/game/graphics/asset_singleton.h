@@ -130,6 +130,9 @@ public:
     void fadeOthers(uint32_t frames);
     // 0x00270954: with the filter shown and its color reached, it fades out over 30 frames, and the one at +0x1C in.
     void fadeOut();
+    // 0x002706E0: the filter that waits at +0x20, if any, is the one at +0x1C from here on, its color coming in over `frames` (30 for a number
+    // below 0) unless the holder's own filter covers the screen.
+    void showWaiting(int32_t frames);
     // 0x00270878: the others fade out and the holder's own filter comes in to its color, over 30 frames or, `atOnce`, one. Unless
     // `atOnce`, only when it is off and stands still, and +0x5C is clear.
     void fadeIn(bool atOnce);

@@ -50,6 +50,7 @@ public:
     // 0x002D2A74: he has the body `is`, or, in rooms of the kinds 0xE and 0x14 in two of his clothes, the second after it, which then
     // starts anew.
     void setBody(int32_t is);
+    void setListed(bool on);        // 0x002D3110: the painting in the third list a model is drawn from, or out of it, as he comes through a crack
     void startBody();               // 0x002D3428: its third animation at its first frame, standing still
 
     Player* player;                                     // +0x00

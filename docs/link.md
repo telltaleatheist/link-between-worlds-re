@@ -505,7 +505,7 @@ angle_table_pair) times the sideways speed, with the up speed between them; +0x6
 **+0x18** (0x0034914C): when +0x74 is set, 0x0029218C(the machine, +0x78, +0x7C, 0, 0), then +0x74 = 0, +0x78 = -1,
 +0x7C = 0. Who calls an action's +0x18: not checked.
 
-Outside the kind and not ported: 0x0029218C and 0x0028D700.
+Outside the kind and not ported: 0x0029218C.
 
 ### Off a ledge (ALBW-514)
 
@@ -1445,7 +1445,7 @@ to +0x100 times +0x104.
 ### NaN frames
 
 A clip played from a NaN frame never ends in the original: the loop at `0x003E1F98` takes a full turn from an angle for as long as its bits are those of 65536.0 or more, which a NaN's always are. Nothing here starts one so. The first frame
-is the table's when it is 0 or more, and a NaN isn't; the table's own are all -1, and its speeds are plain numbers. Only a NaN given to `0x0028D700` or `0x0028D7A4`, which set a frame and a speed and are not ported, could. Ours reads such an angle
+is the table's when it is 0 or more, and a NaN isn't; the table's own are all -1, and its speeds are plain numbers. Only a NaN given to `0x0028D700` or `0x0028D7A4`, which set a frame and a speed, could. Ours reads such an angle
 as 0 (docs/fixes.md, `game_sin_cos`).
 
 ### How it was compared
@@ -2366,7 +2366,7 @@ him by the stick and the buttons, and every call of a function that isn't ported
 | | walking, turning, stopping, slow steps, standing for long; along a wall, against it, in a corner | nothing more | | |
 | 2 | something before him that can be used (a pot) | `0x00361FA4` | 352 | at every step: his receiver's note of it. Then the thing's own slot +0x4C, `0x0052F888` for a pot's class, and +0x50, `0x001E4694`, once he does it |
 | 3 | the action button | kind 16, Grab | 3,444 | with nothing before him too: `0x002DCA80` (96), `0x002DBC50` (2,092), `0x002DC598` (1,256); then `0x004D80EC` (340), the way to what he takes |
-| 4 | the sword | kind 2 | 7,656 | `0x0032079C` (544), `0x0031E54C` (816), `0x0031F000` (6,044), `0x003209BC` (252); `0x002D56A8` (336), his steps with something in hand |
+| 4 | the sword | kind 2 | 7,656 | `0x0032079C` (544), `0x0031E54C` (816), `0x0031F000` (6,044), `0x003209BC` (252) |
 | 5 | he falls off | kind 1, DamageFall | 8,200 | `0x00363A0C` (3,512), `0x00364A34` (4,688) |
 | 6 | he goes into deep water | kind 8 | 2,508 | `0x002DD468` (44), `0x002DD494` (28), `0x002DCAE4` (344), `0x002DCC3C` (2,092): the states of swimming |
 
@@ -2376,15 +2376,15 @@ him by the stick and the buttons, and every call of a function that isn't ported
 |---|---|
 | 1, 5, 0xF, 0x17 | nothing more |
 | 3, the boomerang | `0x001DD3A0` (176) |
-| 4, the bow | `0x002D56A8`, then `0x004E2880` (216), the arrow |
+| 4, the bow | `0x004E2880` (216), the arrow |
 | 6, the hammer; 0xA, the Tornado Rod; 0xB, the hookshot | their kinds, 6, 7 and 11 |
 | 7, the Sand Rod | `0x00148724` (404), the sand |
-| 8, the Fire Rod | `0x002D56A8`, `0x0018B874` (304), then the making of the fire's actor (`0x004C4A70`: its kind isn't ported) |
+| 8, the Fire Rod | `0x0018B874` (304), then the making of the fire's actor (`0x004C4A70`: its kind isn't ported) |
 | 9, the Ice Rod | the same for the ice's |
 | 0x10 | `0x0052E2B8` (116) |
 | 2, 0xC to 0xE, 0x11 to 0x16 | kind 23: `0x0038B670` (2,244), `0x0038C3F8` (6,808) |
 
-**The states of the ported kinds**, asked for with nothing told: 0x59 stops at `0x0028D700` (164), 0x5F at `0x002DEFCC` (12), 0x63 and 0x64 (stairs) at `0x004D80EC`.
+**The states of the ported kinds**, asked for with nothing told: 0x63 and 0x64 (stairs) stop at `0x004D80EC`.
 The kinds that aren't ported are 1, 2, 6, 7, 8, 9, 11, 15, 16, 17, 19, 22, 23 and 24 ("The 25 kinds" has their sizes). Of kind 20 the frame, `0x002D8484` (7,968), stops.
 
 **All that `gameHost` still stops at**, with its size:
@@ -2392,12 +2392,25 @@ The kinds that aren't ported are 1, 2, 6, 7, 8, 9, 11, 15, 16, 17, 19, 22, 23 an
 | what of | functions |
 |---|---|
 | the world, and where he goes | `0x004D80EC` 340, `0x0053F2D4` 300, `0x001E6778` 244, `0x001E5FC4` 1,312, `0x002C1658` 200 |
-| himself | `0x0052E7D8` 100 (what a hit takes), `0x0028D700` 164, `0x0029218C` 496, `0x001DD3A0` 176, `0x0052E2B8` 116, `0x0053F958` 52, `0x002D56A8` 336, `0x00556068` 148 |
-| sounds and music | `0x004EA118` 8, `0x002DEFCC` 12, `0x004EB418` 140, `0x004EAF8C` 492, `0x004EBA34` 100, `0x00296098` 28, `0x002964B8` 484 |
+| himself | `0x0052E7D8` 100 (what a hit takes), `0x0029218C` 496, `0x001DD3A0` 176, `0x0052E2B8` 116, `0x00556068` 148 |
 | his items' things | `0x0018B874` 304, `0x004E2880` 216, `0x00147DBC` 1,416, `0x00148354` 8, `0x00510288` 256, `0x00510388` 844, `0x00148724` 404 |
-| the camera, doors, stairs and the painting | `0x001E8A70` 8, `0x00519D38` 20, `0x005416A0` 740, `0x002FDB08` 56, `0x002D3110` 132, `0x001E4090` 76, `0x003249B4` 44, `0x002706E0` 164, `0x00568068` 56 |
+| stairs | `0x005416A0` 740 |
 
 Past it: what the query tells his receiver, `0x00361FA4` 352, `0x00361B04`, `0x00361BEC` and `0x00362198`.
+
+### Small things his states ask for (ALBW-517)
+
+What each does that its name doesn't say:
+
+- **His voice** (`0x004EAF8C`): a sound NAME whose NAME_1 is in the archive has three versions, one after another, and is said in one of them by chance, never the one before (the sound system's +0x6C, his steps' being +0x70). One
+  without is said as it is. Either follows him (`0x0014E500`). The names are cut at 31 letters.
+- **His steps with something in hand** (`0x002D56A8`): his feet go where the stick points, a twentieth of its way times the scale a step, and his body stays as it faced. Within an eighth of a turn of straight ahead or straight back they are
+  motion 0xD, else 0xE, sideways.
+- **The music as he goes through a crack** (`0x002964B8`), n frames after it began: its pitch is 1 + w sin(a), with w = n² / 100,000 (4 at most) and a = n² x 250,000 of the 2^32 parts of a turn, so it swings faster and wider all the time;
+  below its own it is 1 - (w sin²(a)) / 2, and always from 0.5 to 4. From frame 120 on it grows quiet, a 200th a frame. The music of the machines' list 3 only has the pitch.
+- **The sounds stopped as the world scrolls** (`0x002DEFD8`): over 30 frames, all of those the pool's second list holds but the ones of the sound players 2, 3, 5, 6, 7 and 10.
+- **A picture filter that waits** (`0x002706E0`, the holder's +0x20) becomes the one that shows (+0x1C). Its color comes in over the frames given, 30 for a number below 0, but not under the holder's own filter while that covers the screen.
+- **One track of an animation** (`0x00568068`) is read with no slots, so nothing is kept from one frame to the next: the slit's own path (`0x0013346C`).
 
 ### What stands elsewhere
 

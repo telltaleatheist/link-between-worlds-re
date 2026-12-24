@@ -33,6 +33,10 @@ uint16_t h3dTrackForm(const H3dResource& h, BchRef animation, uint32_t listPc, u
 void h3dPlayJoints(const H3dResource& h, BchRef animation, BchSkeleton& skeleton, const H3dTargets& targets,
                    const H3dFrames& slots, float frame);
 
+// 0x00568068: one track (`i`) at `frame` written into `pose`, its curves' keys searched each time. An animation of whole matrices writes
+// nothing.
+void h3dPlayTrack(const H3dResource& h, BchRef animation, uint32_t i, BchBonePose& pose, float frame);
+
 // 0x0069077C: as above, but each part times `weight` added to what is in the pose, or to nothing when no weight has been
 // added to that part yet. A turn is added as a quaternion, which the first four places of the matrix's rotation (0, 1, 2
 // and 4) hold until h3dFinishJoints. FIX (A): whole matrices (which its callers keep from it) are read as baked values.

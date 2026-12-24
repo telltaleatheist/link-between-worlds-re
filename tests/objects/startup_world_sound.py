@@ -3,7 +3,7 @@ sounds, machines, entries and rooms; world_sound_ops.h is our side. Every value 
 
   'swcall what ...'    one of CALLS; its answer, then the words startup_soundcmd.py shows after a scene change and this
                        module's (state()): those that take a room (ROOMS) with its kind, its number and its +0x08, or with
-                       'next' the world's next one; pool, place and resume with the frames; keep with the depth; load and
+                       'next' the world's next one; pool, scrolled, place, resume and warp with the frames; keep with the depth; load and
                        named with a name (as 'sid') and the depth
   'swput what ...'     link v Link given a +0x14 with the byte +0xC0 v ('slink' makes Link); rows k g ... kind k's
                        rows of Mapdata, as many as there are sound groups g ('smap1' makes the object); load v whether
@@ -25,7 +25,8 @@ OPS = ('swcall', 'swput', 'swnull')
 CALLS = {'kindmade': 0x004EA08C, 'kindenter': 0x004E985C, 'kinddrop': 0x004E977C, 'stagemade': 0x004E9C00,
          'stageenter': 0x004E9584, 'frame': 0x004EA15C, 'room': 0x004EAD1C, 'place': 0x004EB254, 'left': 0x004EC784,
          'goeson': 0x00537F50, 'load': 0x0025B57C, 'keep': 0x004EADBC, 'plays': 0x00588268, 'pool': 0x002DEE24,
-         'stopplace': 0x00296190, 'kind8': 0x0029669C, 'named': 0x004EA028, 'resume': 0x002972C0, 'clear': 0x0029536C}
+         'stopplace': 0x00296190, 'kind8': 0x0029669C, 'named': 0x004EA028, 'resume': 0x002972C0, 'clear': 0x0029536C,
+         'scrolls': 0x002DEFCC, 'scrolled': 0x002DEFD8, 'allows': 0x004EA118, 'warp': 0x002964B8, 'halt': 0x00296098}
 ROOMS = ('kindmade', 'stagemade', 'room', 'place', 'goeson')
 NULLS = {'part24': 0x24, 'part34': 0x34, 'pool38': 0x38, 'pool3c': 0x3C, 'ring': 0x40, 'machine2': 0x4C, 'machine1': 0x50}
 DATA_LOADED, LOAD, SOUND_PTR = 0x0056BD28, 0x00495BD0, 0x00711F50
@@ -188,11 +189,11 @@ class WorldSoundOps:
             o.call(f, [s, int(args[0], 16)])
         elif what == 'plays':
             answer = '%x' % (o.call(f, [s]) & 0xFF)
-        elif what == 'pool':
+        elif what in ('pool', 'scrolled'):
             o.call(f, [u(s + 0x3C), int(args[0], 16)])
-        elif what in ('stopplace', 'resume'):
+        elif what in ('stopplace', 'resume', 'warp'):
             o.call(f, [m2, int(args[0], 16)])
-        elif what in ('kind8', 'clear'):
+        elif what in ('kind8', 'clear', 'halt'):
             o.call(f, [m2])
         else:
             o.call(f, [s])

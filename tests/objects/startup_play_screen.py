@@ -525,6 +525,11 @@ class PlayScreenOps:
             run(lambda: self._steps(x(1)))
             return answer(0)
         if verb == 'do':
+            if w[1] in ('asked', 'unasked'):   # 'fails', by the interface's object, with its screen and without
+                o.put(UI + 0xE4, s if w[1] == 'asked' else 0)
+                run(lambda: self.call(0x00519D38, [UI]))
+                o.put(UI + 0xE4, 0)
+                return answer(0)
             got = run(lambda: self.call(DO[w[1]], [s]))
             return answer(got & 0xFF if w[1] in ('arrive', 'finish') else 0)
         if verb == 'row':

@@ -318,7 +318,7 @@ void blendTo(StateMachineHost& host, display::PostEffectFilter* o, int32_t n) {
 
 // 0x0013346C: the animation sampled at `frame` (0x00568068): a looping one (bit 0 of +0x04) at the frame taken into
 // 0..length (a frame below 0 raised by whole lengths first), any other at the frame held to 0..length.
-void sampleAnim(StateMachineHost& host, SlitAnimSample* out, const display::BchAnimation& d, float frame) {
+void sampleAnim(StateMachineHost& host, display::BchBonePose* out, const display::BchAnimation& d, float frame) {
     const uint8_t* const record = display::bchBytes(*d.h3d, d.record, 0xC, 0x00133484);
     const float length = albw_f32_from_bits(albw_ctr::le32(record + 8));
     if ((record[4] & 1) != 0) {
@@ -1079,11 +1079,11 @@ void StageAction::frame(int16_t state, uint32_t) {
                     } else {
                         mA0 = albw_fcmp_le(now, 0.0f) ? 0.0f : now;
                     }
-                    SlitAnimSample sample;
+                    display::BchBonePose sample{};
                     sampleAnim(host, &sample, *m9C, mA0);
                     // the sample's matrix, its columns scaled, taken into the fissure's frame (+0x3B40 and its axes)
                     float m[12];
-                    mtx34_copy(m, sample.mtx);
+                    mtx34_copy(m, sample.matrix);
                     for (int c = 0; c < 3; ++c)
                         for (int r = 0; r < 3; ++r)
                             m[4 * r + c] = m[4 * r + c] * sample.scale[c];

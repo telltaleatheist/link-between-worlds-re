@@ -9,6 +9,7 @@
 #include "game/common/not_ported.h"
 #include "game/engine/camera_math.h"
 #include "game/sdk/h3d_curve.h"
+#include "game/sdk/h3d_element.h"
 #include "game/sdk/h3d_pose.h"
 #include "platform/ctr/le_bytes.h"
 
@@ -73,16 +74,17 @@ constexpr CurvePart kTurn = {0x380000, {0x200, 0x400, 0x800}, 0x18};
 constexpr CurvePart kPlace = {0x1C00000, {0x2000, 0x4000, 0x8000}, 0x24};
 
 // A number of an entry: itself, or its curve's value at the frame.
-float numberOf(const H3dResource& h, BchRef entry, const uint8_t* bytes, uint32_t at, bool same, const H3dFrames& slots,
+float numberOf(const H3dResource& h, BchRef entry, const uint8_t* bytes, uint32_t at, bool same, const H3dFrames* slots,
                float frame) {
     if (same)
         return floatAt(bytes + at);
-    return h3dReadCurve(h, bchTarget(h, plus(entry, at), 0x005670E8).ref, slots, frame);
+    const BchRef curve = bchTarget(h, plus(entry, at), 0x005670E8).ref;
+    return slots ? h3dReadCurve(h, curve, *slots, frame) : h3dCurveAt(h, curve, frame);   // with no slots 0x005670A0
 }
 
 // The three numbers of a part; false when the entry leaves the part alone.
 bool readPart(float out[3], const CurvePart& part, const H3dResource& h, BchRef entry, const uint8_t* bytes,
-              const H3dFrames& slots, float frame) {
+              const H3dFrames* slots, float frame) {
     const uint32_t flags = le32(bytes + 8);
     if (flags & part.left)
         return false;
@@ -107,8 +109,8 @@ void setPlace(float m[12], const float place[3]) {
     m[11] = place[2];
 }
 
-// 0x00690ADC: the track of curves at `entry` written into a joint's pose.
-void playCurves(const H3dResource& h, BchRef entry, BchBonePose& pose, const H3dFrames& slots, float frame) {
+// 0x00690ADC: the track of curves at `entry` written into a joint's pose; 0x00690E0C with no slots.
+void playCurves(const H3dResource& h, BchRef entry, BchBonePose& pose, const H3dFrames* slots, float frame) {
     const uint8_t* const bytes = bchBytes(h, entry, 0x30, 0x00690AF0);
     float v[3];
     if (readPart(v, kSize, h, entry, bytes, slots, frame)) {
@@ -200,15 +202,15 @@ void addCurves(const H3dResource& h, BchRef entry, BchBonePose& pose, const H3dF
                float weight) {
     const uint8_t* const bytes = bchBytes(h, entry, 0x30, 0x00690840);
     float v[3];
-    if (readPart(v, kSize, h, entry, bytes, slots, frame))
+    if (readPart(v, kSize, h, entry, bytes, &slots, frame))
         addSize(pose, v, weight);
-    if (readPart(v, kTurn, h, entry, bytes, slots, frame)) {
+    if (readPart(v, kTurn, h, entry, bytes, &slots, frame)) {
         float m[12] = {}, q[4];
         turnMatrix(m, v);
         mtx34_to_quat(q, m);   // 0x003E1C24
         addTurn(pose, q, weight);
     }
-    if (readPart(v, kPlace, h, entry, bytes, slots, frame))
+    if (readPart(v, kPlace, h, entry, bytes, &slots, frame))
         addPlace(pose, v, weight);
 }
 
@@ -299,6 +301,18 @@ uint16_t h3dTrackForm(const H3dResource& h, BchRef animation, uint32_t listPc, u
     return le16(bchBytes(*entry.file, entry.ref, 8, formPc) + 6);
 }
 
+// 0x00568068
+void h3dPlayTrack(const H3dResource& h, BchRef animation, uint32_t i, BchBonePose& pose, float frame) {
+    if (h3dTrackForm(h, animation, 0x0056806C, 0x00568070, 0x00568074) == kTrackMatrices)
+        return;
+    const Tracks tracks(h, animation, 0x0056806C, 0x0056806C, 0x00568080);
+    const BchRef entry = tracks.entry(i);
+    if (le16(bchBytes(h, entry, 8, 0x00568084) + 6) == kTrackBaked)
+        playBaked(h, entry, pose, frame);   // 0x005680A0
+    else
+        playCurves(h, entry, pose, nullptr, frame);   // 0x00690E0C
+}
+
 // 0x006905DC
 void h3dPlayJoints(const H3dResource& h, BchRef animation, BchSkeleton& skeleton, const H3dTargets& targets,
                    const H3dFrames& slots, float frame) {
@@ -310,7 +324,7 @@ void h3dPlayJoints(const H3dResource& h, BchRef animation, BchSkeleton& skeleton
             if (n == kNoTarget)
                 continue;
             BchBonePose& pose = poseOf(skeleton, n, 0x00690AF8);
-            playCurves(h, tracks.entry(i), pose, slots, frame);   // 0x00690ADC
+            playCurves(h, tracks.entry(i), pose, &slots, frame);   // 0x00690ADC
             pose.flags |= kMoved;
         }
     } else if (form == kTrackBaked) {
@@ -421,7 +435,7 @@ void h3dPlayMaterials(const H3dResource& h, BchRef animation, BchStateSet* state
         const auto number = [&](uint32_t k, float& v) {
             const uint8_t* const bytes = bchBytes(h, entry, 0xC + 4 * k + 4, 0x005670E8);
             if (!(flags & (0x100u << k)))
-                v = numberOf(h, entry, bytes, 0xC + 4 * k, flags & (1u << k), slots, frame);
+                v = numberOf(h, entry, bytes, 0xC + 4 * k, flags & (1u << k), &slots, frame);
         };
         // The one number of the forms 0 and 6. FIX (A): left alone, the original goes on with what a register held.
         const auto only = [&](uint32_t pc) {

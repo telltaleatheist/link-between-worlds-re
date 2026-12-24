@@ -18,7 +18,7 @@ import startup_romfs  # noqa: E402
 import startup_run  # noqa: E402
 from check import test  # noqa: E402
 from test_camera_area import held, limit, limits  # noqa: E402
-from test_play_camera import (HERE, INF, NEGATIVE_NAN, QUIET_NAN, ROWS, SCREEN, SMALL, SOUND, STEPS, link, place, row, w)  # noqa: E402
+from test_play_camera import (HERE, INF, NEGATIVE_NAN, QUIET_NAN, ROWS, SCREEN, SMALL, SOUND, STEPS, away, link, look, place, row, w)  # noqa: E402
 from test_stage_file import NORMAL, room  # noqa: E402
 
 ME = ['tests/differential/test_way_in.py', 'tests/differential/test_play_camera.py', 'tests/differential/test_camera_area.py',
@@ -341,3 +341,26 @@ def way_in_parts(c):
     """0x004EF004, 0x0051AA0C, 0x001E8B20, 0x0019AD50 and what each calls, by themselves: the field left behind dropped, the
     interface's part closed, the views that follow Link told, and an input wrapper made to follow again."""
     startup_run.run(c, 'way_in_parts', cases_with(part_cases), functions=PART_FUNCTIONS, waive=PART_WAIVE, start=STEPS)
+
+
+def turn_cases(case):
+    # the view that follows Link: none, one, one made anew, and one under others, each turned flat and back
+    ops = READY + ['witurn', 'witurn']
+    for i in range(1, 4):
+        ops += ['pvput flat 1', 'wipace 2'] + kind(1) + ['wistart', 'witurn', 'witurn']
+    case(ops + ['pvput count 0', 'witurn', 'pvput count ffffffff', 'witurn'])
+    for over in range(1, 4):
+        case(READY + ['pvput flat 1'] + [look(i) for i in range(over)] + ['witurn', 'witurn', away(0), 'witurn'])
+
+
+@test('way_in_turns', sources=startup_run.SOURCES + ME)
+def way_in_turns(c):
+    """0x001E8A70 and 0x001E8A78: every view that follows Link turned as he goes flat, or comes off the wall."""
+    startup_run.run(c, 'way_in_turns', cases_with(turn_cases), functions=[(0x001E8A70, 164)], waive=[(0x001E8AC0, 'held'), (0x001E8ADC, 'held')], start=STEPS)
+
+
+@test('way_in_asked', sources=startup_run.SOURCES + ME)
+def way_in_asked(c):
+    """0x002FDB08: the event put in a queue, once; and with no events' object."""
+    ops = READY + ['wiask', 'wiask', 'wievents run', 'wiask', 'wievents none', 'wiask', 'wievents other', 'wiother 1 1', 'wiask']
+    startup_run.run(c, 'way_in_asked', [(NORMAL, ops, None)], functions=[(0x002FDB08, 52)], start=[READY])

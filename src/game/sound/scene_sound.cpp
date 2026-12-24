@@ -132,6 +132,25 @@ void Pool107AF8::stopForScene(int32_t frames) {
     }
 }
 
+// 0x002DEFD8. Each entry's next is read before the entry is looked at.
+void Pool107AF8::stopForScroll(int32_t frames) {
+    if (list24.count == 0)
+        return;
+    for (sead::ListNode* n = list24.startEnd.next; n != &list24.startEnd;) {
+        Entry109A64* const e = Entry109A64::entryOf(n);
+        n = n->next;
+        if (e->active()) {
+            const uint32_t player = system(0x005883B4).soundPlayerId(e->soundId()) - 0x04000000u;
+            if (player == 2 || player == 3 || (player >= 5 && player <= 7) || player == 10)
+                continue;
+            e->stop(frames);
+            if (frames != 0)
+                continue;
+        }
+        giveBack(e);
+    }
+}
+
 // 0x00297648
 void Pool1078C0::refuseStarts() {
     for (int32_t i = 0; i < entries.size(); ++i)

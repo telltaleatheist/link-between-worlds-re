@@ -23,6 +23,12 @@ struct QuietCarried : QuietActor<albw::Actor007260D0> {
     int32_t slot6C() override { return 0; }
 };
 
+// A door that swings.
+struct QuietSwingDoor : QuietActor<albw::Actor00726954> {
+    uint32_t action(uint32_t*) override { return 0; }
+    int32_t act(albw::ActorDeed&) override { return 0; }
+};
+
 }  // namespace objtest
 
 #endif

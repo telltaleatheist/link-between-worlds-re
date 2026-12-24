@@ -49,6 +49,8 @@ public:
         // 0x0028D820: a step of 1/60 s: what is asked for started, with the effects and sounds of its name; the frame moved on,
         // unless `held`; and the joints written into the model. `wall` is the first float of the Player's +0x5B0.
         void step(float wall, bool held);
+        // 0x0028D700: every animation of it at the frame `at`, to go on by `rate` a step; at 0 with a rate below 0, at its end.
+        void setFrame(float at, float rate);
         void endFade();       // 0x0028D7B4: the motion that plays shown alone from now on
         float frame() const;       // 0x0053EE30: the frame it is at
         float lastFrame() const;   // 0x0053EDAC

@@ -614,6 +614,18 @@ void CameraStates::clear108() {
             follow->m108 = 0.0f;
 }
 
+void CameraView::turnFlat() {
+    if (!states)
+        originalFaults(0x001E8A80, "the view with no states: read through null");
+    states->turnFlat();
+}
+
+void CameraStates::turnFlat() {
+    for (int32_t i = views.count; i-- > 0;)
+        if (auto* const follow = dynamic_cast<FollowView*>(slots[i].view()))
+            follow->turnFlat();
+}
+
 bool CameraView::lookAway(int32_t& handle, int32_t frames, int32_t mode) {
     if (!states)
         originalFaults(0x00530784, "the view with no states: read through null");

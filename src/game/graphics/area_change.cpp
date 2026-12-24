@@ -482,6 +482,19 @@ void PostEffectHolder::hide(int32_t frames) {
     m1C = nullptr;
 }
 
+// 0x002706E0
+void PostEffectHolder::showWaiting(int32_t frames) {
+    if (!m20)
+        return;
+    if (!isShown(*filter)) {
+        const uint8_t* const c = m20->color;
+        m20->m10 = int32_t(c[0] | uint32_t(c[1]) << 8 | uint32_t(c[2]) << 16 | uint32_t(c[3]) << 24);
+        beginFade(*m20, frames < 0 ? 30u : uint32_t(frames));
+    }
+    m1C = m20;
+    m20 = nullptr;
+}
+
 // 0x002707A4
 void PostEffectHolder::fadeOthers(uint32_t frames) {
     for (PostEffectFilter* const f : {m14, m18}) {
