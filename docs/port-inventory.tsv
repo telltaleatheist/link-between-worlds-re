@@ -14532,18 +14532,18 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00429FCC	152	honest	src/work8/lead/matched_1020/00429FCC_replace_pragma1126.c	game-ui	callers: all 2 callers are game-ui	src/game/common/message_text.cpp albw::MessageText::nextPage	startup_message_words,startup_message_files_english,startup_message_files_french,startup_message_files_spanish		casts		0042A064
 0042A064	192	unmatched		unknown	no evidence	src/game/common/message_text.cpp albw::hasLargeText	startup_question_window,startup_question				
 0042A124	316	unmatched		unknown	no evidence						
-0042A260	1936	unmatched		unknown	no evidence						
+0042A260	1936	unmatched		unknown	no evidence	src/game/collision/shape_pair.cpp albw::ballTouchesBox	collision_pairs,collision_pairs_boxes				
 0042A9F0	808	unmatched		unknown	no evidence						
-0042AD18	196	unmatched		unknown	no evidence						
+0042AD18	196	unmatched		unknown	no evidence	src/game/collision/shape_pair.cpp albw::ballTouchesPlane	collision_pairs,collision_pairs_drawn				
 0042ADDC	488	unmatched		unknown	no evidence						
 0042AFC4	356	unmatched		unknown	no evidence	src/game/collision/shape_line.cpp albw::lineMeetsShape	collision_line_shapes,collision_line_shapes_drawn				
 0042B128	1204	unmatched		unknown	no evidence						
-0042B5DC	600	unmatched		unknown	no evidence						
+0042B5DC	600	unmatched		unknown	no evidence	src/game/collision/shape_pair.cpp albw::ballTouchesBall	collision_pairs,collision_pairs_drawn				
 0042B834	404	unmatched		unknown	no evidence						
-0042B9C8	356	unmatched		unknown	no evidence						
+0042B9C8	356	unmatched		unknown	no evidence	src/game/collision/shape_pair.cpp albw::ballTouchesCapsule	collision_pairs,collision_pairs_drawn				
 0042BB2C	560	unmatched		unknown	no evidence						
 0042BD5C	1408	unmatched		unknown	no evidence	src/game/collision/shape_line.cpp albw::lineMeetsTurnedBox	collision_line_shapes,collision_line_shapes_drawn				
-0042C2DC	1244	unmatched		unknown	no evidence						
+0042C2DC	1244	unmatched		unknown	no evidence	src/game/collision/shape_pair.cpp albw::ballTouchesCylinder	collision_pairs,collision_pairs_boxes				
 0042C7B8	1068	unmatched		unknown	no evidence						
 0042CBE4	796	unmatched		unknown	no evidence						
 0042CF00	356	unmatched		unknown	no evidence	src/game/engine/camera_math.cpp albw::ray_meets_plane	camera_hold				
@@ -14551,11 +14551,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0042D218	588	unmatched		unknown	no evidence	src/game/collision/shape_line.cpp albw::lineMeetsBall	collision_line_shapes,collision_line_shapes_drawn				
 0042D464	332	unmatched		unknown	no evidence	src/game/collision/shape_line.cpp albw::lineMeetsCapsule	collision_line_shapes,collision_line_shapes_drawn				
 0042D5B0	184	unmatched		unknown	no evidence						
-0042D668	284	unmatched		unknown	no evidence						
+0042D668	284	unmatched		unknown	no evidence	src/game/collision/shape_pair.cpp albw::ballTouchesPlace	collision_pairs,collision_pairs_drawn				
 0042D784	368	unmatched		unknown	no evidence						
 0042D8F4	420	unmatched		unknown	no evidence	src/game/collision/shape_line.cpp albw::distanceToLine	collision_line_shapes,collision_line_shapes_drawn				
 0042DA98	672	unmatched		unknown	no evidence	src/game/collision/shape_line.cpp albw::distanceOfLines	collision_line_shapes,collision_line_shapes_drawn				
-0042DD38	1080	unmatched		unknown	no evidence						
+0042DD38	1080	unmatched		unknown	no evidence	src/game/collision/shape_pair.cpp albw::shapesTouch	collision_pairs,collision_pairs_drawn,collision_pairs_boxes				
 0042E170	376	unmatched		unknown	no evidence						
 0042E2E8	484	unmatched		unknown	no evidence						
 0042E4CC	808	unmatched		unknown	no evidence						

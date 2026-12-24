@@ -19,6 +19,7 @@
 #include "game/collision/file_tree.h"
 #include "game/collision/line.h"
 #include "game/collision/shape_line.h"
+#include "game/collision/shape_pair.h"
 #include "game/collision/wall_shapes.h"
 #include "game/common/stage_object.h"
 #include "game/common/world_objects.h"
@@ -793,6 +794,20 @@ bool collisionOp(const std::string& text, std::string& answer, std::string& bloc
             out[0] = verb == "apart" ? albw::distanceToLine(v, v + 3, v + 6, x(0) & 1 ? out + 1 : nullptr, x(0) & 2 ? out + 2 : nullptr)
                                      : albw::distanceOfLines(v, v + 3, v + 6, v + 9, x(0) & 1 ? out + 1 : nullptr, x(0) & 2 ? out + 2 : nullptr);
             answer += " " + hexOf(out, 5);
+        }
+    } else if (verb == "touch") {
+        albw::Shape& a = *gColliders.at(x(0))->shape;
+        albw::Shape& b = *gColliders.at(x(1))->shape;
+        for (size_t g = 3; g < w.size(); g += 12) {
+            for (size_t i = 0; i < 3; ++i) {
+                a.position[i] = real(w.at(g + i));
+                a.from[i] = real(w.at(g + 3 + i));
+                b.position[i] = real(w.at(g + 6 + i));
+                b.from[i] = real(w.at(g + 9 + i));
+            }
+            albw::LineAnswer given;
+            const bool met = albw::shapesTouch(a, b, x(2) ? &given : nullptr);
+            answer += " " + hex(met) + "," + hexOf(given.normal, 3) + "," + hexOf(given.place, 3) + "," + hexOf(&given.m1C, 1);
         }
     } else if (verb == "round") {
         albw::LineAnswer a;

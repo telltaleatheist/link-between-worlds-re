@@ -64,6 +64,7 @@ A plain shape, and lines asked of a collider or of the world:
                   the count of the squares that is made 1 then
   pair i a n..    the shape's own function (0x0042D218, 0x0042D464, 0x0042BD5C) for each start, way, length and thickness; a: with an answer
   apart o n..     0x0042D8F4, a place and a line's ends;  lines o n..: 0x0042DA98, two lines' ends;  round f*7: 0x004363B4
+  touch i j a n.. 0x0042DD38 for the shapes of the colliders i and j, for each place of i, where it was before, and the same of j; a: with an answer
   squares l c n.. 0x004A97F8 for the list l with c gathered before, for each line's two ends
 
 Each group answers with the faces told, those gathered, a sum over the room for them, the touched from both ends, the last face and the
@@ -124,6 +125,7 @@ WATCHER, WATCHER_TABLE, WATCHER_CODE, WATCHED = AT + 0x440, AT + 0x450, AT + 0x4
 # r0: {its table, the next place in the list}; r1: whose touched it; r2: by what
 WATCH = struct.pack('<6I', 0xE5903004, 0xE591C000, 0xE483C004, 0xE4832004, 0xE5803004, 0xE12FFF1E)
 WORLD_LINE, SQUARES, TO_LINE, OF_LINES, TURN_ROUND, LINE_CELLS = 0x004A8030, 0x004A97F8, 0x0042D8F4, 0x0042DA98, 0x004363B4, 0x007342FC
+TOUCH = 0x0042DD38
 PAIR = {6: 0x0042D218, 9: 0x0042D464, 8: 0x0042BD5C}
 
 
@@ -417,6 +419,15 @@ class CollisionOps:
                 one, two = AT + 0x74 if x(0) & 1 else 0, AT + 0x78 if x(0) & 2 else 0
                 o.call(TO_LINE if verb == 'apart' else OF_LINES, [AT + 0x40, AT + 0x4C, AT + 0x58] + ([one, two] if verb == 'apart' else [AT + 0x64, one, two]))
                 line += ' %x.%s' % (o.uc.reg_read(o.A.UC_ARM_REG_S0), words(AT + 0x74, 4))
+            return line, [], False
+        if verb == 'touch':
+            a, b = (u(self.colliders[x(k)] + 0x18) for k in (0, 1))
+            for g in range(3, len(w), 12):
+                for shape, k in ((a, g), (b, g + 6)):
+                    write(shape + 4, struct.pack('<6I', *(x(k + i) for i in range(6))))
+                write(AT + 0x60, bytes(ANSWER))
+                met = o.call(TOUCH, [a, b, AT + 0x60 if x(2) else 0])
+                line += ' %x,%s,%s,%s' % (met, words(AT + 0x64, 3), words(AT + 0x70, 3), words(AT + 0x7C, 1))
             return line, [], False
         if verb == 'round':
             write(AT + 0x40, bytes(4) + struct.pack('<7I', *(x(k) for k in range(7))))
