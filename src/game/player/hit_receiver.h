@@ -24,6 +24,7 @@ void headPlace(float out[3], const Player& player, uint32_t read);
 struct HitNode {
     static constexpr uint32_t k3dsSize = 0xC;
     uint32_t id = 0;             // +0x00: the actor's number (0x0052FBA0)
+    float far = 0.0f;            // +0x04: how far from him
     uint32_t m8 = 0;             // +0x08: what kind 0's action button keeps at the machine's +0x3C
     // +0x00 again, once the node is let go: the next one no longer in use. On the 3DS the link takes the place of the
     // number (FIX (A): a pointer does not fit in a word here; docs/fixes.md).
@@ -49,6 +50,9 @@ public:
     int32_t foundAround(const LineAnswer* contact);    // 0x003623E8: something is
     int32_t foundGuarded(const LineAnswer* contact);   // 0x00361BEC, not ported
     int32_t found362198(const LineAnswer* contact);    // 0x00362198, not ported
+
+    // 0x0048C258 with 0x00437950: what the action button found, the nearest first.
+    void sortFound();
 
     Player* player = nullptr;             // +0x10
     const float* place = nullptr;         // +0x14: the Player's +0x3D0

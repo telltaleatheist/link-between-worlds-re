@@ -27,7 +27,7 @@ void requestWaitOrMove(StateAction& a) {
 }
 
 // The place `length` from the door along `way`, level with it: the door's +0x3D0 plus 0x004D80A4's vector, its y 0.
-void besideDoor(StateMachineHost& host, const FoundActor* door, uint32_t way, float length, float out[3]) {
+void besideDoor(StateMachineHost& host, const Actor00726A64* door, uint32_t way, float length, float out[3]) {
     float v[3];
     host.call4D80A4(v, way, length);
     v[1] = 0.0f;
@@ -50,9 +50,7 @@ void DoorAction::enter(const StateChange& change) {
         m70 = change.params.get32(0x00);
         if (change.to == 0x79)
             host.call587F74(host.object711F50(), sead::SafeString("SE_PL_OPEN_DOOR_NG"), 0);
-        FoundActor* door = host.actorById(m70);
-        if (door && !host.isActorType726A64(door))
-            door = nullptr;
+        Actor00726A64* door = asDeedActor(host, host.actorById(m70));
         if (door) {
             m78 = door->m3E8 + kHalfTurn;
             besideDoor(host, door, door->m3E8, 0.7f, m88);
@@ -60,9 +58,7 @@ void DoorAction::enter(const StateChange& change) {
         break;
     }
     case 0x7A: {   // DoorMove
-        FoundActor* door = host.actorById(m70);
-        if (door && !host.isActorType726A64(door))
-            door = nullptr;
+        Actor00726A64* door = asDeedActor(host, host.actorById(m70));
         if (door) {
             besideDoor(host, door, door->m3E8 + kHalfTurn, 3.0f, m7C);
             m94 = 0;
@@ -83,9 +79,7 @@ void DoorAction::frame(int16_t state, uint32_t) {
     case 0x78: {   // OpenDoorSuccess
         chase_integer(*angle, int32_t(m78), 0.2f);
         if (host.call53EDBC(&model->upper) != 0) {
-            FoundActor* door = host.actorById(m70);
-            if (door && !host.isActorType7260C8(door))
-                door = nullptr;
+            Actor007260C8* door = asDoor(host, host.actorById(m70));
             if (door && (host.call588BE4(door) == kDoorKindA || host.call588BE4(door) == kDoorKindB)) {
                 if (host.object70B728()->m44 == nullptr)
                     requestState(*this, 0x7A);
@@ -99,11 +93,9 @@ void DoorAction::frame(int16_t state, uint32_t) {
             return;
         }
         if (host.call53EE40(&model->upper, 10.0f) != 0) {
-            FoundActor* door = host.actorById(m70);
-            if (door && !host.isActorType726A64(door))
-                door = nullptr;
+            Actor00726A64* door = asDeedActor(host, host.actorById(m70));
             if (door) {
-                ActorArg50 arg;
+                ActorDeed arg;
                 m74 = uint8_t(host.actorCall50(door, &arg));
                 *m44 = 0;
             }
@@ -116,9 +108,7 @@ void DoorAction::frame(int16_t state, uint32_t) {
             requestWaitOrMove(*this);
         return;
     case 0x7A: {   // DoorMove
-        FoundActor* door = host.actorById(m70);
-        if (door && !host.isActorType7260C8(door))
-            door = nullptr;
+        Actor007260C8* door = asDoor(host, host.actorById(m70));
         if (door && door->m494 != 0)
             m94 = 1;
         if (m94 == 0) {

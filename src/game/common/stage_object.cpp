@@ -13,6 +13,7 @@
 #include "game/common/byaml_iter.h"
 #include "game/common/camera_area.h"
 #include "game/common/entry_actor.h"
+#include "game/common/met_actors.h"
 #include "game/common/not_ported.h"
 #include "game/common/object_00709df8.h"
 #include "game/common/object_0070b800.h"

@@ -2,6 +2,7 @@
 #include "game/player/action_scene.h"
 
 #include "crt/arm_arith.h"
+#include "game/common/met_actors.h"
 #include "game/common/object_0070bb18.h"
 #include "game/common/stage_file.h"
 #include "game/engine/vec_math.h"
@@ -221,8 +222,7 @@ void SceneAction::enter(const StateChange& change) {
     case 0x82: {   // TakeAlongBandolero: he looks away from the bandit
         actor = change.params.get32(0x08);
         m76 = 0;
-        FoundActor* const bandit = host.actorById(actor);
-        if (bandit && host.isActorType726A64(bandit)) {
+        if (const Actor00726A64* const bandit = asDeedActor(host, host.actorById(actor))) {
             float to[3];
             vec3_sub(to, bandit->m3D0, position);
             m58 = host.call68C690(to) + kHalfTurn;
@@ -233,19 +233,19 @@ void SceneAction::enter(const StateChange& change) {
         m75 = 0;
         actor = change.params.get32(0x08);
         copy(m94, position);
-        FoundActor* const hole = host.actorById(actor);
+        Actor* const hole = host.actorById(actor);
         if (hole && host.isActorType725B44(hole))
-            copy(m94, hole->m3D0);
+            copy(m94, static_cast<Actor006F64F4*>(hole)->m3D0);
         m94[2] += kInFront;
         stand(m34);
         mA0 = 0;
         lightUp();
-        FoundActor* const told = host.actorById(actor);
+        Actor* const told = host.actorById(actor);
         if (told && host.isActorType72688C(told))
-            host.actorCall4C(told);
-        FoundActor* const other = host.actorById(actor);
+            host.actorCall4C(static_cast<Actor0072688C*>(told));
+        Actor* const other = host.actorById(actor);
         mF9 = other && host.isActorType725FB8(other);
-        mFA = mF9 && other->m478 == 1;
+        mFA = mF9 && static_cast<Actor00725FB8*>(other)->m478 == 1;
         mFC = 1;
         break;
     }
@@ -264,9 +264,9 @@ void SceneAction::enter(const StateChange& change) {
         mF8 = int8_t(change.params.get8(0x05));
         if (mF8 != 0)
             cover.place = change.params.place;
-        FoundActor* const floor = host.actorById(actor);
+        Actor* const floor = host.actorById(actor);
         if (floor && host.isActorType725E88(floor))
-            host.call19C330(floor);
+            host.call19C330(static_cast<Actor00725E88*>(floor));
         mFB = 1;
         break;
     }

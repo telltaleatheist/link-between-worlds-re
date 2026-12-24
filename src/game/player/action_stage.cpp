@@ -10,12 +10,18 @@
 #include "game/common/game_tables.h"
 #include "game/common/not_ported.h"
 #include "game/common/object_00709df8.h"
+#include "game/common/world_objects.h"
 #include "game/crt/float_to_s64.h"
 #include "game/crt/runtime_leaves.h"
 #include "game/engine/camera_math.h"
 #include "game/engine/mtx_math.h"
 #include "game/engine/vec_math.h"
+#include "game/graphics/bch_animation.h"
 #include "game/graphics/model_instance2.h"
+#include "game/sdk/h3d_model.h"
+#include "game/sead/controller_mgr.h"
+#include "game/sead/task.h"
+#include "platform/ctr/le_bytes.h"
 #include "game/player/flat_link.h"
 #include "game/player/player_parts.h"
 #include "game/player/state_machine.h"
@@ -45,14 +51,16 @@ bool walksIn() {
 
 // 0x0014A204: each of the 15 entries of the object at [0x00712450] with its +0x1E9 set given `flag` (its vtable
 // +0x10).
-void tellEntries(StateMachineHost& host, Object712450* object, uint32_t flag) {
+void tellEntries(StateMachineHost& host, FaderSet* object, uint32_t flag) {
+    if (!object)   // FIX (A): docs/fixes.md
+        originalFaults(0x0014A218, "no fader set: its tasks read through null");
     for (uint32_t i = 0; i < 15; ++i)
-        if (object->m10[i]->m1E9 != 0)
-            host.entryCall10(object->m10[i], flag);
+        if (auto* const fader = static_cast<sead::Task*>(object->tasks[i]); fader->m1E9 != 0)
+            host.entryCall10(fader, flag);
 }
 
 // 0x003057B4: StageIn's actor at frame 16 (one of the type at 0x00726954).
-void actorAt16(StateMachineHost& host, FoundActor* actor) {
+void actorAt16(StateMachineHost& host, Actor00726954* actor) {
     host.call1E4090(actor, 1);
     host.call3249B4(actor);
     host.call4A8304(host.object709D28(), actor->m484);
@@ -60,7 +68,7 @@ void actorAt16(StateMachineHost& host, FoundActor* actor) {
 
 // 0x0030598C: StageIn's actor at frame 45: its +0x4A8 set to 2, the door's closing played (the small Hyrule door's
 // for the actor kind at 0x00693350, a house's for any other), its +0x4AA set.
-void actorAt45(StateMachineHost& host, FoundActor* actor) {
+void actorAt45(StateMachineHost& host, Actor00726954* actor) {
     actor->m4A8 = 2;
     if (host.call588BE4(actor) == gameTables().actorKind00693350)
         host.call150A84Name(actor, sead::SafeString("SE_DoorHyruleSmall_CLOSE"), 0);
@@ -72,19 +80,16 @@ void actorAt45(StateMachineHost& host, FoundActor* actor) {
 
 // The actor of the number at [0x0070C8E0]+0x32 when the room's +0x08 is not negative and it is of the type at
 // 0x00726954; none otherwise.
-FoundActor* doorOfRoom(StateMachineHost& host) {
+Actor00726954* doorOfRoom(StateMachineHost& host) {
     if (Object00709DF8::sInstance->room.m08 < 0)
         return nullptr;
-    FoundActor* actor = host.actorByNumber(host.object70C8E0()->m32, 0);
-    if (actor && !host.isActorType726954(actor))
-        actor = nullptr;
-    return actor;
+    return asSwingDoor(host, host.actorByNumber(host.object70C8E0()->m2E[2], 0));
 }
 
 // The stick at rest: its squared length (the object at [0x0070B728]'s +0xC8) at most 0.01, compared as words.
 bool stickPushed(StateMachineHost& host) {
-    const Object70B728C8* s = host.object70B728()->mC8;
-    const float sq = albw_vfp_mla(s->m118 * s->m118, s->m11C, s->m11C);
+    const float* s = host.object70B728()->mC8->leftStick;
+    const float sq = albw_vfp_mla(s[0] * s[0], s[1], s[1]);
     return albw_f32_bits_s(sq) > kStickRest;
 }
 
@@ -132,30 +137,28 @@ float distanceSquared(const float* a, const float* b) {
 
 // The game's actors of the stairs' kind and of the type at 0x0072665C whose +0x2E is `which`, the nearest to `from`
 // (the first found at any distance, then any strictly nearer; a NaN distance is never nearer).
-FoundActor* nearestStairs(StateMachineHost& host, const float* from, int32_t which) {
-    ActorListEnds* ends = host.actorListEnds();
-    FoundActor* best = nullptr;
+Actor0072665C* nearestStairs(StateMachineHost& host, const float* from, int32_t which) {
+    const Object00706E20* actors = host.actors();
+    Actor0072665C* best = nullptr;
     float bestDistance = fromBits(0x461C3F9Au);   // 9999.9 as the original loads it; the first found replaces it
-    const void* at = host.call5841A8(kFoundKind, ends->first);
-    const void* end = ends->end;
+    Actor** at = host.call5841A8(kFoundKind, actors->begin);
+    Actor** const end = actors->end;
     while (at != end) {
-        FoundActor* actor = *static_cast<FoundActor* const*>(at);
-        if (actor && !host.isActorType72665C(actor))
-            actor = nullptr;
-        if (actor && actor->m2E == which) {
+        Actor0072665C* actor = asStairs(host, *at);
+        if (actor && int16_t(actor->record.arg1) == which) {
             const float d = distanceSquared(from, actor->m3D0);
             if (!best || albw_fcmp_gt(bestDistance, d)) {
                 best = actor;
                 bestDistance = d;
             }
         }
-        at = host.call5841A8(kFoundKind, static_cast<FoundActor* const*>(at) + 1);   // the next slot (4 bytes on)
+        at = host.call5841A8(kFoundKind, at + 1);
     }
     return best;
 }
 
 // 0x003A5CFC: the stair actor `which` nearest Link.
-FoundActor* stairsNearLink(StageAction& a, int32_t which) { return nearestStairs(a.machine->host, a.position, which); }
+Actor0072665C* stairsNearLink(StageAction& a, int32_t which) { return nearestStairs(a.machine->host, a.position, which); }
 
 // The sine of `way` from the table, as the stairs' cases inline it (the first of the pair).
 float tableSine(StateMachineHost& host, uint32_t way) {
@@ -189,29 +192,30 @@ void tellPlace(StateMachineHost& host, const float* place) {
 // half the box's depth along the actor's way turned half round; the row 0x23 (`a`) or 0x24 of the table at 0x00708AA0,
 // its +0x08 turned by that way and, when the way is exactly 0, its +0x1C moved by the object's +0x1BC less the box's
 // middle x; all handed to 0x00120FBC, the row's +0x28 too unless `b`. The answer is the row's +0x2A.
-uint16_t stairView(StateMachineHost& host, Object708998* view, StageHandle* out, uint32_t a, uint32_t b) {
-    Object708998Part18* object = view->m18;
+uint16_t stairView(StateMachineHost& host, PlayCamera* view, ViewHandle* out, uint32_t a, uint32_t b) {
+    CameraView* object = view->view;
     const float* from = host.object70FB60()->m1C;
     const float y = from[1];
     const int16_t which = (b != 0) == (a != 0) ? 3 : 2;
-    FoundActor* best = nearestStairs(host, from, which);
+    const Actor0072665C* best = nearestStairs(host, from, which);
     // FIX (A): with no stair actor the original reads its +0x40C through null (docs/fixes.md).
     if (!best)
         originalFaults(0x00121FE8, "no stair actor: the original reads its +0x40C through a null pointer");
-    const float* box = best->m40C->m18->m34;
-    float at[3] = {(box[0] + box[3]) * 0.5f, (box[1] + box[4]) * 0.5f, (box[2] + box[5]) * 0.5f};
+    const float* const low = best->collider->shape->boxMin;
+    const float* const high = best->collider->shape->boxMax;
+    float at[3] = {(low[0] + high[0]) * 0.5f, (low[1] + high[1]) * 0.5f, (low[2] + high[2]) * 0.5f};
     const float middleX = at[0];
-    const float depth = box[5] - at[2];
+    const float depth = high[2] - at[2];
     const uint32_t way = best->m3E8 + kHalfTurn;
     float sa, sb;
     angle_table_pair(host.sinCos(), &sa, &sb, way);
     const float push[3] = {sa * depth, 0.0f, sb * depth};
     vec3_add(at, at, push);
-    CameraRow row = *host.cameraRow(a != 0 ? 0x23 : 0x24);
+    PlacedLook row = host.cameraRow(a != 0 ? 0x23 : 0x24);
     at[1] = y;
     if (way == 0)
-        row.m1C = row.m1C + (object->m1BC - middleX);
-    row.m08 += way;
+        row.offset[0] = row.offset[0] + (object->poseTarget[0] - middleX);
+    row.yaw += way;
     const float v[3] = {-1.0f, 0.0f, -1.0f};
     host.call120FBC(object, out, at, &row, b == 0 ? row.m28 : 0, 0, v);
     return row.m2A;
@@ -219,15 +223,13 @@ uint16_t stairView(StateMachineHost& host, Object708998* view, StageHandle* out,
 
 // The actor of the search kind and the type at 0x0072665C nearest `from`, when nearer than 9999.9 (the distance's
 // square root; a NaN distance is never nearer).
-FoundActor* nearestFissure(StateMachineHost& host, const float* from) {
-    ActorListEnds* ends = host.actorListEnds();
-    FoundActor* best = nullptr;
+Actor0072665C* nearestFissure(StateMachineHost& host, const float* from) {
+    const Object00706E20* actors = host.actors();
+    Actor0072665C* best = nullptr;
     float bestDistance = fromBits(0x461C3F9Au);   // 9999.9
-    const void* at = host.call5841A8(kFoundKind, ends->first);
-    while (at != ends->end) {
-        FoundActor* actor = *static_cast<FoundActor* const*>(at);
-        if (actor && !host.isActorType72665C(actor))
-            actor = nullptr;
+    Actor** at = host.call5841A8(kFoundKind, actors->begin);
+    while (at != actors->end) {
+        Actor0072665C* actor = asStairs(host, *at);
         if (actor) {
             const float dx = actor->m3D0[0] - from[0], dy = actor->m3D0[1] - from[1], dz = actor->m3D0[2] - from[2];
             const float d = std::sqrt(albw_vfp_mla(albw_vfp_mla(dx * dx, dy, dy), dz, dz));
@@ -236,7 +238,7 @@ FoundActor* nearestFissure(StateMachineHost& host, const float* from) {
                 best = actor;
             }
         }
-        at = host.call5841A8(kFoundKind, static_cast<FoundActor* const*>(at) + 1);
+        at = host.call5841A8(kFoundKind, at + 1);
     }
     return best;
 }
@@ -303,22 +305,23 @@ void turnHalfRound(StateMachineHost& host, const PlayerContacts* p, display::Mod
 
 // 0x0016CEA0: number `n` handed to 0x001696F8 as a list of one, when the object has a +0x0C whose +0x04 is above it.
 // The entry's loop byte (+0x14) is -1: the animation loops as it says (docs/link.md, "The blend's leftover").
-void blendTo(StateMachineHost& host, Object70BB80Part1C* o, int32_t n) {
-    Object70BB80Part1CC* c = o->mC;
-    if (!c || c->m4 <= n)
+void blendTo(StateMachineHost& host, display::PostEffectFilter* o, int32_t n) {
+    display::ModelAnimator* c = o->animator;
+    if (!c || c->tableSize <= n)
         return;
-    BlendList list;
-    list.m08 = &list.entry;
-    list.entry.m00 = n;
-    list.entry.loop = -1;
-    host.call1696F8(c, &list);
+    display::AnimatorRequest list;
+    list.count = 1;
+    list.plays[0].number = n;
+    list.frames = 10;
+    host.call1696F8(c, list);
 }
 
 // 0x0013346C: the animation sampled at `frame` (0x00568068): a looping one (bit 0 of +0x04) at the frame taken into
 // 0..length (a frame below 0 raised by whole lengths first), any other at the frame held to 0..length.
-void sampleAnim(StateMachineHost& host, SlitAnimSample* out, const SlitAnimData* d, float frame) {
-    const float length = d->m8;
-    if ((d->m4 & 1) != 0) {
+void sampleAnim(StateMachineHost& host, SlitAnimSample* out, const display::BchAnimation& d, float frame) {
+    const uint8_t* const record = display::bchBytes(*d.h3d, d.record, 0xC, 0x00133484);
+    const float length = albw_f32_from_bits(albw_ctr::le32(record + 8));
+    if ((record[4] & 1) != 0) {
         if (albw_fcmp_lo(frame, 0.0f)) {
             const float whole = game_floorf(-frame / length) + 1.0f;
             frame = albw_vfp_mla(frame, whole, length);
@@ -340,8 +343,8 @@ void soundSide(StateMachineHost& host, int32_t on) { host.call4102BC(4, on ^ 1);
 // 0x003A9BC8
 StageAction::StageAction(Player* player_, StateMachine* machine_)
     : StateAction(player_, machine_), m90(player_->m61C) {
-    mF0.m0 = 0;   // 0x002E1BB4 (the handle, 0)
-    mF0.m6 = 0;
+    mF0.id = 0;   // 0x002E1BB4 (the handle, 0)
+    mF0.frames = 0;
 }
 
 // 0x003A9CAC
@@ -469,9 +472,7 @@ void StageAction::slot18() {
             f = -f;
     }
     if (mE0 != 0) {
-        FoundActor* actor = host.actorById(mBC);
-        if (actor && !host.isActorType72665C(actor))
-            actor = nullptr;
+        Actor0072665C* actor = asStairs(host, host.actorById(mBC));
         if (actor && host.call5416A0(actor) != 0)
             mE0 = 0;
     }
@@ -482,7 +483,7 @@ void StageAction::slot18() {
 // 0x003A5EA4
 void StageAction::enter(const StateChange& change) {
     StateMachineHost& host = machine->host;
-    host.call4CDB2C(host.object70B728(), machine->parts[5]);
+    host.call4CDB2C(host.object70B728(), static_cast<Object0070B728Part44*>(machine->parts[5]));
     machineByte(machine, 0xBE) = 0;
     m8C = 0;
     m50->m166 = 0;
@@ -538,7 +539,7 @@ void StageAction::enter(const StateChange& change) {
         break;
     case 0x5B: {   // StageInTornadeJump
         host.call28C76C(model);
-        const Object70C8E0* g = host.object70C8E0();
+        const Object0070C8E0* g = host.object70C8E0();
         m70[0] = g->m10[0];
         m70[1] = g->m10[1];
         m70[2] = g->m10[2];
@@ -574,15 +575,13 @@ void StageAction::enter(const StateChange& change) {
         host.call1DC3C4(player, none, 1);
         mE4 = 1;
         mEC = 0;
-        FoundActor* actor = host.actorById(change.params.get32(0x08));
-        if (actor && !host.isActorType72665C(actor))
-            actor = nullptr;
-        StageQuery q;
+        Actor0072665C* actor = asStairs(host, host.actorById(change.params.get32(0x08)));
+        Room q;
         host.call52138C(actor, &q);
-        if (q.m0 == 4 && q.m4 == 0x11 && q.m8 == 0) {
+        if (q.kind == 4 && q.number == 0x11 && q.m08 == 0) {
             mEC = 1;
             mEE = 0;
-        } else if (q.m0 == 0x17 && q.m4 == 1 && q.m8 == 0) {
+        } else if (q.kind == 0x17 && q.number == 1 && q.m08 == 0) {
             mEC = 1;
             mEE = 1;
         }
@@ -621,10 +620,8 @@ void StageAction::enter(const StateChange& change) {
         }
         machineByte(machine, 0xBE) = 0;
         if (player->m620 != 0) {
-            FoundActor* actor = host.actorById(player->m620);
-            if (actor && !host.isRateActor(actor))
-                actor = nullptr;
-            if (actor && host.actor6C(actor) == 0) {
+            Actor* actor = host.actorById(player->m620);
+            if (actor && host.isRateActor(actor) && host.actor6C(static_cast<Actor007260D0*>(actor)) == 0) {
                 const float none[3] = {0.0f, 0.0f, 0.0f};
                 host.call1DC3C4(player, none, 1);
             }
@@ -641,7 +638,7 @@ void StageAction::enter(const StateChange& change) {
         break;
     case 0x61: {   // UraOmoteIn
         mBB = 0;
-        FoundActor* fissure = nearestFissure(host, position);
+        Actor0072665C* fissure = nearestFissure(host, position);
         // FIX (A): with none the original reads its place through null (docs/fixes.md).
         if (!fissure)
             originalFaults(0x003A6A10, "no fissure actor: the original reads its place through a null pointer");
@@ -675,7 +672,7 @@ void StageAction::enter(const StateChange& change) {
         host.call2D3110(player->m604->m28, 1);
         m90->start(0, 0x28, mtx);
         m90->m38 = 1;
-        host.call27033C(host.object70BB80(), sead::SafeString("Environment/PESlitFilter.bch"), 0, 1);
+        host.call27033C(host.object70BB80(), sead::SafeString("Environment/PESlitFilter.bch"), nullptr, 1);
         blendTo(host, host.object70BB80()->m1C, m40->m00[0] != 0 ? 1 : 0);
         break;
     }
@@ -686,7 +683,7 @@ void StageAction::enter(const StateChange& change) {
         mB9 = 0;
         m94 = player->m5AC.m14;
         m9C = nullptr;
-        if (host.call584B94(host.object70B728(), 0x161) == 0 && (m98->m2E & 0xFF) == 5 && m98->m32 == 10) {
+        if (host.call584B94(host.object70B728(), 0x161) == 0 && (m98->record.arg1 & 0xFF) == 5 && m98->record.arg3 == 10) {
             display::RenderMgr::LoadArg arg;
             arg.arg.path = sead::SafeString("");
             arg.arg.archiveName = sead::SafeString("World");
@@ -697,15 +694,15 @@ void StageAction::enter(const StateChange& change) {
             arg.arg.b38 = 1;
             arg.name = sead::SafeString("Environment/SlitChangeFirst.bch");
             arg.m4C = 0;
-            SlitAnims* anims = host.call504D48(arg);
+            display::BchResource* anims = host.call504D48(arg);
             // FIX (A): with no resource, or none of its animations, the original reads through null (docs/fixes.md).
             if (!anims)
                 originalFaults(0x003A7048, "no SlitChangeFirst resource: the original reads its +0xD4 through null");
-            m9C = anims->count > 0 ? anims->list[0] : nullptr;
+            m9C = anims->animations.ptrNum > 0 ? static_cast<display::BchAnimation*>(anims->animations.ptrs[0]) : nullptr;
             mB4 = 0;
             if (!m9C)
                 originalFaults(0x003A706C, "no SlitChangeFirst animation: the original reads through null");
-            mAC = m9C->data->m8;
+            mAC = albw_f32_from_bits(albw_ctr::le32(display::bchBytes(*m9C->h3d, m9C->record, 0xC, 0x003A7074) + 8));
             mA4 = 0.0f;
             mA0 = 0.0f;
             mA8 = 1.0f;
@@ -716,7 +713,7 @@ void StageAction::enter(const StateChange& change) {
         slitMatrix(mtx);
         m90->start(1, 0x32, mtx);
         m90->m38 = 1;
-        *host.byte7128A8() = m40->m00[0];
+        *host.byte7128A8() = int8_t(m40->m00[0]);
         soundSide(host, int8_t(m40->m00[0]));
         machineByte(machine, 0xBE) = 0;
         break;
@@ -726,9 +723,8 @@ void StageAction::enter(const StateChange& change) {
         machineByte(machine, 0xBE) = 0;
         mE1 = 1;
         mBC = change.params.get32(0x08);
-        FoundActor* stairs = host.actorById(mBC);
-        if (stairs && !host.isActorType725B44(stairs))
-            stairs = nullptr;
+        Actor* found = host.actorById(mBC);
+        Actor006F64F4* stairs = found && host.isActorType725B44(found) ? static_cast<Actor006F64F4*>(found) : nullptr;
         if (!stairs)
             break;
         float out = 2.0f;
@@ -756,13 +752,13 @@ void StageAction::enter(const StateChange& change) {
         mE0 = 0;
         mB9 = 0;
         stairView(host, host.object708998(), &mF0, change.to == 0x63 ? 1 : 0, 0);
-        mF0.m0 = 0;
+        mF0.id = 0;
         break;
     }
     case 0x65:     // StairUpIn
     case 0x66: {   // StairDownIn
         const bool up = change.to == 0x65;
-        FoundActor* stairs = stairsNearLink(*this, up ? 3 : 2);
+        Actor0072665C* stairs = stairsNearLink(*this, up ? 3 : 2);
         mE2 = stairs ? 1 : 0;
         if (!stairs)
             break;
@@ -806,10 +802,10 @@ void StageAction::frame(int16_t state, uint32_t) {
         if (m89 == 0)
             m34[1] = 0.0f;
         if (machine->frames == 0x10) {
-            if (FoundActor* actor = doorOfRoom(host))
+            if (Actor00726954* actor = doorOfRoom(host))
                 actorAt16(host, actor);
         }
-        Object712450* o = host.object712450();
+        FaderSet* o = host.object712450();
         if (host.call520A8C(o) != 0 && mE4 != 0)
             return;
         ++mE8;
@@ -818,7 +814,7 @@ void StageAction::frame(int16_t state, uint32_t) {
         if (mE8 <= 0xF)
             return;
         if (mE8 == 0x2D) {
-            if (FoundActor* actor = doorOfRoom(host))
+            if (Actor00726954* actor = doorOfRoom(host))
                 actorAt45(host, actor);
         }
         bool there;
@@ -941,7 +937,7 @@ void StageAction::frame(int16_t state, uint32_t) {
         if (!there)
             return;
         if (host.call52E8A0(player) != 0) {
-            void* busy = host.object70B728()->m44;
+            Object0070B728Part44* busy = host.object70B728()->m44;
             if (busy && busy == machine->parts[2]) {
                 requestState(*this, 0x98);
                 return;
@@ -976,7 +972,7 @@ void StageAction::frame(int16_t state, uint32_t) {
             break;
         case 0x46:
             m90->m38 = 0;
-            host.object70B960()->m2C1E &= uint8_t(~1u);
+            host.object70B960()->m2C18[6] &= uint8_t(~1u);
             break;
         case 0x5B:
             host.call2D3110(player->m604->m28, 0);
@@ -1009,8 +1005,8 @@ void StageAction::frame(int16_t state, uint32_t) {
             if (host.call540304(host.object711F50()) != 0)
                 break;
             if (host.call58843C(host.object711F50(), &Object00709DF8::sInstance->room) != 0) {
-                SoundObject711F50* sound = host.object711F50();
-                sound->m7D = 1;
+                sound::SoundSystem* const sound = &soundThere(host, 0x003A8784);
+                sound->m78[5] = 1;
                 host.call4EC4FC(sound, 0x3C, 1);
             } else {
                 host.call4EC4FC(host.object711F50(), 0xA, 1);
@@ -1034,8 +1030,8 @@ void StageAction::frame(int16_t state, uint32_t) {
         if (f == 1000)
             mBB = 0;
         // the slit image follows the fissure for 45 frames, or 10 from an actor of kind 5 into a room of kind 5 to 8
-        const uint32_t to = m98->m30 & 0xFFu;
-        const bool soon = (m98->m2E & 0xFF) == 5 && (to == 5 || to == 6 || to == 7 || to == 8);
+        const uint32_t to = m98->record.arg2 & 0xFFu;
+        const bool soon = (m98->record.arg1 & 0xFF) == 5 && (to == 5 || to == 6 || to == 7 || to == 8);
         if (int32_t(f) > (soon ? 10 : 0x2D)) {
             m50->m52A = 1;
         } else {
@@ -1050,11 +1046,11 @@ void StageAction::frame(int16_t state, uint32_t) {
         else if (f == 0x15)
             host.call2D3110(player->m604->m28, 1);
         if (m90->state.current == SlitImage::Active)
-            host.object70B960()->m2C1E |= 1;
+            host.object70B960()->m2C18[6] |= 1;
         if (f == 0x14) {
-            Object70BB80* o = host.object70BB80();
+            display::PostEffectHolder* o = host.object70BB80();
             host.call270954(o);
-            host.call27033C(o, sead::SafeString("Environment/PESlitFilter.bch"), 0, 0x14);
+            host.call27033C(o, sead::SafeString("Environment/PESlitFilter.bch"), nullptr, 0x14);
             blendTo(host, o->m1C, m40->m00[0] != 0 ? 1 : 0);
             host.call2706E0(o, -1);
         }
@@ -1084,7 +1080,7 @@ void StageAction::frame(int16_t state, uint32_t) {
                         mA0 = albw_fcmp_le(now, 0.0f) ? 0.0f : now;
                     }
                     SlitAnimSample sample;
-                    sampleAnim(host, &sample, m9C->data, mA0);
+                    sampleAnim(host, &sample, *m9C, mA0);
                     // the sample's matrix, its columns scaled, taken into the fissure's frame (+0x3B40 and its axes)
                     float m[12];
                     mtx34_copy(m, sample.mtx);
@@ -1126,14 +1122,14 @@ void StageAction::frame(int16_t state, uint32_t) {
             const bool toLorule = kind == 0xA || kind == 0 || kind == 2 || kind == 4 || kind == 9 || kind == 0xB ||
                                   kind == 0xC || kind == 0x12 || kind == 0x16;
             host.call587F74(host.object711F50(), sead::SafeString(toLorule ? "SE_S_URAOMOTE_TO_URA" : "SE_S_URAOMOTE_TO_OMOTE"), 0);
-            host.call296098(host.object711F50()->m4C);   // 0x00296090
+            host.call296098(soundThere(host, 0x00296090).machine2);   // 0x00296090
         }
         if (mB8 != 0)
             return;
         host.call587B50(host.object711F50(), sead::SafeString("SE_S_URAOMOTE_START"), 0);
-        SoundObject711F50* sound = host.object711F50();   // 0x002964A4
-        sound->m40->m84 = 0;
-        host.call2964B8(sound->m4C, f);
+        const sound::SoundSystem& sound = soundThere(host, 0x002964A4);
+        sound.ring40->m84 = 0;
+        host.call2964B8(sound.machine2, f);
         return;
     }
     case 0x63:     // StairUpOut
@@ -1180,7 +1176,7 @@ void StageAction::frame(int16_t state, uint32_t) {
     case 0x65:     // StairUpIn
     case 0x66: {   // StairDownIn
         const bool up = state == 0x65;
-        const Object70C8E0* g = host.object70C8E0();
+        const Object0070C8E0* g = host.object70C8E0();
         const float spot[3] = {g->m10[0], g->m10[1], g->m10[2]};
         if (mE2 == 0 || machine->frames > 0x8C) {
             position[0] = spot[0];
@@ -1200,13 +1196,13 @@ void StageAction::frame(int16_t state, uint32_t) {
             if (!albw_fcmp_gt(sine, 0.0f))
                 sine = -sine;
             if (albw_f32_bits_s(sine) < 0x3F000000)   // under 0.5 in size, as the float's bits compare
-                mF0.m6 = stairView(host, host.object708998(), &mF0, up ? 1 : 0, 1);
+                mF0.frames = stairView(host, host.object708998(), &mF0, up ? 1 : 0, 1);
         }
         if (machine->frames != 0)
             raise618(player);
         if (machine->frames == 0x21) {
             host.call2E1B70(&mF0);
-            mF0.m0 = 0;
+            mF0.id = 0;
         }
         host.call2D5350(this, 0, 7, fromBits(0x3DCCCCCCu));   // 0.1 a bit under
         if (machine->frames <= 0x3C) {

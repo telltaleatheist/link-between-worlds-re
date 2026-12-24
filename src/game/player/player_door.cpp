@@ -118,6 +118,13 @@ namespace player {
 
 // --- his small parts ---
 
+// 0x00537C14
+uint32_t PlayerItems::inBottle(int32_t item) const {
+    if (uint32_t(item - 0x12) > 4 || m28[item] == 0)
+        return 14;
+    return mDC[item - 0x12];
+}
+
 // 0x00537B18: how good his item `item` is; 6 for none, and for a number that has no level. FIX (A): past those the original reads on.
 int32_t PlayerItems::levelOf(int8_t item) const {
     if (item < 0 || item == kItems)
@@ -220,11 +227,9 @@ bool Player::nothingUnder(const float at[3], float reach, bool more) const {
 uint8_t StateMachine::lookedAt(float out[3]) {
     const int32_t kind = int32_t(there(slot, 0x0053F75C).index()) - 1;
     const StateAction& now = action();
-    // The kinds with nothing of their own have the base's.
-    static constexpr uint32_t kLooks[25] = {
-        0x0055365C, 0x00556FA4, 0x0054D130, 0x005538D4, 0x00557208, 0x0053EEEC, 0x005534AC, 0x005573B8, 0x00547020,
-        0x00546730, 0x0055B768, 0x00559304, 0x005572E0, 0x00553584, 0,          0,          0x00546F18, 0,
-        0,          0,          0,          0,          0,          0x0055B848, 0x00537C98};
+    // The kinds that aren't ported, but for those with nothing of their own to look at: 1, 7, 9, 16 and 23.
+    static constexpr uint32_t kLooks[25] = {0, 0x00556FA4, 0, 0, 0, 0, 0, 0x005573B8, 0, 0x00546730, 0, 0, 0,
+                                            0, 0,          0, 0x00546F18, 0, 0, 0, 0, 0, 0, 0x0055B848, 0};
     if (const auto* const stage = std::get_if<StageAction>(slot)) {   // 0x0055E648
         if (current == 0x58 && stage->mE4 != 0) {   // StageIn, walking
             copy(out, stage->m70);
@@ -239,10 +244,26 @@ uint8_t StateMachine::lookedAt(float out[3]) {
     }
     if (auto* const wait = std::get_if<WaitAction>(slot))
         return waitLooks(*wait, out);
-    if (kLooks[kind] != 0 && kind != 24)
+    if (kLooks[kind] != 0)
         notPorted(kLooks[kind]);
-    copy(out, now.position);   // 0x005467C0, and 0x00537C98
-    return kind == 24 ? 4 : 0;
+    copy(out, now.position);
+    switch (kind) {
+    case 2:   // 0x0054D130: SwordWalk from its 45th frame on, SwordRolling and SwordSpecialRolling
+        return (current == 0x2C && frames >= 45) || current == 0x2E || current == 0x2F ? 8 : 0;
+    case 3: {   // 0x005538D4: his shield up, but in two kinds of room
+        const int8_t room = roomNow(0x005538DC).kind;
+        return room == 7 || room == 0x25 ? 0 : 5;
+    }
+    case 4:    // 0x00557208: FireShot
+        return 5;
+    case 5:    // 0x0053EEEC: the bow
+    case 11:   // 0x00559304: the hookshot
+    case 12:   // 0x005572E0: the Sand Rod
+    case 24:   // 0x00537C98: the baseball game
+        return 4;
+    default:   // 0x005467C0, and 0x005534AC, 0x00547020, 0x0055B768 and 0x00553584, which do as it does
+        return 0;
+    }
 }
 
 // 0x003647C4
@@ -343,6 +364,18 @@ uint32_t StateMachine::arrival(const Room& room) {
         to = 0xAD;   // RSStart
     }
     return to;
+}
+
+// 0x00377308
+void StateMachine::countHeartsGone(uint32_t busy) {
+    if (busy != 0)
+        return;
+    if (!there(m58, 0x0052E8A0).noHearts()) {
+        m5C = 0;
+        return;
+    }
+    if (int32_t(++m5C) >= 150)
+        m58->backToSafeGround(0);
 }
 
 // 0x0028FE68

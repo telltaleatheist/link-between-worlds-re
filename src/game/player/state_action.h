@@ -11,6 +11,7 @@
 #include "game/player/effect_slots.h"
 
 namespace albw {
+class Actor;
 struct StageEntrance;
 namespace player {
 
@@ -18,7 +19,6 @@ class StateMachine;
 class HitReceiver;
 class PlayerPart5FC;
 class PlayerPart604;
-struct FoundActor;
 struct WallWay;
 
 // The 32 bytes that come with a request (an action's +0x08, and the change's copy at its +0x08), in the original's byte
@@ -51,7 +51,7 @@ struct RequestParams {
     }
     // UraOmoteOut's actor: the 3DS keeps it in the word at +0x04 (0x0029126C sends it); ours keeps it here, typed,
     // and the word stays 0 (FIX (A), docs/fixes.md).
-    FoundActor* actor = nullptr;
+    Actor* actor = nullptr;
     // WarpFloorOut's place, the word at +0x0C in the same way.
     const StageEntrance* place = nullptr;
     uint8_t get8(int at) const { return bytes[at]; }

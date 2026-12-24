@@ -191,9 +191,9 @@ bool linkSafeGroundOp(const std::string& text, std::string& answer, std::string&
                 met.place[i] = f(size_t(i));
             got = uint32_t(albw::Object0070C8E0::sInstance->stage->slot08(&met));
         } else if (verb == "tick")
-            countDown(p.m614->m58, p.m614->m5C, x(0));
+            p.m614->countHeartsGone(x(0));
         else if (verb == "htick")
-            gameHost().call377308(&p.m614->m54, p.m614->m58, p.m614->m5C, x(0));
+            gameHost().call377308(p.m614, x(0));
         else
             std::abort();
         linksLog().clear();

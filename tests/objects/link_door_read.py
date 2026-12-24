@@ -75,14 +75,13 @@ ENTER = {1: 0x00363A0C, 2: 0x0031E54C, 6: 0x00346B24, 7: 0x00366694, 8: 0x002DCA
 LEAVE = {1: 0x00365D2C, 2: 0x003209BC, 6: 0x00347B40, 7: 0x00367148, 8: 0x002DD494, 9: 0x002D710C, 11: 0x00378318, 15: 0x0038F074, 16: 0x002DCAE0, 17: 0x0037909C,
          19: 0x0028F15C, 22: 0x002DBB9C, 23: 0x0038E0EC, 24: 0x002567E4}
 # What the camera looks at, of the kinds whose own way of saying it is not ported
-LOOKS_AT = (0x00556FA4, 0x0054D130, 0x005538D4, 0x00557208, 0x0053EEEC, 0x005534AC, 0x005573B8, 0x00547020, 0x00546730, 0x0055B768, 0x00559304,
-            0x005572E0, 0x00553584, 0x00546F18, 0x0055B848)
+LOOKS_AT = (0x00556FA4, 0x005573B8, 0x00546730, 0x00546F18, 0x0055B848)
 VTABLES = (0x006E3098, 0x006E4984, 0x006E0754, 0x006E30C8, 0x006E49B4, 0x006DA434, 0x006E3038, 0x006E4A14, 0x006DD7E0, 0x006DD6F0, 0x006E6D18,
            0x006E58E0, 0x006E49E4, 0x006E3068, 0x006E8964, 0x006E6D78, 0x006DD7B0, 0x006E5910, 0x006DD750, 0x006DA464, 0x006DD720, 0x006DD810,
            0x006DD780, 0x006E6D48, 0x006D6870)
 # Where each is: in him (p), his machine (m), its action (a), his model (b), his +0x604 (g), or another part, by its place; and its size
 FIELDS = {'left': ('p', 0x598, 1), 'most': ('p', 0x599, 1), 'down': ('p', 0x6C8, 1), 'safe': ('p', 0x6C1, 1), 'again': ('p', 0x6BE, 1),
-          'm7c': ('m', 0x7C, 1), 'm164': ('m', 0x164, 1), 'm168': ('m', 0x168, 4), 'b0': ('m', 0xB0, 1), 'bc': ('m', 0xBC, 1), 'be': ('m', 0xBE, 1), 'bf': ('m', 0xBF, 1), 'c8': ('m', 0xC8, 1),
+          'm7c': ('m', 0x7C, 1), 'before': ('m', 0x40, 2), 'age': ('m', 0x44, 4), 'm164': ('m', 0x164, 1), 'm168': ('m', 0x168, 4), 'b0': ('m', 0xB0, 1), 'bc': ('m', 0xBC, 1), 'be': ('m', 0xBE, 1), 'bf': ('m', 0xBF, 1), 'c8': ('m', 0xC8, 1),
           'near': ('m', 0x9C, 4), 'speed': ('m', 0xA0, 4), 'a4': ('m', 0xA4, 4), 'a8': ('m', 0xA8, 4), 'ac': ('m', 0xAC, 4), 'b4': ('m', 0xB4, 4), 'b8': ('m', 0xB8, 4),
           'm89': ('a', 0x89, 1), 'e4': ('a', 0xE4, 1), 'd6': ('a', 0xD6, 1), 'd7': ('a', 0xD7, 1),
           'kind': ('g', 0x33C, 1), 'flags': ('g', 0x328, 4), 'goodx': ('g', 0x68, 4), 'goody': ('g', 0x6C, 4), 'goodz': ('g', 0x70, 4),

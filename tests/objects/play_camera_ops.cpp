@@ -652,7 +652,7 @@ bool playCameraOp(const std::string& text, std::string& answer, std::string& blo
                                        "pvback",   "pvplace",  "pvkind", "pvgo",   "pvreset", "pvflat", "pvhold",  "pvlead",   "pveye",
                                        "pvmore",   "pvshow",   "pvaround", "pvnear", "pvangle", "pvstack", "pvfull", "pvwatch",
                                        "pvstep",   "pvplaced", "pvcurrent", "pvstand", "pvpose", "pvshake", "pvfader", "pvsound",
-                                       "pvlean",   "pvhear",   "pvtan",  "pvis",   "pvlook", "pvlookon", "pvaway",  "pvresume", "pvall",  "pvhandle"};
+                                       "pvlean",   "pvhear",   "pvtan",  "pvis",   "pvlook", "pvasked", "pvlookon", "pvaway",  "pvresume", "pvall",  "pvhandle"};
     if (std::none_of(std::begin(kOps), std::end(kOps), [&](const char* o) { return op == o; }))
         return false;
     std::vector<std::string> w;
@@ -809,8 +809,8 @@ bool playCameraOp(const std::string& text, std::string& answer, std::string& blo
         p->pitch = seen.pitch;
         p->yaw = seen.yaw;
         theStates().current = p;
-    } else if (op == "pvlook" || op == "pvlookon") {
-        const size_t from = op == "pvlook" ? 6 : 1;
+    } else if (op == "pvlook" || op == "pvasked" || op == "pvlookon") {
+        const size_t from = op == "pvlookon" ? 1 : 6;
         const float at[3] = {f(from), f(from + 1), f(from + 2)};
         const size_t k = from + 3;
         const albw::PlacedLook look{f(k), x(k + 1), x(k + 2), f(k + 3), {f(k + 4), f(k + 5), int32_t(x(k + 6))},
@@ -820,6 +820,14 @@ bool playCameraOp(const std::string& text, std::string& answer, std::string& blo
         if (op == "pvlook") {
             const float limits[3] = {f(3), f(4), f(5)};
             done = theView().lookTo(handle, at, look, int32_t(x(1)), int32_t(x(2)), limits);
+        } else if (op == "pvasked") {   // as Link's states ask, which hear nothing back
+            const float limits[3] = {f(3), f(4), f(5)};
+            albw::player::StateMachineHost& host = albw::player::gameHost();
+            albw::ViewHandle asked;
+            asked.id = handle;
+            host.call120FBC(host.object708998()->view, &asked, at, &look, x(1), x(2), limits);
+            handle = asked.id;
+            done = false;
         } else {
             done = theView().lookOn(handle, at, look);
         }

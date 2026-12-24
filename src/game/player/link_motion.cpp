@@ -220,6 +220,12 @@ void LinkModel::Motion::endFade() {
     m06 = 0;
 }
 
+// 0x0053EE30
+float LinkModel::Motion::frame() const { return animator->plays0.ptr->m08; }
+
+// 0x0053EDAC
+float LinkModel::Motion::lastFrame() const { return animator->plays0.ptr->m14; }
+
 // 0x0053EDBC
 bool LinkModel::Motion::ended() const {
     const AnimatorPlay& play = *animator->plays0.ptr;

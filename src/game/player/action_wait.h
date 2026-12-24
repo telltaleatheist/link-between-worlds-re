@@ -9,11 +9,14 @@
 #include "game/player/state_action.h"
 
 namespace albw {
+class Actor00726954;
+namespace sound {
+class SoundSystem;
+}
+
 namespace player {
 
 class StateMachineHost;
-struct SoundObject711F50;
-struct FoundActor;
 class PlayerPart5F8;
 
 class WaitAction : public StateAction {
@@ -67,7 +70,7 @@ int32_t canLeap(StateAction& action, uint32_t* angle, float a, float b);
 float steer(StateAction& action, float scale);
 
 // 0x004EAA98 (only kind 0's enter calls it): the jump's sounds on the sound object at [0x00711F50].
-void jumpSound(StateMachineHost& host, SoundObject711F50* sound);
+void jumpSound(StateMachineHost& host, sound::SoundSystem* sound);
 // The functions only 0x00348558 calls (docs/link.md, "The action button"); 0x00361A20 and 0x00362104 sit among the
 // +0x608 object's functions, 0x005462EC among the item checks.
 // 0x00553720: whether kind `kind` can be done now: 8 and 9 by 0x0052E620 and 0x0052E83C, the rest by the Player's
@@ -79,11 +82,11 @@ bool findInFront(StateMachineHost& host, HitReceiver& receiver);
 // 0x00362104: the receiver's +0x5D2 cleared, 0x004A8F40 asked with its +0x384 and +0x130, and +0x5D2 answered.
 int32_t check362104(StateMachineHost& host, HitReceiver& receiver);
 // 0x0054A588: the actor's +0x4A9 against 0x00588BF0's answer: 0 and yes, or 1 and no.
-bool check54A588(StateMachineHost& host, FoundActor* actor);
+bool check54A588(StateMachineHost& host, Actor00726954* actor);
 // 0x005462EC: the +0x5F8 part's +0x10 above 0 (NaN is not).
 bool aboveZero(const PlayerPart5F8* part);
 // 0x004EBA20: the sound object's +0x7C set.
-void setSound7C(SoundObject711F50* sound);
+void setSound7C(sound::SoundSystem* sound);
 
 }  // namespace player
 }  // namespace albw

@@ -306,20 +306,6 @@ public:
     sead::PtrArray<FlagListener> listeners{};   // +0x610
 };
 
-// The actors of the class whose run-time type is the object at 0x007260D0 (another object than Actor006F6314's, with the
-// same vtable). Fifteen classes of the original are built on it, none ported.
-class Actor007260D0 : public Actor006F64F4 {
-public:
-    // +0x64, when the room of the one Link holds goes: nothing in fourteen of the classes (0x001E48F4). The fifteenth's
-    // (0x0013DD10) has it go; its class overrides this when it is ported.
-    virtual void roomGone() {}
-
-    // +0x5C, as Link lets go of it with the speed `v`; `by` is his number. Whether it went.
-    virtual int32_t letGo(uint32_t by, const float v[3]);
-
-    uint8_t m4F1 = 0;   // +0x4F1: 0, and Link lets go of the one he holds (0x001DE420)
-};
-
 // What 0x0052FCA4 asks of each actor (an object whose virtual slot 0 answers for an actor).
 class ActorPredicate {
 public:

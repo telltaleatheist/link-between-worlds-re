@@ -2997,6 +2997,11 @@ def room_music(c):
                   'smap 50 10 2 1 1 3', 'sscene 50 1 0', 'sroomm 1', 'smap 3 10 0 0', 'sscene 3 0 0', 'sroomm 1'),
               one(p77, 'smap ffffffff', 'sscene 3 0 0', 'sroomm 1'), one(p77, 'smap 3 10 8 1', 'sroomm 1'),
               one(p77, *room(3, 2), 'sroomm 1 1', 'sroomm 0 1')]
+    # as Link's states ask for it (0x004EC4FC), with the engine there and a label to start by: over frames, by the flag; and none
+    plays = ['bsing 4000', *room(7, 0), 'slab x']
+    cases += [one(answers, *ops) + (None,) for answers, *ops in (   # each to its end
+        (p77, *plays, 'sfield 3c 1', 'sfield a 1', 'sfield 0 0'), (p77, *plays, 'sfield a 1'), (p77, *plays, 'sfield 0 1'),
+        (POPEN % 0xFFFFFFFF, *room(7, 0), 'sfield a 1'))]
     # row 0's name for commands 2, 4, 7 and 10 (0x00539000): a room's music, and none
     cases += [one(p77, *room(7, 0), 'scmd 4 0'), one(POPEN % 0xFFFFFFFF, *room(7, 0), 'scmd 4 0', 'scmd 2 0',
                                                     'scmd 7 0', 'scmd a 0')]

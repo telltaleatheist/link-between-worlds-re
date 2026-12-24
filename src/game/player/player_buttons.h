@@ -64,6 +64,9 @@ int32_t slotOrBit1Pressed(const PlayerPart5FC* part);   // 0x0054C9F0: padTrig h
 int32_t slot2Pressed(const PlayerPart5FC* part);        // 0x0054D108: padTrig's 8
 int32_t slot1Pressed(const PlayerPart5FC* part);        // 0x0054D11C: padTrig's 0x10
 
+// 0x0054C998: the way the stick is pushed as the camera stands, or `fallback` when it is not pushed.
+uint32_t stickWay(const PlayerPart5FC* part, uint32_t fallback);
+
 // 0x0054CB00 (only 0x005466E8 calls it): without padTrig's bit 2, `way` = `fallback` and -1. With it, 0 and `way` =
 // `fallback`, or, when the Player's +0x5B0 is 1.0 (as a word) and the part's +0x24 is above 0, the part's +0x2C plus
 // the word at 0x00710DBC. The original is given the action's +0x40, the Player's +0x5AC, and reads its +4.

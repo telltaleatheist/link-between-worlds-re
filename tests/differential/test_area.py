@@ -204,6 +204,7 @@ def plays():
         for rate in (1.0, -1.0, 0.0, NEG_ZERO, NAN):
             for last in (-1.0, 0.0, NEG_ZERO, 12.0, NAN):
                 ops += [play(3, 3, 0, one(0, first, rate, last)), play(3, 3, 0, one(1, first, rate, last, 0.5, 0x80))]
+    ops += [play(3, 3, 0x200 | keep, one(1, 2.0, 0.5, 8.0, 0.75), one(k)) for keep in (0, 1) for k in (0, 2)]
     ops += [play(3, 3, 0, one(k & 1, 1.0, 1.0, -1.0, 1.0, loop)) for k, loop in enumerate((0, 1, 0x7F, 0xFF, 0x80, 0))]
     for byte in (0, 1, 3, 0xFE):   # whether the animation itself goes round; its kind
         ops += [poke('u3', 4, 1, byte), poke('u3', 5, 1, byte), play(3, 3, 0, one(0)), play(3, 3, 0, one(1))]

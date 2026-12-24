@@ -7,6 +7,7 @@
 #include <cfloat>
 #include <cstdint>
 
+#include "game/common/placed_look.h"
 #include "game/common/world_objects.h"
 #include "game/sead/delegate.h"
 
@@ -24,24 +25,13 @@ struct CameraPose {
     float fov = 25.0f;                      // +0x18: degrees
 };
 
-// How the 3D picture is made for a view.
-struct StereoLook {
-    float depth = 0.0f;      // +0x00: where the two eyes' pictures meet, from the camera
-    float strength = 0.0f;   // +0x04
-    int32_t m08 = 0;         // +0x08
-};
+// A view of the play camera's (8 bytes, made by 0x002E1BB4).
+struct ViewHandle {
+    bool letGo();   // 0x002E1B70: the camera on its way back from it, in `frames`
 
-// How one place is looked at (0x2C bytes on the 3DS).
-struct PlacedLook {
-    float fov = 0.0f;        // +0x00: degrees
-    uint32_t pitch = 0;      // +0x04
-    uint32_t yaw = 0;        // +0x08
-    float distance = 0.0f;   // +0x0C
-    StereoLook stereo;       // +0x10: with its m08 not 0, distance and depth are counted from the view before
-    float offset[3] = {};    // +0x1C: added to the target, turned with the view
-    uint16_t m28 = 0, m2A = 0;   // +0x28
+    int32_t id = 0;        // +0x00: its number, 0 for none
+    uint16_t frames = 0;   // +0x06; +0x04 is left as it was
 };
-static_assert(sizeof(PlacedLook) == 0x2C, "as on the 3DS");
 
 // 0x004D7FBC: the place `distance` from `at`, up by `pitch` and round by `yaw` (a full turn is 2^32).
 void placeAround(float out[3], const float at[3], uint32_t pitch, uint32_t yaw, float distance);

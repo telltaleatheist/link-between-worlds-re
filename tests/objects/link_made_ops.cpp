@@ -273,8 +273,8 @@ void action(BlockImage& img, const StateMachine& m, const Player& p) {
         w.u32(0xE8, s.mE8);
         w.u8(0xEC, s.mEC);
         w.u16(0xEE, s.mEE);
-        w.u32(0xF0, s.mF0.m0);
-        w.u16(0xF6, s.mF0.m6);
+        w.u32(0xF0, s.mF0.id);
+        w.u16(0xF6, s.mF0.frames);
     } else if (const auto* const scene = std::get_if<SceneAction>(m.slot)) {
         const SceneAction& s = *scene;
         w.u32(0x70, s.rail ? 1 : 0);   // no rail is found here
@@ -607,6 +607,13 @@ void more(BlockImage& img) {
             if (!gPlayer || e != &gPlayer->effects)
                 img.name(n, e->objectAddress3ds + 0x10, sound_image::kNodes);
         }
+    // The sound system's sound objects, of which those he starts are in a list of his
+    if (const auto* const sound = albw::sound::SoundSystem::sInstance; sound && sound->pool38) {
+        using Object = albw::sound::Entry109994;
+        const auto& all = sound->pool38->entries;
+        for (int32_t i = 0; i < all.size(); ++i)
+            img.name(&all.at(i)->node20, a3(all.work) + uint32_t(i) * Object::k3dsSize + 0x20, sound_image::kNodes);
+    }
     if (gShadow)
         shadow(img, *gShadow, gShadow->actor ? 1 : 0);
 }

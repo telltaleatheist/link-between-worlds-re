@@ -50,6 +50,8 @@ public:
         // unless `held`; and the joints written into the model. `wall` is the first float of the Player's +0x5B0.
         void step(float wall, bool held);
         void endFade();       // 0x0028D7B4: the motion that plays shown alone from now on
+        float frame() const;       // 0x0053EE30: the frame it is at
+        float lastFrame() const;   // 0x0053EDAC
         bool ended() const;   // 0x0053EDBC: it plays once and is at its end
 
         player::StateMachine* owner = nullptr;        // +0x00: his state machine

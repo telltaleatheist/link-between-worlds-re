@@ -9,20 +9,17 @@
 #include <cstdint>
 
 #include "game/player/player_parts.h"
+#include "game/common/follow_view.h"
 #include "game/player/state_action.h"
 
 namespace albw {
+class Actor;
+namespace display {
+class BchAnimation;
+}
+
 namespace player {
 
-struct FoundActor;
-struct SlitAnim;
-
-// The +0xF0 handle (0x002E1BB4 sets it up, 0x002E1B70 lets it go): a value and, at +0x06, a halfword.
-struct StageHandle {
-    uint32_t m0 = 0;   // +0x00
-    uint16_t m4 = 0;   // +0x04: 0x002E1BB4 leaves it
-    uint16_t m6 = 0;   // +0x06
-};
 
 class StageAction : public StateAction {
 public:
@@ -61,8 +58,8 @@ public:
     int8_t m8D = 0;                // +0x8D: ZeldaScroll's push is backward (the turned vector against the way)
     SlitImage* m90;                // +0x90: the Player's +0x61C
     uint32_t m94 = 0;              // +0x94: UraOmoteOut keeps the Player's +0x5C0
-    FoundActor* m98 = nullptr;     // +0x98: UraOmoteOut's actor (the request's +0x04); 0x005416A0 is asked about it in +0x18
-    SlitAnim* m9C = nullptr;       // +0x9C: UraOmoteOut's animation, when it plays one
+    Actor* m98 = nullptr;     // +0x98: UraOmoteOut's actor (the request's +0x04); 0x005416A0 is asked about it in +0x18
+    display::BchAnimation* m9C = nullptr;       // +0x9C: UraOmoteOut's animation, when it plays one
     float mA0 = 0.0f, mA4 = 0.0f, mA8 = 1.0f, mAC = 0.0f;   // +0xA0 to +0xAC: its frame, the last, its speed, its length
     uint32_t mB0 = 0;              // +0xB0: its times round
     uint8_t mB4 = 0;               // +0xB4: it loops
@@ -76,7 +73,7 @@ public:
     uint32_t mE8 = 0;              // +0xE8: StageIn's frames
     uint8_t mEC = 0;               // +0xEC: a row of the area's table found
     uint16_t mEE = 0;              // +0xEE: its index
-    StageHandle mF0;               // +0xF0
+    ViewHandle mF0;               // +0xF0
 };
 
 }  // namespace player

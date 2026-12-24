@@ -29,6 +29,7 @@
 #include "game/enemies/enemy.h"
 #include "game/graphics/model_instance.h"
 #include "game/sead/exp_heap.h"
+#include "collision_ops.h"
 #include "link_made_ops.h"
 #include "made_player.h"
 #include "sound_image.h"
@@ -248,6 +249,15 @@ void collider(BlockImage& img, const albw::Collider* c) {
     shape(img, c->shape);
 }
 
+// An actor's sound object: one of the sound system's, which are all in one block, or one of the test's own.
+uint32_t soundAt(const albw::sound::Entry109994* object) {
+    const auto* const sound = albw::sound::SoundSystem::sInstance;
+    for (int32_t i = 0; object && sound && sound->pool38 && i < sound->pool38->entries.size(); ++i)
+        if (sound->pool38->entries.at(i) == object)
+            return a3(sound->pool38->entries.work) + uint32_t(i) * albw::sound::Entry109994::k3dsSize;
+    return a3(object);
+}
+
 void actor(BlockImage& img, const albw::Actor* a) {
     const Writer w = img.block(a);
     const auto* const s = dynamic_cast<const Actor006F64F4*>(a);
@@ -322,8 +332,8 @@ void actor(BlockImage& img, const albw::Actor* a) {
     w.u8(0x3CE, s->m3CE);
     w.u32(0x3E8, s->m3E8);
     w.u32(0x3EC, s->m3EC == &s->m3BC ? w.address() + 0x3BC : enemy && s->m3EC == &enemy->onGround ? w.address() + 0x554 : 0);
-    w.u32(0x3F0, a3(s->sound3F0));
-    w.u32(0x3F4, a3(s->sound3F4));
+    w.u32(0x3F0, soundAt(s->sound3F0));
+    w.u32(0x3F4, soundAt(s->sound3F4));
     sound_image::offsetList(img, w, 0x3F8, s->list3F8);
     w.u32(0x408, a3(s->m408));
     if (const auto* const sounds = dynamic_cast<const albw::ActorSounds*>(s->m408)) {
@@ -379,6 +389,7 @@ void lists(BlockImage& img) {
             img.name(&gTargets[i]->node, kTargets + 0x80 * i + 4, sound_image::kNodes);
     for (const auto& [collider, at] : gLeft)
         img.name(&collider->node, at + 0x30, sound_image::kNodes);
+    collisionNodes(img);
     if (const CollisionMgr* const m = gMgr.get()) {   // one that is gone is still in what was put in it
         there = CollisionMgr::sInstance != nullptr;
         if (there) {
@@ -387,6 +398,7 @@ void lists(BlockImage& img) {
             t.u32(4, m->m110);
             t.ptr(8, m->node114.prev, sound_image::kNodes);
             t.ptr(0xC, m->node114.next, sound_image::kNodes);
+            img.name(&m->node114, kMgr + 0x114, sound_image::kNodes);
             const uint8_t end[2] = {m->stop, m->mBF4D};
             img.at(kMgr + 0xBF4C).bytes(0, end, 2);
         }
@@ -405,6 +417,7 @@ void lists(BlockImage& img) {
         return;
     for (uint32_t r = 0; r < uint32_t(stage->kRooms); ++r) {
         const uint32_t at = a3(stage) + 0x183C + albw::StageRoom::k3dsSize * r;
+        img.name(&stage->rooms[r].node504, at + 0x504, sound_image::kNodes);
         for (uint32_t i = 0; i < 15; ++i)
             list(stage->rooms[r].m400[i], at + 0x400 + 12 * i);
         for (uint32_t i = 0; i < 6; ++i)

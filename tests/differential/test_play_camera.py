@@ -465,6 +465,7 @@ def look_cases():
         for i in range(14):
             ops += [look_on(0, at=(0.5 * i, 1.0, -0.25 * i), yaw=0x1000000 * i, distance=9.0 + i), 'pvstep']
         case(ops + [away(0, back, mode)] + ['pvstep'] * 26)
+        case([op.replace('pvlook ', 'pvasked ') for op in ops])
     # as many as can be, one more, and let go of from the top, from the bottom, and in every order
     for order in itertools.permutations(range(4)):
         ops = ready + ['pvstand 0', 'pvstep'] + [look(i, i, i & 1, distance=9.0 + i, depth=1.0 + i, m08=i & 1) for i in range(5)]

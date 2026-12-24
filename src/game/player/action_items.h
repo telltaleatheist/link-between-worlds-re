@@ -13,7 +13,6 @@ namespace albw {
 namespace player {
 
 class StateMachineHost;
-struct FoundActor;
 
 // Kind 3: 0x31 ShieldUp, 0x32 ShieldWait. Vtable 0x006E30C8.
 class ShieldAction : public StateAction {
@@ -99,25 +98,6 @@ public:
     void frame(int16_t state, uint32_t flag);                 // 0x00347D08
     void hit() {}
 };
-
-// What 0x004C4AF4 is given to make an actor (0x2C4 bytes on its caller's stack). 0x002DFFC0 clears +0x1C, +0x20, +0x24,
-// +0x48, +0x4C and +0x2C0, then 0x002DFF7C clears all of it, sets the four halfwords at +0x50 to -1 and the scale to
-// sead's Vector3f::ones (0x007A9254). The members are the ones set here; every other byte stays zero.
-struct ActorSpawn {
-    void* profile = nullptr;    // +0x00: 0x0019B04C's answer
-    float position[3] = {};     // +0x04
-    float scale[3] = {1.0f, 1.0f, 1.0f};   // +0x10
-    uint32_t m1C = 0;           // +0x1C
-    uint32_t angle = 0;         // +0x20
-    uint32_t m24 = 0;           // +0x24
-    float m44 = 0.0f;           // +0x44
-    uint32_t m48 = 0;           // +0x48
-    uint32_t m4C = 0;           // +0x4C: the number of the actor that made it
-    int16_t m50[4] = {-1, -1, -1, -1};   // +0x50 to +0x56
-    uint32_t m2C0 = 0;          // +0x2C0: flags
-};
-// 0x002DFF7C on a block already made: every member back to the above.
-void clearActorSpawn(ActorSpawn& spawn);
 
 // 0x001DB5B4 (only the boomerang's frame calls it): the boomerang made at a joint of the Player's model (0x0053ED3C),
 // `angle` its way, unless one is out (the actor numbered by the Player's +0x62C) or, with the Player's +0x440 at 3,

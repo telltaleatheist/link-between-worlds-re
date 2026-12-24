@@ -24,7 +24,6 @@ constexpr uint32_t kSandTile = 0x19;        // the word at 0x006930C4: the actor
 constexpr uint32_t kNoFloor = 0xFF7FFFFF;   // -FLT_MAX, the bits
 constexpr uint32_t kInWater = 0x3F;         // the state asked when the place was in deep water
 constexpr uint32_t kOtherRoom = 0x29;       // with no hearts, the state asked when the place is in another room
-constexpr int32_t kDownFrames = 150;
 
 // FIX (A): docs/fixes.md
 template <class T>
@@ -144,19 +143,6 @@ void Player::putAt(const float at[3], uint32_t way) {
         if (entry.m24)
             entry.m24->putFrom(m3D0);
     }
-}
-
-// 0x00377308
-void countDown(Player* player, uint32_t& frames, uint32_t flag) {
-    if (flag)
-        return;
-    if (there(player, 0x0052E8A0).m598 != 0) {
-        frames = 0;
-        return;
-    }
-    ++frames;
-    if (static_cast<int32_t>(frames) >= kDownFrames)
-        player->backToSafeGround(0);
 }
 
 }  // namespace player

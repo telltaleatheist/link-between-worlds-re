@@ -153,6 +153,9 @@ int32_t slot2Pressed(const PlayerPart5FC* part) { return (pad(part).padTrig & 8)
 // 0x0054D11C
 int32_t slot1Pressed(const PlayerPart5FC* part) { return (pad(part).padTrig & 0x10) >> 4; }
 
+// 0x0054C998
+uint32_t stickWay(const PlayerPart5FC* part, uint32_t fallback) { return part->m24 > 0.0f ? part->m2C + word00710DBC() : fallback; }
+
 // 0x0054CB00
 int32_t bit1PressedWay(const PlayerPart5FC* part, uint32_t* way, uint32_t fallback, const Player* player) {
     if ((pad(part).padTrig & 2) == 0) {

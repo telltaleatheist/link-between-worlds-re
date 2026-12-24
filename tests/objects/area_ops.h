@@ -22,6 +22,7 @@
 #include "game/graphics/model_instance2.h"
 #include "game/graphics/render_singleton.h"
 #include "game/player/flat_link.h"
+#include "game/player/player_host.h"
 #include "game/sead/heap.h"
 #include "game/sead/resource_mgr.h"
 #include "h_ops.h"
@@ -443,10 +444,10 @@ bool op(const std::string& op, const std::vector<std::string>& text, X x, std::s
         case 0: albw::Object70BB18::useArea(lights, int32_t(x(1)), f(2)); break;
         case 1: a->changeLightPlaces(); break;
         case 2: a->changeColors(); break;
-        case 3: a->changePostEffect(); break;
+        case 3: albw::player::gameHost().call271D94(); break;
         case 4: a->changeEffect(); break;
         case 5: lights->tellLink(); break;
-        case 6: h->hide(int32_t(x(1))); break;
+        case 6: albw::player::gameHost().call270784(h, int32_t(x(1))); break;
         case 7: object(x(1)).step(); break;
         }
         answer = line();
@@ -458,14 +459,15 @@ bool op(const std::string& op, const std::vector<std::string>& text, X x, std::s
         const uint32_t color = x(3);
         uint8_t bytes[4];
         std::memcpy(bytes, &color, 4);
-        h->show(sead::SafeString(named ? named->name.cstr() : path.c_str()), x(2) ? bytes : nullptr, int32_t(x(1)));
+        albw::player::StateMachineHost& host = albw::player::gameHost();   // as Link asks for one
+        host.call27033C(PostEffectHolder::sInstance ? host.object70BB80() : h, sead::SafeString(named ? named->name.cstr() : path.c_str()), x(2) ? bytes : nullptr, int32_t(x(1)));
         answer = line();
     } else if (op == "ryplay") {
         AnimatorRequest r;
         r.frames = int32_t(x(1));
         r.keep = uint8_t(x(2));
         const size_t plays = (text.size() - 3) / 6;
-        r.count = x(2) >> 8 ? -1 : int32_t(plays);
+        r.count = x(2) >> 8 & 1 ? -1 : int32_t(plays);
         for (size_t i = 0; i < plays; ++i) {
             AnimatorRequest::Play& p = r.plays[i];
             p.number = int32_t(x(3 + 6 * i));
@@ -476,8 +478,12 @@ bool op(const std::string& op, const std::vector<std::string>& text, X x, std::s
             p.loop = int8_t(x(8 + 6 * i));
         }
         ModelAnimator& n = *filter(x(0))->animator;
-        const uint32_t got = n.play(r);
-        answer = hx(got) + " " + animator(n);
+        std::string got = "-";
+        if (x(2) >> 9)   // as Link's states ask, which hear nothing back
+            albw::player::gameHost().call1696F8(&n, r);
+        else
+            got = hx(n.play(r));
+        answer = got + " " + animator(n);
     } else if (op == "ryseen") {
         answer = line();
     } else {

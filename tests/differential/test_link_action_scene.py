@@ -17,7 +17,7 @@ SRC = sm.SRC + ['tests/differential/test_link_action_scene.py']
 
 PLACE = 'set Player m3D0 f:1.5\nset Player m3D4 f:-0.25\nset Player m3D8 f:3.75\n'
 SPEED = 'set Player m3DC f:0.5\nset Player m3E0 f:0.25\nset Player m3E4 f:-0.5\n'
-WARP = 'block Act Actor\nset Act m3D0 f:7\nset Act m3D4 f:2\nset Act m3D8 f:-4\n'
+WARP = 'block Act Warp\nset Act m3D0 f:7\nset Act m3D4 f:2\nset Act m3D8 f:-4\n'
 
 
 def enter(state, params='', setup=''):
@@ -68,7 +68,7 @@ def carried(c):
         sm.run_case(c, 'state %s' % state, enter(state, '0 0 77'))
     for kind in ('0', '1'):
         sm.run_case(c, 'a bandit, type %s' % kind,
-                    enter('82', '0 0 77', WARP + 'ret actorById @Act\nret actorType0 %s\nret call68C690 12345678\n' % kind))
+                    enter('82', '0 0 77', WARP.replace('Warp', 'Actor') + 'ret actorById @Act\nret actorType0 %s\nret call68C690 12345678\n' % kind))
     sm.run_case(c, 'a walk to a place', enter('8F', '1 2 3 4 3FC00000 BF800000 40400000 87654321'))
     lights = '''block L1 BB18E 3
 block Lp Ptr 3

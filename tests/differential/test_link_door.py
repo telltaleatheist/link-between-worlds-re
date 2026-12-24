@@ -28,8 +28,7 @@ LEADING = (0x5C, 0x5D, 0x5E, 0x63, 0x64, 0x83, 0x85, 0x87, 0x89, 0x8B, 0x22, 0x5
 PLACES_DEAD = [(0x0028F438, 'held'), (0x0028F69C, 'held'), (0x0028F57C, 'held'), (0x0028F59C, 'held')]
 # A step is 0.05 or more, and with it a number less a step is never above that number; the words of 0x0055E658's table
 PARTS_DEAD = [(0x00290054, 'failed'), (0x00290098, 'failed'), (0x0029009C, 'run')] + [(a, 'run') for a in range(0x0055E660, 0x0055E67C, 4)]
-LOOKS = {0xB: 0x556FA4, 0x2A: 0x54D130, 0x31: 0x5538D4, 0x33: 0x557208, 0x35: 0x53EEEC, 0x37: 0x5534AC, 0x3A: 0x5573B8, 0x3F: 0x547020, 0x44: 0x546730,
-         0x4A: 0x55B768, 0x4C: 0x559304, 0x53: 0x5572E0, 0x56: 0x553584, 0x6B: 0x546F18, 0x9C: 0x55B848}
+LOOKS = {0xB: 0x556FA4, 0x3A: 0x5573B8, 0x44: 0x546730, 0x6B: 0x546F18, 0x9C: 0x55B848}
 
 
 def put(**what):
@@ -127,6 +126,11 @@ def parts(case):
     # What the camera looks at, by the kind of state; and what it had before
     case([x for s in list(range(8)) + list(range(0x58, 0x67)) + list(range(0x73, 0x7E)) + list(range(0x7E, 0x9C)) + [0x67, 0xAD, 0xB1] for x in was(s) + ['lz looks'] + (['lz camera'] if s % 4 == 0 else [])] +
          [x for e in (0, 1) for s in (0x58, 0x59) for x in was(s) + [put(e4=e), 'lz looks', 'lz camera', 'lz camera']])
+    # The sword by its state and how long it is in it, his shield by the kind of room, and what else he uses
+    case([x for s in range(0x2A, 0x31) for n in (0, 0x2C, 0x2D, 0x2E, 0x80000000) for x in was(s) + [put(age=n), 'lz looks']] +
+         [x for s in (0x2C, 0x2D, 0x2E, 0x2F) for before in (0x2C, 0x2D, 0x2E, 0x2F) for x in was(s) + [put(age=0x2D, before=before), 'lz looks']] +
+         [x for k in (0, 5, 7, 8, 0x24, 0x25, 0x26, 0x87) for s in (0x31, 0x32) for x in ['lz world %x 1 0' % k] + was(s) + ['lz looks']] +
+         [x for s in list(range(0x33, 0x3A)) + list(range(0x3F, 0x44)) + list(range(0x4A, 0x58)) for x in was(s) + ['lz looks']])
     for s, at in LOOKS.items():
         case(was(s) + ['lz looks'], 'notported@%x' % at)
     # What is under him
@@ -185,7 +189,8 @@ def link_door_places(c):
 @test('link_door_parts', sources=startup_run.SOURCES + ME)
 def link_door_parts(c):
     functions = [(0x00149BD4, 52), (0x001DD48C, 164), (0x0028BFC0, 80), (0x0028FE68, 568), (0x002D12B4, 68), (0x002E2074, 44), (0x003647C4, 152), (0x004C69DC, 44), (0x004E9BEC, 20), (0x0052E454, 288),
-                 (0x00537C98, 36), (0x0053F758, 16), (0x00546CC0, 60), (0x005467C0, 36), (0x0055E648, 124)]
+                 (0x00537C98, 36), (0x0053F758, 16), (0x00546CC0, 60), (0x005467C0, 36), (0x0055E648, 124), (0x0054D130, 64), (0x005538D4, 72), (0x00557208, 36), (0x0053EEEC, 36),
+                 (0x005534AC, 36), (0x00547020, 36), (0x0055B768, 4), (0x00559304, 36), (0x005572E0, 36), (0x00553584, 36)]
     startup_run.run(c, 'link_door_parts', collect(parts), functions=functions, dead=PARTS_DEAD, start=READY)
 
 

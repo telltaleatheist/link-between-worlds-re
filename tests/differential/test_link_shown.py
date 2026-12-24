@@ -102,7 +102,7 @@ def cases():
     for m35 in (0, 1):
         for m18, m1c in ((0, 0), (5, 9), (0xFFFFFFFF, 1), (3, 3)):
             for m10 in (0, 1, 2, 3, 0xFFFFFFFF):
-                fades += [x for v in ('lh fade 0', 'lh fade 1', give(glasses=1), give(glasses=0)) for x in ('lh filter 0 %x %x %x %x a0b0c0d0' % (m35, m18, m1c, m10), v) + (('lh seen',) if v[3] == 'g' else ())]
+                fades += [x for v in ('lh fade 0', 'lh fade 1', 'lh fade 2', give(glasses=1), give(glasses=0)) for x in ('lh filter 0 %x %x %x %x a0b0c0d0' % (m35, m18, m1c, m10), v) + (('lh seen',) if v[3] == 'g' else ())]
     case(fades)
     case([STANDS] + [x for h in ('0 1 1 0', '1 1 1 1', '1 0 0 0', '1 1 0 0', '0 0 1 1', '2 1 1 1') for m in (0, 1)
                      for v in ('lh fade 0', 'lh fade 1', 'lh seen') for x in ['lh filter %x %x 4 8 %x 10203040' % (i, m, m) for i in range(3)] + ['lh holder ' + h, give(glasses=1), v]])

@@ -44,11 +44,12 @@ struct Bare : Kept<T> {
 // asked for by `may`.
 struct MayHost : albw::player::GameHost {
     std::function<bool()> may = [] { return false; };
-    albw::player::Object70B728 game;
-    MayHost() { game.m44 = this; }
-    albw::player::Object70B728* object70B728() override { return &game; }
-    bool isActorType7261E8(void*) override { return true; }
-    int32_t call584A38(albw::player::Object70B728*, void*) override { return may() ? 1 : 0; }
+    albw::Object0070B728 game;
+    Bare<albw::Object0070B728Part44> talk;
+    MayHost() { game.m44 = &talk.get(); }
+    albw::Object0070B728* object70B728() override { return &game; }
+    bool isActorType7261E8(albw::Object0070B728Part44*) override { return true; }
+    int32_t call584A38(albw::Object0070B728*, albw::Object0070B728Part44*) override { return may() ? 1 : 0; }
 };
 
 // The kinds of action that are not ported, made and left without a word.

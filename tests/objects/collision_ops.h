@@ -5,12 +5,16 @@
 #include <string>
 #include <vector>
 
+#include "block_image.h"
 #include "game/sead/heap.h"
 
 namespace objtest {
 
 // Runs `text` when it is collision_read.py's operation; false when it is not.
 bool collisionOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps);
+
+// The places of its colliders in a list named in `img`.
+void collisionNodes(BlockImage& img);
 
 }  // namespace objtest
 

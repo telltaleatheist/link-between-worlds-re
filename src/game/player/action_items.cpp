@@ -5,6 +5,7 @@
 
 #include "crt/arm_arith.h"
 #include "game/common/float_leaves.h"
+#include "game/common/not_ported.h"
 #include "game/engine/vec_math.h"
 #include "game/player/player_parts.h"
 #include "game/player/state_machine.h"
@@ -13,6 +14,13 @@ namespace albw {
 namespace player {
 
 namespace {
+
+// The number of an actor just made. FIX (A): with none made it is read through null (docs/fixes.md).
+uint32_t numberOf(const Actor* made, uint32_t address) {
+    if (!made)
+        originalFaults(address, "no room for what Link sends out: read through null");
+    return made->m2CC;
+}
 
 // An eighth of a turn: 2^28 (0x4D800000) made an integer at run time by 0x00114608.
 constexpr uint32_t kEighth = 0x10000000u;
@@ -52,15 +60,15 @@ uint8_t& machineC7(StateAction& a) { return a.machine->mBC[0xC7 - 0xBC]; }
 
 // The actor numbered `id` (0x0052FBA0), when it is of the Sand Rod's type (its vtable +0x00 with the object at
 // 0x00725B28, made once under the guard 0x00725B24).
-FoundActor* sandActor(StateMachineHost& host, uint32_t id) {
-    FoundActor* actor = host.actorById(id);
-    return actor && host.isActorType725B28(actor) ? actor : nullptr;
+Actor00725B28* sandActor(StateMachineHost& host, uint32_t id) {
+    Actor* actor = host.actorById(id);
+    return actor && host.isActorType725B28(actor) ? static_cast<Actor00725B28*>(actor) : nullptr;
 }
 
 // The same for the Ice Rod's type (the object at 0x007279C4, guarded by 0x007279C0).
-FoundActor* iceActor(StateMachineHost& host, uint32_t id) {
-    FoundActor* actor = host.actorById(id);
-    return actor && host.isActorType7279C4(actor) ? actor : nullptr;
+Actor007279C4* iceActor(StateMachineHost& host, uint32_t id) {
+    Actor* actor = host.actorById(id);
+    return actor && host.isActorType7279C4(actor) ? static_cast<Actor007279C4*>(actor) : nullptr;
 }
 
 // The frames in this state (the machine's +0x44).
@@ -265,14 +273,14 @@ bool throwBoomerang(StateMachineHost& host, Player* player, uint32_t angle) {
             return false;
     } else {
         // 0x37: the word at 0x0069313C
-        ActorListEnds* ends = host.actorListEnds();
+        const Object00706E20* actors = host.actors();
         int32_t count = 0;
-        const void* at = host.call5841A8(0x37, ends->first);
-        if (at != ends->end) {
+        Actor** at = host.call5841A8(0x37, actors->begin);
+        if (at != actors->end) {
             do {
                 ++count;
-                at = host.call5841A8(0x37, static_cast<FoundActor* const*>(at) + 1);   // the next slot (4 bytes on)
-            } while (at != ends->end);
+                at = host.call5841A8(0x37, at + 1);
+            } while (at != actors->end);
             if (count >= 3)
                 return false;
         }
@@ -293,15 +301,14 @@ bool throwBoomerang(StateMachineHost& host, Player* player, uint32_t angle) {
         kind = 0x36;
     else if (player->part40C.m28[3] == 3)
         kind = 0x37;
-    ActorSpawn spawn;
-    clearActorSpawn(spawn);
+    Placement spawn;
     spawn.profile = host.actorProfile(kind);
     spawn.position[0] = at[0];
     spawn.position[1] = at[1];
     spawn.position[2] = at[2];
-    spawn.angle = angle;
+    spawn.angles[1] = angle;
     spawn.m4C = player->m2CC;
-    player->m62C = host.spawnActor(&spawn, 0)->m2CC;
+    player->m62C = numberOf(host.spawnActor(&spawn, 0), 0x001DB758);
     return true;
 }
 
@@ -313,7 +320,7 @@ SandRodAction::SandRodAction(Player* player_, StateMachine* machine_) : StateAct
 // 0x003665D4
 SandRodAction::~SandRodAction() {
     StateMachineHost& host = machine->host;
-    if (FoundActor* sand = sandActor(host, player->m624))
+    if (Actor00725B28* sand = sandActor(host, player->m624))
         host.call147DA0(sand);
     machineC7(*this) = 1;
 }
@@ -326,7 +333,7 @@ void SandRodAction::enter(const StateChange& change) {
         player->m624 = raiseSand(host, player->m3D0, m58, player->m624, player->part40C.m28[7] >= 3 ? 1 : 0);
         playSound(host, "SE_PL_SandRod_SET");
     } else if (change.to == 0x54) {   // SandRodShot
-        if (FoundActor* sand = sandActor(host, player->m624))
+        if (Actor00725B28* sand = sandActor(host, player->m624))
             host.call147DBC(sand);
         lowerGauge(player, 75.0f);   // 0x002D3C14
         machineC7(*this) = 0;
@@ -361,7 +368,7 @@ void SandRodAction::frame(int16_t state, uint32_t) {
             return;
         chase_integer(*angle, int32_t(m58), 0.15f);
         if (framesIn(*this) == 15) {
-            if (FoundActor* sand = sandActor(host, player->m624))
+            if (Actor00725B28* sand = sandActor(host, player->m624))
                 host.call148354(sand);
         }
         if (host.call53EDBC(&model->upper) != 0)
@@ -382,7 +389,7 @@ IceRodAction::IceRodAction(Player* player_, StateMachine* machine_) : StateActio
 // 0x00347F28
 IceRodAction::~IceRodAction() {
     StateMachineHost& host = machine->host;
-    if (FoundActor* ice = iceActor(host, player->m628))
+    if (Actor007279C4* ice = iceActor(host, player->m628))
         host.call510288(ice);
     machineC7(*this) = 1;
 }
@@ -395,7 +402,7 @@ void IceRodAction::enter(const StateChange& change) {
         player->m628 = shootIceRod(host, player->m3D0, m58, player->part40C.m28[9] >= 3);
         playSound(host, "SE_PL_IceRod_SET");
     } else if (change.to == 0x57) {   // IceRodShot
-        if (FoundActor* ice = iceActor(host, player->m628))
+        if (Actor007279C4* ice = iceActor(host, player->m628))
             host.call510388(ice);
         lowerGauge(player, 150.0f);   // 0x002D3BF4
     }
@@ -430,15 +437,14 @@ void IceRodAction::frame(int16_t state, uint32_t) {
 
 // 0x0051131C
 uint32_t shootIceRod(StateMachineHost& host, const float* position, uint32_t angle, bool strong) {
-    ActorSpawn spawn;
-    clearActorSpawn(spawn);
+    Placement spawn;
     spawn.profile = host.actorProfile(0x33);   // the word at 0x0069312C
     spawn.position[0] = position[0];
     spawn.position[1] = position[1];
     spawn.position[2] = position[2];
-    spawn.angle = angle;
-    spawn.m50[0] = -1;
-    spawn.m44 = strong ? 1.0f : 0.0f;
+    spawn.angles[1] = angle;
+    spawn.room = -1;
+    spawn.arg13 = strong ? 1.0f : 0.0f;
     spawn.m4C = 0;
     spawn.m2C0 |= 1;
     float way[3];
@@ -446,13 +452,17 @@ uint32_t shootIceRod(StateMachineHost& host, const float* position, uint32_t ang
     way[1] = 0.0f;
     float out[3];
     host.call51E5F8(out, way, 1.0f, 0.5f);
-    return host.spawnActor(&spawn, 0)->m2CC;
-}
-
-// 0x002DFF7C
-void clearActorSpawn(ActorSpawn& spawn) {
-    spawn = ActorSpawn{};
+    return numberOf(host.spawnActor(&spawn, 0), 0x005113EC);
 }
 
 }  // namespace player
+
+// 0x00147DA0
+int32_t Actor00725B28::drop() {
+    if (m440 != 0)
+        return 0;
+    m2D7 = 1;
+    return 1;
+}
+
 }  // namespace albw

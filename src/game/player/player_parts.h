@@ -142,7 +142,6 @@ public:
     uint32_t m30 = 0;     // +0x30: frames in which it isn't asked
 };
 
-struct FoundActor;
 
 // 0x0035D69C (vtable 0x006E3FAC): a base holding a word of its owner's (+0x2CC).
 class PlayerPartBase {
@@ -154,7 +153,7 @@ public:
     uint32_t m0C;         // +0x0C: the owner's +0x2CC
     uint8_t m10 = 0;      // +0x10: nonzero, his way turns to face it
     uint32_t m14 = 0;     // +0x14
-    FoundActor* m18 = nullptr;   // +0x18: what he looks at; nothing when null or this
+    PlayerPartBase* m18 = nullptr;   // +0x18: what he looks at: another's such part; nothing when null or this
 };
 
 // +0x610 (0x0038F174, vtable 0x006E6DA8, 0x20 bytes): the base, and the Player.

@@ -274,11 +274,9 @@ int32_t StateMachine::changeState() {
     if (to == 1) {
         float rate = (player->m5AC.flat() ? 0.0855f : 0.095f) * m14->m24;
         if (*a->m44 != 0) {
-            FoundActor* actor = host.actorById(*a->m44);
-            if (actor && !host.isRateActor(actor))
-                actor = nullptr;
-            if (actor)
-                rate = host.actorRate(actor) * rate;
+            Actor* actor = host.actorById(*a->m44);
+            if (actor && host.isRateActor(actor))
+                rate = host.actorRate(static_cast<Actor007260D0*>(actor)) * rate;
         }
         anim = floatBits(rate) > 0x3D851EB8 ? 10 : 7;   // 0.065
     }
@@ -377,7 +375,7 @@ bool StateMachine::check53FD30(uint32_t flag) {
         return false;
     bool r = true;
     if (!isRoom7Or25() && !object00709DF8Is8Or26()) {
-        void* busy = host.object70B728()->m44;
+        Object0070B728Part44* busy = host.object70B728()->m44;
         if (!busy || !host.isActorType7261E8(busy)) {
             busy = host.object70B728()->m44;
             if (busy && host.isActorType725EF8(busy))
@@ -388,9 +386,9 @@ bool StateMachine::check53FD30(uint32_t flag) {
     }
     if (flag != 0 && (stateFlags(current, 0x0053FE70) & 0x40000) != 0)
         r = true;
-    if ((mD4 == nullptr || (host.objectD4Half2E(mD4) & 0xFF) != 1) && !r)
+    if ((mD4 == nullptr || (mD4->record.arg1 & 0xFF) != 1) && !r)
         return false;
-    return host.call584A38(host.object70B728(), parts[4]) != 0;
+    return host.call584A38(host.object70B728(), wayIn()) != 0;
 }
 
 // 0x0028FA44
@@ -471,7 +469,7 @@ void StateMachine::update(HitReceiver* hits, uint32_t flag) {
 
     // Dying (state 0x98) when the part at +0x68 is the one [0x0070B728] is busy with.
     if (host.call52E8A0(player) != 0 && current != 0x28 && current != 0x58 && current != 0x5A) {
-        if (host.call584A38(host.object70B728(), parts[2]) != 0)
+        if (host.call584A38(host.object70B728(), static_cast<Object0070B728Part44*>(parts[2])) != 0)
             mBC[0xBD - 0xBC] = 1;
         if (player->m6C1 == 0) {
             bool landed = false;
@@ -479,8 +477,8 @@ void StateMachine::update(HitReceiver* hits, uint32_t flag) {
                 frames - 3 <= 3 && host.call52E8A0(player) != 0 &&
                 (previous == 0x11 || previous == 0x12 || previous == 0x13 || previous == 0x14))
                 landed = true;
-            if (host.call552FC0(m1C) != 0 || player->m5AC.flat() || host.call5591A0(&m54) != 0 || landed) {
-                void* busy = host.object70B728()->m44;
+            if (host.call552FC0(m1C) != 0 || player->m5AC.flat() || host.call5591A0(this) != 0 || landed) {
+                Object0070B728Part44* busy = host.object70B728()->m44;
                 if (busy != nullptr && busy == parts[2] && (stateFlags(current, 0x002929D8) & 0x800) != 0 &&
                     requestState(action(), 0x98) != nullptr)
                     goto change;
@@ -490,7 +488,7 @@ void StateMachine::update(HitReceiver* hits, uint32_t flag) {
 
     if (flag == 0 && check53FD30(1)) {
         int32_t found = 0;
-        if (host.call53B3E8(host.object70C8E0()->m38, &found, player->m3D0) != 0) {
+        if (host.call53B3E8(host.object70C8E0()->stage, &found, player->m3D0) != 0) {
             m114.b[0] = 1;
             for (float& f : m114.f)
                 f = 0.0f;
@@ -506,7 +504,7 @@ void StateMachine::update(HitReceiver* hits, uint32_t flag) {
 
     // A fall (state 0x11, DamageFall).
     if (uint16_t(current) != 0x11 && (m1C->m4B8 != 0 || host.call5530A4(m1C) != 0) && host.call52E8A0(player) == 0) {
-        void* busy = host.object70B728()->m44;
+        Object0070B728Part44* busy = host.object70B728()->m44;
         if (busy == nullptr || busy != parts[5]) {
             const int16_t s = current;
             const bool keep = s == 0x7B || s == 0x7C || s == 0x7D || s == 0xA6 || s == 0xA9 || s == 0x28 ||
@@ -592,10 +590,10 @@ void StateMachine::update(HitReceiver* hits, uint32_t flag) {
         default: break;
         }
         if (info->m3 == 1) {
-            FoundActor* a = host.actorById(hits->m34C);
+            Actor* a = host.actorById(hits->m34C);
             bool other = a == nullptr;
             if (a != nullptr) {
-                if (player->m2CC != a->m50 && ((info->m0 == 3 && info->m1 == 3) || info->m1 == 1))
+                if (player->m2CC != a->record.m4C && ((info->m0 == 3 && info->m1 == 3) || info->m1 == 1))
                     to = 0x18;   // DamageFirePillar
                 if (isRoom7Or25() && info->m1 == 0) {
                     if (info->m0 == 2)
@@ -608,8 +606,8 @@ void StateMachine::update(HitReceiver* hits, uint32_t flag) {
                 to = behind ? 0x20 : 0x1F;
         }
         if (info->m3 == 2) {
-            FoundActor* a = host.actorById(hits->m34C);
-            if (a != nullptr && a->m50 != 0 && info->m0 == 3 && info->m1 == 3) {
+            Actor* a = host.actorById(hits->m34C);
+            if (a != nullptr && a->record.m4C != 0 && info->m0 == 3 && info->m1 == 3) {
                 if (uint16_t(current) == 0x16)
                     goto run;
                 to = 0x16;
@@ -674,7 +672,7 @@ change:
         mBC[0xC5 - 0xBC] = 0;
     void* part = parts[4];
     if (part != nullptr) {
-        void* busy = host.object70B728()->m44;
+        Object0070B728Part44* busy = host.object70B728()->m44;
         if (busy != nullptr && busy == part) {
             const uint8_t s = host.part70Byte7C(part);
             if ((s == 2 || s == 4) && (host.call552FC0(m1C) != 0 || m1C->m4B8 != 0 ||
@@ -686,14 +684,14 @@ change:
         const uint32_t was = m90;
         m90 = was + 1;
         if (was > m95) {
-            Object708998Part18* o = host.object708998()->m18;
-            o->m188 &= ~1u;
+            CameraView* o = host.object708998()->view;
+            o->keep &= ~1;
             host.call1E8A70(o);
             m90 = 0;
         }
     }
-    host.call28FE68(&m98);
-    host.call377308(&m54, m58, m5C, flag);
+    host.call28FE68(this);
+    host.call377308(this, flag);
     clearRequest(action());
     mBC[0xC2 - 0xBC] = mBC[0xC1 - 0xBC];
     mBC[0xC1 - 0xBC] = 0;

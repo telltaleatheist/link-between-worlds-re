@@ -1,0 +1,95 @@
+// The classes of the actors Link can do something with, as far as he asks of them (docs/link.md, "The actors he meets"). None of
+// the kinds built on them is ported. The binary has no type names: each class is named by the object that is its run-time type.
+#ifndef ALBW_GAME_COMMON_MET_ACTORS_H
+#define ALBW_GAME_COMMON_MET_ACTORS_H
+
+#include "game/actor/area_change_clip.h"
+#include "game/common/actors.h"
+
+namespace albw {
+
+class Collider;
+
+// What an actor is given when he does something to it (on the caller's stack; the rest of it is not set).
+struct ActorDeed {
+    uint32_t m00 = 0, m04 = 0;   // +0x00, +0x04
+    int32_t m14 = -1;            // +0x14
+};
+
+// What he can do something with: over a hundred classes of the original, each with its own two answers.
+class Actor00726A64 : public Actor006F64F4 {
+public:
+    virtual uint32_t action(uint32_t* out) = 0;   // +0x4C: the kind of action the button offers (docs/link.md, "The action button")
+    virtual int32_t act(ActorDeed& deed) = 0;     // +0x50: it is done
+};
+
+// The doors.
+class Actor007260C8 : public Actor00726A64 {
+public:
+    uint8_t m494 = 0;   // +0x494: set once it has opened
+};
+
+// The doors that swing.
+class Actor00726954 : public Actor007260C8 {
+public:
+    Collider* m484 = nullptr;   // +0x484: what stands in the way; taken out of the collision as he comes in by it
+    uint8_t m4A8 = 0;           // +0x4A8
+    uint8_t m4A9 = 0;           // +0x4A9: 0, its first flag set locks it; 1, its first flag not set
+    uint8_t m4AA = 0;           // +0x4AA
+};
+
+// What he can carry. Its run-time type has the vtable of Actor006F6314's, and is another object. Fifteen classes of the original
+// are built on it.
+class Actor007260D0 : public Actor00726A64 {
+public:
+    virtual float pace() { return 1.0f; }   // +0x60, 0x0052F8C4 in four of nine: how much of his speed he keeps with it
+    // +0x64, when the room of the one Link holds goes: nothing in fourteen of the classes (0x001E48F4). The fifteenth's
+    // (0x0013DD10) has it go; its class overrides this when it is ported.
+    virtual void roomGone() {}
+    virtual int32_t letGo(uint32_t by, const float v[3]);   // +0x5C, as he lets go of it with the speed `v`; `by` is his number. Whether it went.
+    virtual int32_t slot6C() = 0;   // +0x6C, 0x0052F8D0: 0, and he stands still as the picture goes over to the next field
+
+    uint8_t m4F1 = 0;   // +0x4F1: 0, and Link lets go of the one he holds (0x001DE420)
+};
+
+// The stairs, and the cracks from one world to the other: a clip whose first number (the record's arg1) says which.
+class Actor0072665C : public ActorClip {
+public:
+    using ActorClip::ActorClip;
+};
+
+// What he falls in, in one of Hyrule's rooms (0x005530A4).
+class Actor00725F18 : public Actor006F64F4 {
+public:
+    Collider* m410 = nullptr;   // +0x410
+};
+
+// The holes he goes in or comes out by.
+class Actor0072688C : public Actor006F64F4 {
+public:
+    virtual void goesIn() = 0;   // +0x4C: he goes in by it
+};
+
+// The warps among them.
+class Actor00725FB8 : public Actor0072688C {
+public:
+    uint8_t m478 = 0;   // +0x478: 1, or not, as he goes in
+};
+
+// The floors that take him to another place.
+class Actor00725E88 : public Actor006F64F4 {};
+
+// The sand one use of the Sand Rod raised (link_touch.h's SandPatch).
+class Actor00725B28 : public Actor006F64F4 {
+public:
+    int32_t drop();   // 0x00147DA0 (action_items.cpp): with +0x440 clear it is to go, and 1
+
+    uint8_t m440 = 0;   // +0x440
+};
+
+// The ice of the Ice Rod.
+class Actor007279C4 : public Actor006F64F4 {};
+
+}  // namespace albw
+
+#endif

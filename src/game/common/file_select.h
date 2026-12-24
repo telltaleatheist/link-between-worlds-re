@@ -66,14 +66,6 @@ struct TitleLogo {
     uint8_t m195 = 0;       // +0x195: set, the logo's flat part comes in
 };
 
-// A view of the play camera's (8 bytes, made by 0x002E1BB4).
-struct ViewHandle {
-    bool letGo();   // 0x002E1B70: the camera on its way back from it, in `frames`
-
-    int32_t id = 0;        // +0x00: its number, 0 for none
-    uint16_t frames = 0;   // +0x06; +0x04 is left as it was
-};
-
 // The camera that shows the logo and then tours the room behind (0x98 bytes, made in the scene's constructor): it plays one
 // of the camera animations of a .bch file through a view of the play camera's (docs/file-select.md, "The camera's tours").
 // Its code is in file_select_camera.cpp.

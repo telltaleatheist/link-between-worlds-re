@@ -9,6 +9,8 @@
 #include "game/player/player_model.h"
 
 namespace albw {
+class Actor00725F18;
+
 namespace player {
 
 class HitReceiver;
@@ -18,7 +20,6 @@ class StateAction;
 class StateMachine;
 class StateMachineHost;
 class WaitAction;
-struct FoundActor;
 
 // 0x00552FDC: on a floor, and either `below` is below 0 or, with +0x4CC not 0, his speed is above 0.048.
 bool movingOnFloor(const PlayerPart604& moves, float below);
@@ -62,7 +63,7 @@ bool shieldReady(StateMachineHost& host, Player& player);
 uint8_t previousKind(const StateMachine& machine);
 
 // 0x005299E4: whether he is under the actor and inside its box.
-bool insideActor(StateMachineHost& host, const FoundActor& actor);
+bool insideActor(StateMachineHost& host, const Actor00725F18& actor);
 // 0x005530A4: whether he falls into one of the actors of kind 0, in the place of kind 10 number 0.
 bool fallsIn(StateMachineHost& host, const PlayerPart604& moves);
 

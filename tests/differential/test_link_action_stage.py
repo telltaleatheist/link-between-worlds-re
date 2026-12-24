@@ -39,7 +39,8 @@ set Player m3E8 12345678
 set Player m3DC f:0.25
 set Player m3E0 f:-0.75
 set Player m3E4 f:0.125
-set Act m484 77
+block Cl A410
+set Act m484 @Cl
 '''
 
 # The same with no part at the machine's +0x70 (its allocation failed).
@@ -270,8 +271,8 @@ set Here z f:-1
 block FB60 O70FB60
 set FB60 m1C @Here
 global 70FB60 @FB60
-block St Actor 3
-block S40C A40C 3
+block St Stairs 3
+block S40C A410 3
 block Box AShape 3
 block L Ptr 4
 set Game m3DBC0 @L.0
@@ -629,7 +630,7 @@ set SP40 m84 1
 block SP4C Raw
 set Snd m40 @SP40
 set Snd m4C @SP4C
-block Fi Actor 2
+block Fi Stairs 2
 block FL Ptr 3
 set FL.0 p @Fi.0
 set FL.1 p @Fi.1

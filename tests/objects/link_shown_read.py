@@ -21,7 +21,7 @@ ours. He is made whole first (link_made_read.py's 'lk make'). One op, 'lh' and a
   seen             all hidden as 0x001DC9C8 does, then 0x001DD530
   each [x a b]*    'seen' with each x from a to b
   second v         0x001DC928
-  fade v           0x00270878
+  fade v           0x00270878; v 2: 0x00270954
   slope x y z      0x0055B350
   flags v          every material of his model given the flags v
   mesh i s n       0x004CEA18 on his model (0) or its second (1)
@@ -42,6 +42,7 @@ from link_made_read import SET_KIND
 OPS = ('lh',)
 AT = arm_original.HEAP + 0x3B4000   # past link_made_read.py's
 HOLDER, FILTER, NORMAL, OUT = AT, AT + 0x80, AT + 0x200, AT + 0x240
+FADE_OUT = 0x00270954
 READY, SHOW, SECOND, FADE, SLOPE, MESH, SHADOW, IS_SHOWN, UNDER = (0x001DC9C8, 0x001DD530, 0x001DC928, 0x00270878, 0x0055B350, 0x004CEA18,
                                                                  0x00151148, 0x00521380, 0x0028F968)
 SET_SHOWN, PLACE, STEP, WRITE, MODEL_SHOWN, PAINTING_SHOWN, SLOT_SHOWN = (0x004CF478, 0x004CEAF0, 0x00169A80, 0x00168E9C,
@@ -312,7 +313,7 @@ class LinkShownOps:
             self._run(SECOND, self.him, x(0))
             return self._seen(), [], False
         if verb == 'fade':
-            self._run(FADE, u(HOLDER_PTR), x(0))
+            self._run(*(FADE_OUT, u(HOLDER_PTR)) if x(0) == 2 else (FADE, u(HOLDER_PTR), x(0)))
             return self._seen(), [], False
         if verb == 'slope':
             write(NORMAL + 8, struct.pack('<3I', x(0), x(1), x(2)))

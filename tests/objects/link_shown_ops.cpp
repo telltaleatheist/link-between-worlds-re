@@ -380,7 +380,11 @@ bool linkShownOp(const std::string& text, std::string& answer, std::string& bloc
         p.showSecond(int32_t(x(0)));
         answer = seen();
     } else if (verb == "fade") {
-        PostEffectHolder::sInstance->fadeIn(x(0) != 0);
+        StateMachineHost& host = gameHost();
+        if (x(0) == 2)
+            host.call270954(host.object70BB80());
+        else
+            host.call270878(host.object70BB80(), int32_t(x(0)));
         answer = seen();
     } else if (verb == "slope") {
         const float up[3] = {toFloat(x(0)), toFloat(x(1)), toFloat(x(2))};

@@ -100,9 +100,9 @@ float walkSpeed(StateMachine& machine, int32_t flat) {
     float speed = albw_f32_from_bits(flat ? 0x3DAF1AA0u : 0x3DC28F5Cu) * machine.m14->m24;   // 0.0855, 0.095
     const uint32_t held = *machine.action().m44;
     if (held != 0) {
-        FoundActor* const actor = host.actorById(held);
+        Actor* const actor = host.actorById(held);
         if (actor && host.isRateActor(actor))
-            speed = host.actorRate(actor) * speed;
+            speed = host.actorRate(static_cast<Actor007260D0*>(actor)) * speed;
     }
     return speed;
 }
@@ -289,21 +289,20 @@ bool shieldReady(StateMachineHost& host, Player& player) {
 }
 
 // 0x005299E4
-bool insideActor(StateMachineHost& host, const FoundActor& actor) {
+bool insideActor(StateMachineHost& host, const Actor00725F18& actor) {
     const float* const place = host.object70FB60()->m1C;
     if (!albw_fcmp_lo(place[1], actor.m3D0[1] - 0.5f) || !actor.m410)
         return false;
-    const FoundActorShape* shape = actor.m410->m10;   // 0x00589A74
-    if (!shape)
-        shape = actor.m410->m18;
+    const Shape* const shape = actor.m410->first();   // 0x00589A74
     if (!shape)
         originalFaults(0x00529A4C, "an actor with no box");   // FIX (A): docs/fixes.md
-    const float* const box = shape->m34;
+    const float* const low = shape->boxMin;
+    const float* const high = shape->boxMax;
     static constexpr float kUp02[3] = {0.0f, 0.2f, 0.0f};
     float at[3];
     vec3_add(at, place, kUp02);
-    return albw_fcmp_ls(box[0], at[0]) && albw_fcmp_ls(at[0], box[3]) && albw_fcmp_ls(box[1], at[1]) &&
-           albw_fcmp_ls(at[1], box[4]) && albw_fcmp_ls(box[2], at[2]) && albw_fcmp_ge(box[5], at[2]);
+    return albw_fcmp_ls(low[0], at[0]) && albw_fcmp_ls(at[0], high[0]) && albw_fcmp_ls(low[1], at[1]) &&
+           albw_fcmp_ls(at[1], high[1]) && albw_fcmp_ls(low[2], at[2]) && albw_fcmp_ge(high[2], at[2]);
 }
 
 // 0x005530A4
@@ -316,10 +315,9 @@ bool fallsIn(StateMachineHost& host, const PlayerPart604& moves) {
     if (world->room.kind != 10 || world->room.number != 0 || host.call581D60() != 3)
         return false;
     // Kind 0: the word at 0x00693060.
-    for (const void* entry = host.call5841A8(0, host.actorListEnds()->first); entry != host.actorListEnds()->end;
-         entry = host.call5841A8(0, host.nextEntry(entry))) {
-        FoundActor* const actor = host.actorAt(entry);
-        if (actor && host.isActorType725F18(actor) && insideActor(host, *actor))
+    for (Actor** at = host.call5841A8(0, host.actors()->begin); at != host.actors()->end; at = host.call5841A8(0, at + 1)) {
+        Actor* const actor = *at;
+        if (actor && host.isActorType725F18(actor) && insideActor(host, *static_cast<Actor00725F18*>(actor)))
             return true;
     }
     return false;
@@ -333,7 +331,7 @@ int32_t heldLook(StateAction& action, uint32_t id) {
     if (world->room.kind == 7 || world->room.kind == 0x25)
         return 0;
     StateMachineHost& host = action.machine->host;
-    FoundActor* const actor = host.actorById(id);
+    Actor* const actor = host.actorById(id);
     if (actor && host.call588BE4(actor) == 0x6E)   // the word at 0x00693218
         return 6;
     return 0;

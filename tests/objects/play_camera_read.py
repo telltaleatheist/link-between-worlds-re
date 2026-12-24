@@ -42,6 +42,7 @@ reads 0. Numbers are hex, floats their bits.
   'pvis i placed|follow|base'   the type check of the view there (slot +0x00)
   'pvlook i frames mode l l l t t t f p y d d s n o o o m'   0x00120FBC: a view laid over the others, its number kept as i: the
                            limits, the place, and how it is looked at (the last word its two halves). Its answer and number
+  'pvasked ...'     the same as Link's states ask for it (ours: the game's host), and what it answers left out
   'pvlookon i t t t f ...'   0x001E8268 with the number i: the place and how it is looked at
   'pvaway i frames mode [quiet]'   0x001212EC with the number i: its answer, the number, and what stand-ins were told
   'pvresume [alone]'       0x0034F534 on the view that follows Link; alone: with no play camera to be had meanwhile
@@ -57,7 +58,7 @@ import stage_read
 OPS = ('pvscreen', 'pvrender', 'pvrow', 'pvlink', 'pvtell', 'pvmake', 'pvagain', 'pvdrop', 'pvput', 'pvback', 'pvplace', 'pvkind',
        'pvgo', 'pvreset', 'pvflat', 'pvhold', 'pvlead', 'pveye', 'pvmore', 'pvshow', 'pvaround', 'pvnear', 'pvangle', 'pvstack',
        'pvfull', 'pvwatch', 'pvstep', 'pvplaced', 'pvcurrent', 'pvstand', 'pvpose', 'pvshake', 'pvfader', 'pvsound', 'pvlean', 'pvhear',
-       'pvtan', 'pvis', 'pvlook', 'pvlookon', 'pvaway', 'pvresume', 'pvall', 'pvhandle')
+       'pvtan', 'pvis', 'pvlook', 'pvasked', 'pvlookon', 'pvaway', 'pvresume', 'pvall', 'pvhandle')
 AT = arm_original.HEAP + 0x360000   # apart from the other modules' areas
 VALUES, TASK, SCREEN, SUBJECT, ARGS = AT, AT + 0x800, AT + 0xA00, AT + 0xB00, AT + 0xC00
 SINGLETON, SET, SET_SIZE = AT + 0x1000, AT + 0x4000, 0x80C
@@ -264,7 +265,7 @@ class PlayCameraOps:
         if view and o.u32(view + 0x1C8):
             first = self._object('f')
         if kind in ('pvstep', 'pvplaced', 'pvcurrent', 'pvstand', 'pvpose', 'pvshake', 'pvfader', 'pvsound', 'pvlean', 'pvhear', 'pvtan', 'pvis',
-                    'pvlook', 'pvlookon', 'pvaway', 'pvresume', 'pvall', 'pvhandle'):
+                    'pvlook', 'pvasked', 'pvlookon', 'pvaway', 'pvresume', 'pvall', 'pvhandle'):
             return self._frame_op(kind, w, words, view, shown)
         if kind == 'pvgo':
             o.o.write(SUBJECT, bytes(0x34))
@@ -351,17 +352,17 @@ class PlayCameraOps:
             self.log.clear()
             o.call(STEP, [o.u32(CAMERA)], budget=BUDGET)
             return shown(' '.join(self.log) or '-')
-        if kind in ('pvlook', 'pvlookon'):
-            at = 6 if kind == 'pvlook' else 1
+        if kind in ('pvlook', 'pvasked', 'pvlookon'):
+            at = 1 if kind == 'pvlookon' else 6
             o.o.write(ARGS, struct.pack('<3I', *words[at:at + 3]))
             o.o.write(LOOK, struct.pack('<11I', *words[at + 3:at + 14]))
             handle = HANDLES + 4 * words[0]
-            if kind == 'pvlook':
+            if kind != 'pvlookon':
                 o.o.write(ARGS + 0xC, struct.pack('<3I', *words[3:6]))
                 r = o.call(LOOK_TO, [view, handle, ARGS, LOOK, words[1], words[2], ARGS + 0xC], budget=BUDGET)
             else:
                 r = o.call(LOOK_ON, [view, handle, ARGS, LOOK], budget=BUDGET)
-            return shown('%x,%x' % (r, o.u32(handle)))
+            return shown('%x,%x' % (0 if kind == 'pvasked' else r, o.u32(handle)))
         if kind == 'pvaway':
             handle = HANDLES + 4 * words[0]
             self.log.clear()

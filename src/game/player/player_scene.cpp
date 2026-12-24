@@ -1,7 +1,7 @@
 // What a scene asks of Link and of all he has (action_scene.h; docs/link.md, "What a scene does with him"), decompiled by hand: hidden
 // and shown again, his materials' colors, the thing he holds let go, and the effect of a warp's floor.
 #include "game/actor/actor_shadow.h"
-#include "game/common/actors.h"
+#include "game/common/met_actors.h"
 #include "game/common/not_ported.h"
 #include "game/effect/effect_links.h"
 #include "game/graphics/model_instance.h"

@@ -300,7 +300,7 @@ bool linkModelsOp(const std::string& text, std::string& answer, std::string& blo
         arg.arg.b35 = 0xFF;
         arg.heap = heap;
         arg.m4C = 0;
-        gAround->file = static_cast<BchResource*>(albw::display::RenderMgr::load(albw::display::RenderMgr::sInstance, arg));
+        gAround->file = albw::player::gameHost().call504D48(arg);
         answer = hex(resource3(gAround->file));
         heaps = {heap};
     } else if (verb == "give") {

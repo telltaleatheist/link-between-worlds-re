@@ -50,7 +50,8 @@ def through(case):
         case(HEARD + [x for m in MOTIONS[k::2] for x in was(0) + [give(held=0), go(0x7E, m, m & 1), 'lh look']])
     # From one to another of them; and left with the machine's +0xC8 set
     pairs = [(p, q) for p, q in ((0x90, 0x7E), (0x85, 0x86), (0x89, 0x8C), (0x87, 0x88), (0x90, 0x8F))]
-    case(HEARD + [x for p, q in pairs for x in was(0) + [go(p, *params(p)), go(q, *params(q)), put(c8=p & 1), go(0), 'lh look']])
+    # (two of the colors one of his things keeps as its own are others than it shows: which of them a warp gives back)
+    case(HEARD + ['lz word 0 1 11223344', 'lz word 0 2 55667788'] + [x for p, q in pairs for x in was(0) + [go(p, *params(p)), go(q, *params(q)), put(c8=p & 1), go(0), 'lh look']])
 
 
 def hidden(case):   # hidden and shown again; and one of his things not there

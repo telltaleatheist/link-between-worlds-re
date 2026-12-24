@@ -13,11 +13,15 @@
 #include "game/player/hit_receiver.h"
 #include "game/player/player_parts.h"
 #include "game/player/state_machine.h"
+#include "game/sead/controller_mgr.h"
 
 namespace albw {
 namespace player {
 
 namespace {
+
+// What was pressed this frame on what his buttons are read from.
+uint32_t pressed(const PlayerPart5FC& part) { return static_cast<const sead::ControllerBase*>(part.input)->padTrig; }
 
 // The way and the speed's sideways length as the enter handler writes them: the Player's +0x3DC gets the table's two
 // values for `angle`, each times `length`, with `up` between them.
@@ -108,14 +112,14 @@ void WaitAction::enter(const StateChange& change) {
             length = length * 1.2f;
             up = up * 1.2f;
         }
-        ActorListEnds* ends = host.actorListEnds();
-        if (host.call5841A8(0x11, ends->first) != ends->end) {   // 0x11: the word at 0x006930A4
+        Object00706E20* actors = host.actors();
+        if (host.call5841A8(0x11, actors->begin) != actors->end) {   // 0x11: the word at 0x006930A4
             length = 0.08f;
             up = 0.3f;
         }
         setLeap(*this, m80, length, up);
         m50->m52B = 1;
-        jumpSound(host, host.object711F50());
+        jumpSound(host, &soundThere(host, 0x004EAAA0));
         return;
     }
     case 4:   // HammerJump
@@ -230,7 +234,7 @@ void WaitAction::frame(int16_t state, uint32_t flag) {
         }
         break;
     case 3: {   // KokkoJump
-        if ((host.inputWord(m48->input) & 1) != 0) {
+        if ((pressed(*m48) & 1) != 0) {
             host.call4EB418(host.object711F50(), 0, 1);
             const float none[3] = {0.0f, 0.0f, 0.0f};
             host.call1DC3C4(player, none, 0);
@@ -365,23 +369,23 @@ void WaitAction::frame(int16_t state, uint32_t flag) {
 bool WaitAction::items() {
     StateMachineHost& host = machine->host;
     PlayerPart5F8* const m5F8 = player->m5F8;
-    PlayerItem* const it0 = host.item(player, 0);
-    PlayerItem* const it2 = host.item(player, 2);
-    PlayerItem* const it8 = host.item(player, 8);
-    PlayerItem* const it7 = host.item(player, 7);
-    PlayerItem* const it9 = host.item(player, 9);
-    PlayerItem* const it3 = host.item(player, 3);
-    PlayerItem* const it4 = host.item(player, 4);
-    PlayerItem* const it6 = host.item(player, 6);
-    PlayerItem* const it10 = host.item(player, 10);
-    PlayerItem* const it11 = host.item(player, 11);
-    PlayerItem* const it12 = host.item(player, 12);
-    PlayerItem* const it13 = host.item(player, 13);
-    PlayerItem* const it14 = host.item(player, 14);
-    PlayerItem* const it16 = host.item(player, 16);
-    PlayerItem* const it17 = host.item(player, 17);
-    PlayerItem* const it5 = host.item(player, 5);
-    PlayerItem* bottle[5];
+    ButtonSlot* const it0 = host.item(player, 0);
+    ButtonSlot* const it2 = host.item(player, 2);
+    ButtonSlot* const it8 = host.item(player, 8);
+    ButtonSlot* const it7 = host.item(player, 7);
+    ButtonSlot* const it9 = host.item(player, 9);
+    ButtonSlot* const it3 = host.item(player, 3);
+    ButtonSlot* const it4 = host.item(player, 4);
+    ButtonSlot* const it6 = host.item(player, 6);
+    ButtonSlot* const it10 = host.item(player, 10);
+    ButtonSlot* const it11 = host.item(player, 11);
+    ButtonSlot* const it12 = host.item(player, 12);
+    ButtonSlot* const it13 = host.item(player, 13);
+    ButtonSlot* const it14 = host.item(player, 14);
+    ButtonSlot* const it16 = host.item(player, 16);
+    ButtonSlot* const it17 = host.item(player, 17);
+    ButtonSlot* const it5 = host.item(player, 5);
+    ButtonSlot* bottle[5];
     bool bottleNG[5];
     for (int i = 0; i < 5; ++i) {
         bottle[i] = host.item(player, 0x12 + i);
@@ -396,31 +400,31 @@ bool WaitAction::items() {
         auto full = [this] { return !player->m5AC.flat(); };
         // An item that needs 0x00552FC0 and a check of the Player's +0x5F8: usable, or "no".
         using ItemReady = int32_t (StateMachineHost::*)(PlayerPart5F8*);
-        auto check = [&](PlayerItem* it, ItemReady ready, bool& ng) {
+        auto check = [&](ButtonSlot* it, ItemReady ready, bool& ng) {
             if (it && host.call552FC0(m50) != 0 && full()) {
                 if ((host.*ready)(m5F8) != 0)
-                    it->m7 = 1;
+                    it->m07 = 1;
                 else
                     ng = true;
             }
         };
-        auto checkAlways = [&](PlayerItem* it, ItemReady ready, bool& ng) {
+        auto checkAlways = [&](ButtonSlot* it, ItemReady ready, bool& ng) {
             if (it && full()) {
                 if ((host.*ready)(m5F8) != 0)
-                    it->m7 = 1;
+                    it->m07 = 1;
                 else
                     ng = true;
             }
         };
         if (it0 && full())
-            it0->m7 = 1;
+            it0->m07 = 1;
         check(it2, &StateMachineHost::item2Ready, ng2);
         check(it8, &StateMachineHost::item8Ready, ng8);
         check(it7, &StateMachineHost::item7Ready, ng7);
         check(it9, &StateMachineHost::item9Ready, ng9);
         if (it3 && host.call552FC0(m50) != 0 && full()) {
             if (host.item3Ready(m5F8) != 0 && host.call1DD3A0(player) == 0)
-                it3->m7 = 1;
+                it3->m07 = 1;
             else
                 ng3 = true;
         }
@@ -429,7 +433,7 @@ bool WaitAction::items() {
             if (full())
                 ng5 = true;
             else if (host.item5Ready(m5F8) != 0)
-                it5->m7 = 1;
+                it5->m07 = 1;
             else
                 ng5 = true;
         }
@@ -437,9 +441,9 @@ bool WaitAction::items() {
         checkAlways(it6, &StateMachineHost::item6Ready, ng6);
         checkAlways(it10, &StateMachineHost::item10Ready, ng10);
         if (it12 && full())
-            it12->m7 = 1;
+            it12->m07 = 1;
         if (it13 && full())
-            it13->m7 = 1;
+            it13->m07 = 1;
         for (int i = 0; i < 5; ++i) {
             if (!bottle[i] || !full())
                 continue;
@@ -461,18 +465,18 @@ bool WaitAction::items() {
             if (gated && host.call552FC0(m50) == 0)
                 bottleNG[i] = true;
             else
-                bottle[i]->m7 = 1;
+                bottle[i]->m07 = 1;
         }
         if (it14 && full())
-            it14->m7 = 1;
+            it14->m07 = 1;
         if (it16 && full()) {
             if (host.call52E2B8(player) != 0)
-                it16->m7 = 1;
+                it16->m07 = 1;
             else
                 ng16 = true;
         }
         if (it17 && full())
-            it17->m7 = 1;
+            it17->m07 = 1;
     }
 
     if (interact())
@@ -483,7 +487,7 @@ bool WaitAction::items() {
         no();
         host.call519D38(host.object7142C8());
     };
-    auto usable = [](const PlayerItem* it) { return it && it->m7 != 0; };
+    auto usable = [](const ButtonSlot* it) { return it && it->m07 != 0; };
 
     if (host.dashPressed(m48) != 0 && !player->m5AC.flat() &&   // read through +0x40 (+0x5AC, +4)
         player->part40C.m28[0x20] != 0 && machine->m7C == 0) {
@@ -535,7 +539,7 @@ bool WaitAction::items() {
         } else if (usable(it7)) {
             // The actor at the Player's +0x624, if it is of the type at 0x00725B28 (its vtable +0x00), would ask for
             // 0x55 (SandRodDestroy); the test is of a constant 0 (0x00349D38), so it is never asked for.
-            FoundActor* actor = host.actorById(player->m624);
+            Actor* actor = host.actorById(player->m624);
             if (actor && !host.isActorType725B28(actor))
                 actor = nullptr;
             constexpr bool kSandRodDestroy = false;
@@ -681,7 +685,7 @@ bool WaitAction::items() {
 void WaitAction::requestJump() {
     StateMachineHost& host = machine->host;
     if (player->m620 != 0) {
-        if (FoundActor* actor = host.actorById(player->m620)) {
+        if (Actor* actor = host.actorById(player->m620)) {
             const uint32_t kind = host.call588BE4(actor);
             if (kind == 0x71 || kind == 0x72) {   // the words at 0x00693224 and 0x00693228
                 requestState(*this, 3);
@@ -736,16 +740,16 @@ float steer(StateAction& a, float scale) {
 }
 
 // 0x004EAA98
-void jumpSound(StateMachineHost& host, SoundObject711F50* sound) {
-    if (!sound->m58)
+void jumpSound(StateMachineHost& host, sound::SoundSystem* sound) {
+    if (!sound->player)
         return;
-    if (sound->m58)
-        host.call14E500(sound->m58, sead::SafeString("SE_PL_JUMP_COMMON"), 0);
+    if (sound->player)
+        host.call14E500(sound->player, sead::SafeString("SE_PL_JUMP_COMMON"), 0);
     SoundArgs688F58 args;
     host.call688F58(&args, sead::SafeString("SE_PL_JUMP"));
     host.call4EBC10(sound, &args);
-    if (sound->m58)
-        host.call150A84(sound->m58, &args, 0);
+    if (sound->player)
+        host.call150A84(sound->player, &args, 0);
 }
 
 namespace {
@@ -823,7 +827,7 @@ int32_t check362104(StateMachineHost& host, HitReceiver& r) {
 }
 
 // 0x0054A588
-bool check54A588(StateMachineHost& host, FoundActor* actor) {
+bool check54A588(StateMachineHost& host, Actor00726954* actor) {
     if (actor->m4A9 == 0 && host.call588BF0(actor, 0) != 0)
         return true;
     if (actor->m4A9 != 1)
@@ -837,8 +841,8 @@ bool aboveZero(const PlayerPart5F8* part) {
 }
 
 // 0x004EBA20
-void setSound7C(SoundObject711F50* sound) {
-    sound->m7C = 1;
+void setSound7C(sound::SoundSystem& sound) {
+    sound.m78[4] = 1;
 }
 
 // 0x00348558
@@ -850,8 +854,8 @@ bool WaitAction::interact() {
         HitNode** it = m54->m39C;
         HitNode** const end = it + m54->m394;
         for (; it != end; ++it) {
-            FoundActor* a = host.actorById((*it)->id);
-            if (!a || !host.isActorType726A64(a))
+            Actor00726A64* a = asDeedActor(host, host.actorById((*it)->id));
+            if (!a)
                 continue;
             m.m3C = int32_t((*it)->m8);
             const uint32_t kind = host.actorAction(a, &m.m28);
@@ -910,7 +914,7 @@ bool WaitAction::interact() {
             m.m20 = 9;
     }
 
-    if ((host.inputWord(m48->input) & 1) == 0)
+    if ((pressed(*m48) & 1) == 0)
         return false;
 
     auto play = [&host](const char* name) {
@@ -941,9 +945,7 @@ bool WaitAction::interact() {
         m78 = int32_t(m.m28);
         break;
     case 2: {   // a door
-        FoundActor* a = host.actorById(m.m24);
-        if (a && !host.isActorType726954(a))
-            a = nullptr;
+        Actor00726954* a = asSwingDoor(host, host.actorById(m.m24));
         if (a && check54A588(host, a)) {
             if ((p = ask(0x78)) == nullptr)   // OpenDoorSuccess
                 break;
@@ -1008,7 +1010,7 @@ bool WaitAction::interact() {
     case 0xE:   // Read, Look, Check
         if ((p = ask(m.m20 == 0xC ? 0x92 : m.m20 == 0xD ? 0x93 : 0x94)) == nullptr)
             break;
-        setSound7C(host.object711F50());
+        setSound7C(soundThere(host, 0x004EBA24));
         play("SE_S_DECIDE_DO_BUTTON");
         p->put32(0x00, m.m24);
         return true;
@@ -1020,21 +1022,19 @@ bool WaitAction::interact() {
     case 0x10: {   // Touch
         if ((p = ask(0x95)) == nullptr)
             break;
-        FoundActor* a = host.actorById(m.m24);
+        Actor* a = host.actorById(m.m24);
         if (a && (host.call588BE4(a) == 0x118 || host.call588BE4(a) == 0x119)) {   // the words at 0x006934C0, C4
-            setSound7C(host.object711F50());
+            setSound7C(soundThere(host, 0x004EBA24));
             play("SE_S_TOUCH_TELEPHONE");
         }
         p->put32(0x00, m.m24);
         return true;
     }
     case 0x11: {
-        FoundActor* a = host.actorById(m.m24);
-        if (a && !host.isActorType726A64(a))
-            a = nullptr;
+        Actor00726A64* a = asDeedActor(host, host.actorById(m.m24));
         if (!a)
             break;
-        ActorArg50 arg;
+        ActorDeed arg;
         if (host.actorCall50(a, &arg) != 0)
             break;
         ask(m48->m24 > 0.0f ? 1 : 0);   // Move when the stick is pushed, else Wait; answered or not

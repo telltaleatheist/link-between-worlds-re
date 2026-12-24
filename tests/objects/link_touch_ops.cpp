@@ -63,16 +63,7 @@ const SandTile* tile(uint32_t number) {
 
 // The actors' lists, as the object at 0x00706E20 has them.
 struct TouchHost final : GameHost {
-    ActorListEnds ends;
-    ActorListEnds* actorListEnds() override {
-        ends = {world().actors.begin, world().actors.end};
-        return &ends;
-    }
-    const void* call5841A8(uint32_t kind, const void* from) override {
-        return world().actors.findKind(kind) ? static_cast<const void*>(world().actors.findIf(
-                                                   static_cast<albw::Actor**>(const_cast<void*>(from)), albw::ActorKindIs(kind)))
-                                             : nullptr;
-    }
+    Object00706E20* actors() override { return &world().actors; }
 };
 
 float floatOf(uint32_t v) {

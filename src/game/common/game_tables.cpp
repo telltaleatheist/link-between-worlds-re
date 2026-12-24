@@ -42,6 +42,7 @@ constexpr uint32_t kActorModelCounts = 0x00693CE0;
 constexpr uint32_t kFieldParts = 0x0069E0B8;
 constexpr uint32_t kEntryIds = 0x0069E248;
 constexpr uint32_t kDropRows = 0x00694068;
+constexpr uint32_t kCameraLooks = 0x00708AA0;
 constexpr uint32_t kFileRoomRows = 0x00712978;
 constexpr uint32_t kMapAreaRows = 0x0070C4C8;
 constexpr uint32_t kFileRoomPickRows = 0x006A4A88;
@@ -392,6 +393,23 @@ bool loadGameTables(const uint8_t* code, std::size_t size) {
     };
     pairs(kExpTable, gTables.fastMath.exp_table, 33);
     pairs(kLogTable, gTables.fastMath.log_table, 256);
+    for (uint32_t i = 0; i < 2; ++i) {
+        const uint32_t at = kCameraLooks + 0x2C * (0x23 + i);
+        const auto real = [code, at](uint32_t offset) { return albw_f32_from_bits(word(code, at + offset)); };
+        PlacedLook& look = gTables.stairLooks[i];
+        look.fov = real(0x00);
+        look.pitch = 0x2AAAAAAA;   // 60 degrees
+        look.yaw = word(code, at + 0x08);
+        look.distance = real(0x0C);
+        look.stereo.depth = real(0x10);
+        look.stereo.strength = real(0x14);
+        look.stereo.m08 = int32_t(word(code, at + 0x18));
+        look.offset[0] = real(0x1C);
+        look.offset[1] = real(0x20);
+        look.offset[2] = real(0x24);
+        look.m28 = uint16_t(word(code, at + 0x28));
+        look.m2A = uint16_t(word(code, at + 0x28) >> 16);
+    }
     loadStageRows(code, kStageInRows, gTables.stageInRows, 13);
     loadStageRows(code, kStageOutRows, gTables.stageOutRows, 3);
     loadFileRooms(code);

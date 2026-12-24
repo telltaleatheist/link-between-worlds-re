@@ -321,7 +321,7 @@ block O O70FB60
 block Pos Vec3
 global 70FB60 @O
 set O m1C @Pos
-block Act Actor 3
+block Act Pit 3
 block A410 A410
 block Box AShape
 block Box2 AShape

@@ -42,7 +42,7 @@ int32_t upness(const float n[3]) {
 // The game's answers: no actor of the sand's two types is ported, so where one would be asked about, it stops.
 const SandPatch* gamePatch(uint32_t number) {
     StateMachineHost& host = gameHost();
-    FoundActor* const actor = host.actorById(number);
+    Actor* const actor = host.actorById(number);
     if (actor && host.isActorType725B28(actor))
         notPorted(0x00725B28);
     return nullptr;
@@ -235,8 +235,8 @@ int32_t PlayerPart604::touched(const LineAnswer* told) {
         }
         if (there(him.m614, 0x00342BA4).current == 0x17) {   // DamageBoyoyon
             StateMachineHost& host = gameHost();
-            const ActorListEnds* const ends = host.actorListEnds();
-            if (host.call5841A8(kKind006930A4, ends->first) != ends->end)
+            const Object00706E20* const actors = host.actors();
+            if (host.call5841A8(kKind006930A4, actors->begin) != actors->end)
                 return 0;
         }
         return 1;

@@ -59,6 +59,8 @@ struct PlayerItems {
     void dropKind();
 
     int32_t levelOf(int8_t item) const;   // 0x00537B18
+    // 0x00537C14: what the bottle that is the item `item` (0x12 to 0x16) holds; 14 when he has not got it.
+    uint32_t inBottle(int32_t item) const;
 
     Player* m00 = nullptr;      // +0x00: whose it is
     uint32_t m04[5] = {};       // +0x04
@@ -396,10 +398,6 @@ private:
     int32_t floorApart(const float at[3], uint32_t layers);
 };
 
-// 0x00377308 (link_safe_ground.cpp), at every step of his machine with `flag` 0: while he has no hearts the frames are counted, and from the
-// 150th on he is put back on safe ground.
-void countDown(Player* player, uint32_t& frames, uint32_t flag);
-
 // A thing he has on a button (12 bytes; 0x002D4678): the three at his +0x694.
 struct ButtonSlot {
     // 0x002D4404: his slot number `i`. Of a number that is none of the three, +0x05 is left as it is.
@@ -473,6 +471,10 @@ public:
     // 0x001DCE44: his machine asked to take him into the wall before him, or out of the one he is in; `empty`: the gauge puts him
     // out. Whether it was asked.
     bool askWall(bool empty, int32_t anyway);
+    // 0x0052E83C: he is flat on a wall, with its +0x01 clear, and so may be asked out of it.
+    bool mayLeaveWall() const { return albw_f32_bits(m59C[3]) != 0x3F800000u && m5AC.m00[1] == 0; }
+    // 0x0052E8A0: no hearts left.
+    bool noHearts() const { return m598 == 0; }
     // 0x0052E620: whether there is a wall he may go into; with `anyway` his standing and the room before the wall aren't asked about.
     bool wallAhead(int32_t anyway);
 

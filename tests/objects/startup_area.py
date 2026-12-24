@@ -37,7 +37,7 @@ What calls (compared: everything the calls can write):
   'rycall f a b'       0 0x0016B5B8 for the area a over b frames; 1 to 4 0x0027355C, 0x00271AB8, 0x00271D94, 0x00272C20; 5
                        0x0016B8DC; 6 0x00270784 over a frames; 7 0x003879FC of object a
   'ryshow path n c v'  0x0027033C over n frames, with the color v (c 1) or none; the path @: the very text of filter 5's file
-  'ryplay k n q ..'    0x001696F8 of filter k's animator over n frames, +0x58 q (100: a count of -1); six words for each
+  'ryplay k n q ..'    0x001696F8 of filter k's animator over n frames, +0x58 q (100: a count of -1; 200: as Link's states ask, and what it answers left out); six words for each
                        animation asked for
   'ryseen'             the same line, with nothing called
 """
@@ -283,11 +283,11 @@ class AreaOps:
             return self._line()
         elif kind == 'ryplay':
             n = (len(x) - 3) // 6
-            write(REQUEST, struct.pack('<iII', -1 if x[2] >> 8 else n, 3, REQUEST + 0xC) + struct.pack('<%dI' % len(x[3:]), *x[3:]))
+            write(REQUEST, struct.pack('<iII', -1 if x[2] >> 8 & 1 else n, 3, REQUEST + 0xC) + struct.pack('<%dI' % len(x[3:]), *x[3:]))
             write(REQUEST + 0x54, struct.pack('<IB', x[1], x[2] & 0xFF))
             animator = u(self._filter(x[0]) + 0xC)
             got = call(PLAY_ANIMATIONS, [animator, REQUEST])[0]
-            return '%x %s' % (got, self._animator(animator))
+            return '%s %s' % ('-' if x[2] >> 9 else '%x' % got, self._animator(animator))
         elif kind == 'ryseen':
             return self._line()
         return '-'

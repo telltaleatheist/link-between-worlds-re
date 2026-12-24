@@ -750,6 +750,11 @@ std::string smallest() {
 
 }  // namespace
 
+void collisionNodes(BlockImage& img) {
+    for (const albw::Collider* const c : gColliders)
+        img.name(&c->node, a3(c) + 0x30, sound_image::kNodes);
+}
+
 bool collisionOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
     std::istringstream in(text);
     std::string op, verb;
@@ -897,7 +902,7 @@ bool collisionOp(const std::string& text, std::string& answer, std::string& bloc
     } else if (verb == "first" || verb == "last" || verb == "cell" || verb == "out") {
         albw::Collider& c = *gColliders.at(x(0));
         if (verb == "out")
-            CollisionMgr::remove(c);
+            albw::player::gameHost().call4A8304(CollisionMgr::sInstance, &c);
         else
             (verb == "first" ? CollisionMgr::addToRoomFirst : verb == "last" ? CollisionMgr::addToRoom : CollisionMgr::add)(CollisionMgr::sInstance, c, x(1));
         shapesWhole(img, c);

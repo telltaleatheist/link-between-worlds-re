@@ -21,6 +21,7 @@
 #include "game/layout/material.h"
 #include "game/layout/pane.h"
 #include "game/player/player.h"
+#include "game/player/player_host.h"
 #include "quiet_actor.h"
 #include "stage_ops.h"
 #include "way_in_ops.h"
@@ -58,7 +59,7 @@ struct ToldRoom : Room {
 };
 
 // way_in_over.py's 'ovcrowd': the actors, their classes and their table.
-struct HeldOne final : QuietActor<albw::Actor007260D0> {
+struct HeldOne final : QuietCarried {
     uint32_t place = 0;
     void roomGone() override { wayInSaid("held," + hex(place)); }
 };
@@ -346,7 +347,7 @@ bool wayInOverOp(const std::string& text, std::string& answer, std::string& bloc
         stageMap().stage->kept.at(int32_t(x(0)))->serial = int16_t(uint16_t(x(1)));
     } else if (op == "ovfind") {
         const albw::Actor* const found =
-            albw::Object00706E20::findUnique(albw::Object00706E20::sInstance, int32_t(x(0)), int32_t(x(1)));
+            albw::player::gameHost().actorByNumber(int32_t(x(0)), int32_t(x(1)));
         answer = found ? hex(found->m2CC) : "-";
     } else if (op == "ovworld") {
         if (w.at(0) != "none")

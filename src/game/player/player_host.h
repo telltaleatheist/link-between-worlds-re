@@ -1,6 +1,6 @@
 // What the game gives Link's state machine for what it calls (player.h's gameHost). Joined: its buttons, what makes the machine and
-// its events, what moves his model, the event of a way in, and a line through the world. Every other call stops, at the function's
-// address when that is not ported, and else as one that is there and not joined (docs/link.md, "How he is made in our code").
+// its events, and every question whose function is ported. The rest stop at the function's address (docs/link.md, "How he is made in
+// our code", and "What still stops him").
 #ifndef ALBW_GAME_PLAYER_PLAYER_HOST_H
 #define ALBW_GAME_PLAYER_PLAYER_HOST_H
 
@@ -8,19 +8,35 @@
 
 #include "game/actor/actor_profile.h"
 #include "game/collision/collision_mgr.h"
+#include "game/common/actors.h"
 #include "game/common/angle_leaves.h"
+#include "game/common/fader_set.h"
+#include "game/common/fader_tasks.h"
 #include "game/common/float_leaves.h"
 #include "game/common/game_tables.h"
+#include "game/common/met_actors.h"
 #include "game/common/not_ported.h"
+#include "game/common/object_0070bb18.h"
+#include "game/common/play_camera.h"
+#include "game/common/room_exit.h"
 #include "game/common/stage_lookups.h"
+#include "game/common/stage_object.h"
+#include "game/common/talk_event.h"
 #include "game/common/way_in_event.h"
 #include "game/common/way_math.h"
 #include "game/common/world_objects.h"
 #include "game/effect/effect_links.h"
+#include "game/graphics/asset_singleton.h"
+#include "game/graphics/model_animator.h"
+#include "game/graphics/render_mgr.h"
+#include "game/graphics/render_singleton.h"
+#include "game/player/hit_receiver.h"
+#include "game/player/link_models.h"
 #include "game/player/link_walk.h"
 #include "game/player/effect_slots.h"
 #include "game/player/player.h"
 #include "game/player/player_buttons.h"
+#include "game/player/player_events.h"
 #include "game/player/player_model.h"
 #include "game/player/state_machine.h"
 #include "game/player/state_machine_events.h"
@@ -62,6 +78,8 @@ public:
     int32_t call52E920(Player* player, int32_t state) override { return StateMachine::carries(*player, state); }
     void call28C8EC(LinkModel* model, int32_t version) override { model->face(uint32_t(version)); }
     int32_t call53EDBC(LinkModel::Motion* motion) override { return motion->ended(); }
+    float call53EE30(LinkModel::Motion* motion) override { return motion->frame(); }
+    float call53EDAC(LinkModel::Motion* motion) override { return motion->lastFrame(); }
     int32_t call54000C(StateMachine* machine) override { return machine->shieldInHand(); }
     void call28C76C(LinkModel* model) override { model->show(); }
 
@@ -89,7 +107,7 @@ public:
     int32_t call361910(HitReceiver* hits) override { return tryShield(*this, *hits); }
     int32_t call5530A4(PlayerPart604* moves) override { return fallsIn(*this, *moves); }
     void call688F58(SoundArgs688F58* out, const sead::SafeString& name) override { out->name.copy(name); }
-    void call4EBC10(void*, SoundArgs688F58* args) override {   // his only caller gives the sound system
+    void call4EBC10(sound::SoundSystem*, SoundArgs688F58* args) override {   // his only caller gives the sound system
         sound::namedByGround(there(sound::SoundSystem::sInstance, 0x004EBC1C), args->name);
     }
     int32_t call581D60() override { return Object0070C8E0::roomNumber(Object0070C8E0::sInstance); }
@@ -99,174 +117,197 @@ public:
     int32_t call54CB00(PlayerPart5FC* part, uint32_t* way, uint32_t fallback, Player* player) override {
         return bit1PressedWay(part, way, fallback, player);
     }
-    uint32_t call4A9640(void* world, CollisionQuery& query, uint32_t mask) override { return CollisionMgr::queryRooms(static_cast<CollisionMgr*>(world), query, mask); }
-    FoundActor* actorAt(const void*) override { notJoined(0x00706E20); }
-    const void* nextEntry(const void*) override { notJoined(0x00706E20); }
-    bool isActorType725F18(FoundActor*) override { notJoined(0x00725F18); }
+    // What he asks of the world's actors. FIX (A): what is not there is read through null (docs/fixes.md).
+    Object00706E20* actors() override { return &there(Object00706E20::sInstance, 0x00706E20); }
+    Actor* actorById(uint32_t number) override { return Object00706E20::find(Object00706E20::sInstance, number); }
+    Actor* actorByNumber(int32_t unique, int32_t skip) override { return Object00706E20::findUnique(Object00706E20::sInstance, unique, skip); }
+    Actor** call5841A8(uint32_t kind, Actor** from) override { return actors()->findIf(from, ActorKindIs(kind)); }
+    ActorProfile* actorProfile(uint32_t kind) override { return albw::actorProfile(kind); }
+    Actor* spawnActor(Placement* record, int32_t how) override { return Object00706E20::spawnActor(Object00706E20::sInstance, *record, how); }
+    uint32_t call588BE4(Actor* actor) override { return actor->kind(); }
+    int32_t call588BF0(Actor* actor, int32_t i) override { return actor->flagOn(uint32_t(i)); }
+    void call52138C(const Actor* actor, Room* out) override { exitRoom(out, there(actor, 0x0052138C).record); }
+    bool isActorType725B44(Actor* actor) override { return is<Actor006F64F4>(actor); }
+    bool isActorType726A64(Actor* actor) override { return is<Actor00726A64>(actor); }
+    bool isActorType7260C8(Actor* actor) override { return is<Actor007260C8>(actor); }
+    bool isActorType726954(Actor* actor) override { return is<Actor00726954>(actor); }
+    bool isRateActor(Actor* actor) override { return is<Actor007260D0>(actor); }
+    bool isActorType72665C(Actor* actor) override { return is<Actor0072665C>(actor); }
+    bool isActorType725F18(Actor* actor) override { return is<Actor00725F18>(actor); }
+    bool isActorType725B28(Actor* actor) override { return is<Actor00725B28>(actor); }
+    bool isActorType7279C4(Actor* actor) override { return is<Actor007279C4>(actor); }
+    uint32_t actorAction(Actor00726A64* actor, uint32_t* out) override { return actor->action(out); }
+    int32_t actorCall50(Actor00726A64* actor, ActorDeed* deed) override { return actor->act(*deed); }
+    float actorRate(Actor007260D0* actor) override { return actor->pace(); }
+    int32_t actor6C(Actor007260D0* actor) override { return actor->slot6C(); }
+    void call147DA0(Actor00725B28* sand) override { sand->drop(); }
 
     // What a scene asks (player_scene.cpp).
     void call1DC844(Player* player, int32_t hide) override { player->hideForScene(gameSlotHost(), hide != 0); }
     void call1DE2B0(Player* player, int32_t on) override { player->setLit(on != 0); }
     void call1DE330(Player* player, int32_t word) override { player->plainColor(gameSlotHost(), word); }
+    void call1DC3C4(Player* player, const float* v, int32_t mark) override { player->letGo(v, mark); }
     float call53EE20(LinkModel::Motion* channel) override { return rateOf(*channel); }
-    void call4EB178(SoundObject711F50*) override { sound::SoundSystem::allowSounds(sound::SoundSystem::sInstance); }
-    void call297298(SoundObject711F50*, int32_t how) override { there(sound::SoundSystem::sInstance, 0x00297298).stopMusic(how); }
+    void call19C330(Actor00725E88* floor) override { startGo(*floor); }
+    void actorCall4C(Actor0072688C* hole) override { hole->goesIn(); }
+    bool isActorType72688C(Actor* actor) override { return is<Actor0072688C>(actor); }
+    bool isActorType725FB8(Actor* actor) override { return is<Actor00725FB8>(actor); }
+    bool isActorType725E88(Actor* actor) override { return is<Actor00725E88>(actor); }
     bool call581B9C() override { return hasRails(Object0070C8E0::sInstance); }
     const StageRails& call582250() override { return railsOf(Object0070C8E0::sInstance); }
 
-    int32_t call587F74(void*, const sead::SafeString& name, int32_t) override {   // his only callers give the sound system and no record
-        return sound::SoundSystem::startChecked(sound::SoundSystem::sInstance, name, nullptr);
-    }
-
-    // Not joined.
-    void call19C330(FoundActor*) override { notJoined(0x0019C330); }
-    void actorCall4C(FoundActor*) override { notJoined(0x00706E20); }
-    bool isActorType72688C(FoundActor*) override { notJoined(0x0072688C); }
-    bool isActorType725FB8(FoundActor*) override { notJoined(0x00725FB8); }
-    bool isActorType725E88(FoundActor*) override { notJoined(0x00725E88); }
-    FoundActor*actorById(uint32_t) override { notJoined(0x0052FBA0); }
-    bool isRateActor(FoundActor*) override { notJoined(0x007260D0); }
-    float actorRate(FoundActor*) override { notJoined(0x00706E20); }
-    Object70B728*object70B728() override { notJoined(0x0070B728); }
-    Object70C8E0*object70C8E0() override { notJoined(0x0070C8E0); }
-    Object708998*object708998() override { notJoined(0x00708998); }
-    int32_t call52E8A0(Player*) override { notJoined(0x0052E8A0); }
+    // What he asks of himself.
+    int32_t call52E8A0(Player* player) override { return player->noHearts(); }
     int32_t call52EE58(Player*) override { return Player::inRsPlace(); }
-    int32_t call584A38(Object70B728*, void*) override { notJoined(0x00584A38); }
-    int32_t call552FC0(PlayerPart604*) override { notJoined(0x00552FC0); }
-    int32_t call5591A0(void*) override { notJoined(0x005591A0); }
-    int32_t call53B3E8(void*, int32_t*, float*) override { notJoined(0x0053B3E8); }
-    uint32_t call4D80EC(float*, const float*, uint32_t) override { notPorted(0x004D80EC); }
-    uint32_t call68C690(const float*) override { notJoined(0x0068C690); }
-    int32_t call53F2D4(StateMachine*, const float*, const float*, uint32_t) override { notPorted(0x0053F2D4); }
-    int32_t call52E7D8(Player*, int32_t) override { notPorted(0x0052E7D8); }
     int32_t call1DD48C(Player* player, int32_t quarters, int32_t) override { return player->giveHearts(quarters); }
-    void call1E8A70(Object708998Part18*) override { notPorted(0x001E8A70); }
-    void call28FE68(void*) override { notJoined(0x0028FE68); }
-    void call377308(void*, Player* player, uint32_t& frames, uint32_t flag) override { countDown(player, frames, flag); }
-    bool isActorType7261E8(void*) override { notJoined(0x007261E8); }
-    bool isActorType725EF8(void*) override { notJoined(0x00725EF8); }
-    uint16_t objectD4Half2E(void*) override { notJoined(0x00706E20); }
-    ActorListEnds*actorListEnds() override { notJoined(0x00706E20); }
-    const void*call5841A8(uint32_t, const void*) override { notJoined(0x005841A8); }
-    SoundObject711F50*object711F50() override { notJoined(0x00711F50); }
-    void call4EA104(void*, const sead::SafeString& name, int32_t) override {   // his only callers give the sound system and no record
-        sound::SoundSystem::playAtLink(sound::SoundSystem::sInstance, name, nullptr);
+    int32_t call52E620(Player* player, int32_t anyway) override { return player->wallAhead(anyway); }
+    int32_t call52E83C(Player* player) override { return player->mayLeaveWall(); }
+    int32_t call1DCE44(Player* player, int32_t empty, int32_t anyway) override { return player->askWall(empty != 0, anyway); }
+    ButtonSlot* item(Player* player, int32_t number) override { return player->slotOf(number); }
+    int32_t call537C14(Player* player, int32_t bottle) override { return int32_t(player->part40C.inBottle(bottle)); }
+    uint32_t call54C998(PlayerPart5FC* part, uint32_t fallback) override { return stickWay(part, fallback); }
+    int32_t call552FC0(PlayerPart604* moves) override { return there(moves, 0x00552FC0).stands(); }
+    int32_t call5591A0(StateMachine* machine) override { return machine->heartsGoneLong(); }
+    void call28FE68(StateMachine* machine) override { machine->stepShine(); }
+    void call377308(StateMachine* machine, uint32_t busy) override { machine->countHeartsGone(busy); }
+    void call2919DC(StateMachine* machine) override { machine->endItem(); }
+    void setLookAt(LinkModel* model, bool on, const float* at, float pull, float keep) override { model->lookAt(on, at, pull, keep); }
+    void call1FE4C0(PlayerContacts* contacts) override { there(contacts, 0x001FE4C0).forget(); }
+    void sortHits(HitReceiver* hits) override { hits->sortFound(); }
+    void call341A34(PlayerPart604* moves, float* position, int32_t all, int32_t anywhere) override { moves->keepPlace(position, all != 0, anywhere != 0); }
+    void call1DE378(Player* player, const float* at, uint32_t way) override { player->putAt(at, way); }
+
+    // What he asks of the world.
+    CollisionMgr* object709D28() override { return CollisionMgr::sInstance; }
+    void call4A8F40(CollisionMgr* mgr, CollisionQuery& query, uint32_t mask) override { CollisionMgr::query(mgr, query, mask); }
+    uint32_t call4A9640(CollisionMgr* mgr, CollisionQuery& query, uint32_t mask) override { return CollisionMgr::queryRooms(mgr, query, mask); }
+    int32_t call4A8030(CollisionMgr* mgr, const LineQuery* query, int32_t layers) override {
+        return CollisionMgr::line(mgr, *query, uint32_t(layers));
     }
-    void call4EA118(SoundObject711F50*) override { notPorted(0x004EA118); }
-    void call2DEFCC(SoundObject711F50*) override { notPorted(0x002DEFCC); }
-    int32_t actor6C(FoundActor*) override { notJoined(0x00706E20); }
-    bool isActorType725B44(FoundActor*) override { notJoined(0x00725B48); }
-    void call341A34(PlayerPart604* p604, float* position, int32_t a, int32_t b) override { p604->keepPlace(position, a != 0, b != 0); }
-    Object70FB60*object70FB60() override { notJoined(0x0070FB60); }
-    const CameraRow*cameraRow(uint32_t) override { notJoined(0x00708AA0); }
-    void call120FBC(Object708998Part18*, StageHandle*, const float*, const CameraRow*, uint32_t, uint32_t, const float*) override { notJoined(0x00120FBC); }
-    void call377220(Probe377220*, uint32_t, float, int32_t, int32_t) override { notPorted(0x00377220); }
-    int32_t call5465D0(StateAction*, Probe377220*, uint32_t*, float, float) override { notPorted(0x005465D0); }
-    float call53EDAC(LinkModel::Motion*) override { notPorted(0x0053EDAC); }
-    void call28D700(LinkModel::Motion*, float, float) override { notPorted(0x0028D700); }
-    void call29218C(StateMachine*, int32_t, uint32_t, int32_t, int32_t) override { notPorted(0x0029218C); }
-    uint32_t call54C998(PlayerPart5FC*, uint32_t) override { notJoined(0x0054C998); }
-    uint32_t inputWord(void*) override { notJoined(0x007124F0); }
-    PlayerItem*item(Player*, int32_t) override { notJoined(0x001DDAF0); }
-    int32_t call1DD3A0(Player*) override { notPorted(0x001DD3A0); }
-    int32_t call52E2B8(Player*) override { notPorted(0x0052E2B8); }
-    int32_t call537C14(Player*, int32_t) override { notJoined(0x00537C14); }
-    Object7142C8*object7142C8() override { notJoined(0x007142C8); }
-    void call519D38(void*) override { notPorted(0x00519D38); }
-    void call4E9BEC(void*, const sead::SafeString&, int32_t) override { notJoined(0x004E9BEC); }
-    void call2DF0B0(void*, const sead::SafeString&, int32_t) override { notJoined(0x002DF0B0); }
-    void call4EB418(void*, int32_t, int32_t) override { notPorted(0x004EB418); }
-    void call4EB5E8(void*) override { notPorted(0x004EB5E8); }
-    void call14E500(void*, const sead::SafeString&, int32_t) override { notPorted(0x0014E500); }
-    void call150A84(void*, SoundArgs688F58*, int32_t) override { notJoined(0x00150A84); }
-    int32_t call53F958(StateMachine*) override { notPorted(0x0053F958); }
-    void call2919DC(StateMachine*) override { notJoined(0x002919DC); }
-    uint32_t call588BE4(FoundActor*) override { notJoined(0x00588BE4); }
-    bool isActorType725B28(FoundActor*) override { notJoined(0x00725B28); }
-    void call1DC3C4(Player* player, const float* v, int32_t mark) override { player->letGo(v, mark); }
-    float call53EE30(LinkModel::Motion*) override { notPorted(0x0053EE30); }
-    Object70BB18*object70BB18() override { notJoined(0x0070BB18); }
-    void*object709D28() override { return CollisionMgr::sInstance; }
-    void call4A8F40(void* world, CollisionQuery& query, uint32_t mask) override { CollisionMgr::query(static_cast<CollisionMgr*>(world), query, mask); }
-    void sortHits(HitReceiver*) override { notJoined(0x0048C258); }
-    int32_t call4A8030(void* mgr, const LineQuery* query, int32_t layers) override {
-        return CollisionMgr::line(static_cast<CollisionMgr*>(mgr), *query, uint32_t(layers));
-    }
-    bool isActorType726A64(FoundActor*) override { notJoined(0x00726A64); }
-    bool isActorType726954(FoundActor*) override { notJoined(0x00726954); }
-    bool isActorType7260C8(FoundActor*) override { notJoined(0x007260C8); }
-    uint32_t actorAction(FoundActor*, uint32_t*) override { notJoined(0x00706E20); }
-    int32_t actorCall50(FoundActor*, ActorArg50*) override { notJoined(0x00706E20); }
-    int32_t call52E620(Player*, int32_t) override { notJoined(0x0052E620); }
-    int32_t call52E83C(Player*) override { notJoined(0x0052E83C); }
-    int32_t call588BF0(FoundActor*, int32_t) override { notJoined(0x00588BF0); }
-    int32_t call1DCE44(Player*, int32_t, int32_t) override { notJoined(0x001DCE44); }
-    void call4EAF8C(void*, const sead::SafeString&, int32_t) override { notPorted(0x004EAF8C); }
-    void call2D56A8(StateAction*, float) override { notPorted(0x002D56A8); }
-    void call18B874(float*, const float*, uint32_t, int32_t, uint32_t) override { notPorted(0x0018B874); }
-    void call4E2880(EffectSlot*, uint32_t, int32_t, int32_t, int32_t, float) override { notPorted(0x004E2880); }
-    bool isActorType7279C4(FoundActor*) override { notJoined(0x007279C4); }
-    void call147DA0(FoundActor*) override { notJoined(0x00147DA0); }
-    void call147DBC(FoundActor*) override { notPorted(0x00147DBC); }
-    void call148354(FoundActor*) override { notPorted(0x00148354); }
-    void call510288(FoundActor*) override { notPorted(0x00510288); }
-    void call510388(FoundActor*) override { notPorted(0x00510388); }
-    uint32_t call148724(int32_t, float*, uint32_t, uint32_t, int32_t) override { notPorted(0x00148724); }
-    void*actorProfile(uint32_t) override { notJoined(0x0019B04C); }
-    FoundActor*spawnActor(ActorSpawn*, int32_t) override { notJoined(0x004C4AF4); }
-    void call51E5F8(float*, const float*, float, float) override { notJoined(0x0051E5F8); }
-    bool mapFlag(uint32_t, uint32_t) override { notJoined(0x005822A0); }
-    void setLookAt(LinkModel*, bool, const float*, float, float) override { notJoined(0x0028C920); }
-    int32_t refindActor(FoundActor*) override { notPorted(0x00556068); }
-    void actorPlace20(FoundActor*, float*) override { notJoined(0x00706E20); }
+    void call4A8304(CollisionMgr*, Collider* collider) override { CollisionMgr::remove(there(collider, 0x004A8304)); }
+    Object0070C8E0* object70C8E0() override { return &there(Object0070C8E0::sInstance, 0x0070C8E0); }
+    int32_t call53B3E8(StageObject* stage, int32_t* out, const float* place) override { return there(stage, 0x0053B3E8).findRoom(*out, place); }
+    bool mapFlag(uint32_t id, uint32_t bank) override { return object70C8E0()->flagOf(id, bank); }
+    Object0070FB60* object70FB60() override { return &there(Object0070FB60::sInstance, 0x0070FB60); }
+    Object007142C8* object7142C8() override { return &there(Object007142C8::sInstance, 0x007142C8); }
+    Object70BB18* object70BB18() override { return &there(Object70BB18::sInstance, 0x0070BB18); }
+    void call3879AC(Object006E62DC* light, const float* place) override { light->putFrom(place); }
+    uint32_t call68C690(const float* way) override { return way_angle(way); }
     void chaseByRate(float* value, float target, float rate, float minStep, float maxStep) override {
         approach(*value, target, rate, minStep, maxStep);   // 0x0068C794
     }
-    void playSwordPutIn(SoundObject711F50*) override { notPorted(0x004EBA34); }
+
+    // The events, and the save's flags.
+    Object0070B728* object70B728() override { return &there(Object0070B728::sInstance, 0x0070B728); }
+    int32_t call584A38(Object0070B728* events, Object0070B728Part44* event) override { return events->isFree(event); }
+    void call4CDB2C(Object0070B728* events, Object0070B728Part44* event) override { events->withdraw(event); }
+    bool isActorType7261E8(Object0070B728Part44* event) override { return dynamic_cast<TalkEvent*>(event) != nullptr; }
+    bool isActorType725EF8(Object0070B728Part44* event) override { return dynamic_cast<ItemGotEvent*>(event) != nullptr; }
+    int32_t call584B94(Object0070B728* events, uint32_t id) override { return events->flag(id); }
+    void call4CDF40(Object0070B728* events, uint32_t id, uint32_t on) override { events->setFlag(id, on != 0); }
+
+    // The camera, and what the picture goes over by.
+    PlayCamera* object708998() override { return &there(PlayCamera::sInstance, 0x00708998); }
+    PlacedLook cameraRow(uint32_t row) override { return gameTables().stairLooks[row - 0x23]; }
+    void call120FBC(CameraView* view, ViewHandle* handle, const float* place, const PlacedLook* look, uint32_t frames, uint32_t mode,
+                    const float* limits) override {
+        view->lookTo(handle->id, place, *look, int32_t(frames), int32_t(mode), limits);
+    }
+    void call2E1B70(ViewHandle* handle) override { handle->letGo(); }
+    FaderSet* object712450() override { return FaderSet::sInstance; }
+    int32_t call520A8C(FaderSet* set) override { return FaderSet::covered(set); }
+    int32_t call520B48(FaderSet* set) override { return FaderSet::busy(set); }
+    void entryCall10(sead::TaskBase* fader, uint32_t pause) override { fader->pauseCalc(pause != 0); }
+    int8_t* byte7128A8() override { return &CaptureFader::sSlitSide; }
+
+    // How the picture is drawn.
+    display::RenderSingleton* object70B960() override { return &there(display::RenderSingleton::sInstance, 0x0070B960); }
+    void call51E5F8(float* out, const float* way, float share, float upright) override { object70B960()->leanTurn(out, way, share, upright); }
+    display::PostEffectHolder* object70BB80() override { return &there(display::PostEffectHolder::sInstance, 0x0070BB80); }
+    void call27033C(display::PostEffectHolder* holder, const sead::SafeString& path, const uint8_t* color, int32_t frames) override {
+        holder->show(path, color, frames);
+    }
+    void call270784(display::PostEffectHolder* holder, int32_t frames) override { holder->hide(frames); }
+    void call270878(display::PostEffectHolder* holder, int32_t atOnce) override { holder->fadeIn(atOnce != 0); }
+    void call270954(display::PostEffectHolder* holder) override { holder->fadeOut(); }
+    void call1696F8(display::ModelAnimator* animator, const display::AnimatorRequest& request) override { animator->play(request); }
+    void call271D94() override { there(display::AssetSingleton::sInstance, 0x00271D94).changePostEffect(); }
+    display::BchResource* call504D48(const display::RenderMgr::LoadArg& arg) override {
+        return static_cast<display::BchResource*>(display::RenderMgr::load(display::RenderMgr::sInstance, arg));
+    }
+
+    // The sounds and the music.
+    sound::SoundSystem* object711F50() override { return sound::SoundSystem::sInstance; }
+    int32_t call587F74(sound::SoundSystem* system, const sead::SafeString& name, int32_t) override {
+        return sound::SoundSystem::startChecked(system, name, nullptr);
+    }
+    void call4E9BEC(sound::SoundSystem* system, const sead::SafeString& name, int32_t) override {
+        sound::SoundSystem::startOnPlayer(system, name, nullptr);
+    }
+    void call4EA104(sound::SoundSystem* system, const sead::SafeString& name, int32_t) override {
+        sound::SoundSystem::playAtLink(system, name, nullptr);
+    }
+    void call4EB178(sound::SoundSystem* system) override { sound::SoundSystem::allowSounds(system); }
+    void call297298(sound::SoundSystem* system, int32_t how) override { there(system, 0x00297298).stopMusic(how); }
+    void call150A84(Actor006F64F4* actor, SoundArgs688F58* sound, int32_t) override { there(actor, 0x00150A84).playSound(sead::SafeString(sound->name.cstr()), nullptr); }
+    void call150A84Name(Actor006F64F4* actor, const sead::SafeString& name, int32_t) override { there(actor, 0x00150A84).playSound(name, nullptr); }
+    void call2DF0B0(sound::SoundSystem* system, const sead::SafeString& name, int32_t frames) override {
+        sound::SoundSystem::stopPoolNamed(system, name, frames);
+    }
+    void call587B50(sound::SoundSystem* system, const sead::SafeString& name, int32_t) override {
+        sound::SoundSystem::holdNamed(system, name, nullptr);
+    }
+    int32_t call540304(sound::SoundSystem* system) override { return sound::SoundSystem::musicUnheld(system); }
+    int32_t call58843C(sound::SoundSystem* system, const Room* room) override { return there(system, 0x0058843C).darkFieldRoom(*room); }
+    void call4EC4FC(sound::SoundSystem* system, int32_t frames, int32_t flag) override { there(system, 0x004EC4FC).playRoomMusic(frames, flag); }
+    void call4102BC(int32_t a, int32_t b) override { sound::soundLibrary().writeGlobalVariable(a, b); }
+
+    // Not ported.
+    uint32_t call4D80EC(float*, const float*, uint32_t) override { notPorted(0x004D80EC); }
+    int32_t call53F2D4(StateMachine*, const float*, const float*, uint32_t) override { notPorted(0x0053F2D4); }
+    int32_t call52E7D8(Player*, int32_t) override { notPorted(0x0052E7D8); }
+    void call1E8A70(CameraView*) override { notPorted(0x001E8A70); }
+    void call4EA118(sound::SoundSystem*) override { notPorted(0x004EA118); }
+    void call2DEFCC(sound::SoundSystem*) override { notPorted(0x002DEFCC); }
+    void call377220(Probe377220*, uint32_t, float, int32_t, int32_t) override { notPorted(0x00377220); }
+    int32_t call5465D0(StateAction*, Probe377220*, uint32_t*, float, float) override { notPorted(0x005465D0); }
+    void call28D700(LinkModel::Motion*, float, float) override { notPorted(0x0028D700); }
+    void call29218C(StateMachine*, int32_t, uint32_t, int32_t, int32_t) override { notPorted(0x0029218C); }
+    int32_t call1DD3A0(Player*) override { notPorted(0x001DD3A0); }
+    int32_t call52E2B8(Player*) override { notPorted(0x0052E2B8); }
+    void call519D38(void*) override { notPorted(0x00519D38); }
+    void call4EB418(sound::SoundSystem*, int32_t, int32_t) override { notPorted(0x004EB418); }
+    void call4EB5E8(sound::SoundSystem*) override { notPorted(0x004EB5E8); }
+    void call14E500(Actor*, const sead::SafeString&, int32_t) override { notPorted(0x0014E500); }
+    int32_t call53F958(StateMachine*) override { notPorted(0x0053F958); }
+    void call4EAF8C(sound::SoundSystem*, const sead::SafeString&, int32_t) override { notPorted(0x004EAF8C); }
+    void call2D56A8(StateAction*, float) override { notPorted(0x002D56A8); }
+    void call18B874(float*, const float*, uint32_t, int32_t, uint32_t) override { notPorted(0x0018B874); }
+    void call4E2880(EffectSlot*, uint32_t, int32_t, int32_t, int32_t, float) override { notPorted(0x004E2880); }
+    void call147DBC(Actor00725B28*) override { notPorted(0x00147DBC); }
+    void call148354(Actor00725B28*) override { notPorted(0x00148354); }
+    void call510288(Actor007279C4*) override { notPorted(0x00510288); }
+    void call510388(Actor007279C4*) override { notPorted(0x00510388); }
+    uint32_t call148724(int32_t, float*, uint32_t, uint32_t, int32_t) override { notPorted(0x00148724); }
+    int32_t refindActor(PlayerPartBase*) override { notPorted(0x00556068); }
+    void actorPlace20(PlayerPartBase*, float*) override { notPorted(0x00556068); }   // only once that has said yes
+    void playSwordPutIn(sound::SoundSystem*) override { notPorted(0x004EBA34); }
     void call1E6778(PlayerRail*, Player*, uint8_t, int8_t, int32_t, float) override { notPorted(0x001E6778); }
     int32_t call1E5FC4(PlayerRail*, float*, uint32_t*, int32_t, int32_t, float) override { notPorted(0x001E5FC4); }
-    void call4CDB2C(Object70B728*, void*) override { notJoined(0x004CDB2C); }
-    void call3879AC(void*, const float*) override { notJoined(0x003879AC); }
-    void call1DE378(Player* player, const float* at, uint32_t way) override { player->putAt(at, way); }
-    void call52138C(FoundActor*, StageQuery*) override { notJoined(0x0052138C); }
-    FoundActor*actorByNumber(int32_t, int32_t) override { notJoined(0x0052FBDC); }
-    bool isActorType72665C(FoundActor*) override { notJoined(0x0072665C); }
-    Object712450*object712450() override { notJoined(0x00712450); }
-    int32_t call520A8C(Object712450*) override { notJoined(0x00520A8C); }
-    int32_t call520B48(Object712450*) override { notJoined(0x00520B48); }
-    void entryCall10(Object712450Entry*, uint32_t) override { notJoined(0x00712450); }
-    int32_t call5416A0(void*) override { notPorted(0x005416A0); }
+    int32_t call5416A0(Actor*) override { notPorted(0x005416A0); }
     int32_t call2FDB08(void*, int32_t) override { notPorted(0x002FDB08); }
     void call2D3110(void*, int32_t) override { notPorted(0x002D3110); }
-    void call2E1B70(StageHandle*) override { notJoined(0x002E1B70); }
-    void call1E4090(FoundActor*, int32_t) override { notPorted(0x001E4090); }
-    void call3249B4(FoundActor*) override { notPorted(0x003249B4); }
-    void call4A8304(void*, uint32_t) override { notJoined(0x004A8304); }
-    void call150A84Name(void*, const sead::SafeString&, int32_t) override { notJoined(0x00150A84); }
-    void call1FE4C0(PlayerContacts*) override { notJoined(0x001FE4C0); }
-    PointTriples*call2C1658(display::ModelInstance2*) override { notPorted(0x002C1658); }
-    Object70BB80*object70BB80() override { notJoined(0x0070BB80); }
-    void call27033C(Object70BB80*, const sead::SafeString&, int32_t, int32_t) override { notJoined(0x0027033C); }
-    void call270784(Object70BB80*, int32_t) override { notJoined(0x00270784); }
-    void call270878(Object70BB80*, int32_t) override { notJoined(0x00270878); }
-    void call270954(Object70BB80*) override { notJoined(0x00270954); }
-    void call2706E0(Object70BB80*, int32_t) override { notPorted(0x002706E0); }
-    void call1696F8(Object70BB80Part1CC*, const BlendList*) override { notJoined(0x001696F8); }
-    void call271D94() override { notJoined(0x00271D94); }
-    Object70B960*object70B960() override { notJoined(0x0070B960); }
-    uint8_t*byte7128A8() override { notJoined(0x007128A8); }
-    void call4102BC(int32_t a, int32_t b) override { sound::soundLibrary().writeGlobalVariable(a, b); }
-    int32_t call584B94(Object70B728*, uint32_t) override { notJoined(0x00584B94); }
-    void call4CDF40(Object70B728*, uint32_t, uint32_t) override { notJoined(0x004CDF40); }
-    SlitAnims*call504D48(const display::RenderMgr::LoadArg&) override { notJoined(0x00504D48); }
-    void call568068(const SlitAnimData*, SlitAnimSample*, int32_t, float) override { notPorted(0x00568068); }
-    int32_t call540304(SoundObject711F50*) override { notJoined(0x00540304); }
-    int32_t call58843C(SoundObject711F50*, const Room*) override { notJoined(0x0058843C); }
-    void call4EC4FC(SoundObject711F50*, int32_t, int32_t) override { notJoined(0x004EC4FC); }
-    void call587B50(void*, const sead::SafeString&, int32_t) override { notJoined(0x00587B50); }
-    void call296098(void*) override { notPorted(0x00296098); }
-    void call2964B8(void*, uint32_t) override { notPorted(0x002964B8); }
+    void call1E4090(Actor00726954*, int32_t) override { notPorted(0x001E4090); }
+    void call3249B4(Actor00726954*) override { notPorted(0x003249B4); }
+    PointTriples* call2C1658(display::ModelInstance2*) override { notPorted(0x002C1658); }
+    void call2706E0(display::PostEffectHolder*, int32_t) override { notPorted(0x002706E0); }
+    void call568068(const display::BchAnimation&, SlitAnimSample*, int32_t, float) override { notPorted(0x00568068); }
+    void call296098(sound::MusicMachine2*) override { notPorted(0x00296098); }
+    void call2964B8(sound::MusicMachine2*, uint32_t) override { notPorted(0x002964B8); }
+
+private:
+    template <class T>
+    static bool is(Actor* actor) { return dynamic_cast<T*>(actor) != nullptr; }
 };
 
 }  // namespace player

@@ -26,6 +26,7 @@
 #include "game/graphics/render_cameras.h"
 #include "game/graphics/render_singleton.h"
 #include "game/graphics/viewport.h"
+#include "game/player/player_host.h"
 #include "game/sead/framework.h"
 #include "game/sead/heap.h"
 #include "game/sead/method_tree.h"
@@ -660,7 +661,7 @@ bool op(const std::string& op, const std::vector<std::string>& words, X x, sead:
         const uint32_t slot = x(0), a = words.size() > 1 ? x(1) : 0;
         answer = "-";
         switch (slot) {
-        case 0x10: gFader->pauseCalc(a != 0); break;
+        case 0x10: albw::player::gameHost().entryCall10(gFader, a); break;
         case 0x14: gFader->pauseDraw(a != 0); break;
         case 0x30: gFader->enter(); break;
         case 0x3C: gFader->attachCalc(); break;

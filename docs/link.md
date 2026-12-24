@@ -446,9 +446,8 @@ Story L5 of the survey below: what his state machine and kind 0's frame ask outs
   from `0x00546F18`.
 
 What his body, head and shield touch is asked of the world (`0x004A9640`, docs/collision.md, "Who is hit"); his
-listeners `0x00361B04`, `0x00361BEC` and `0x00362198` stop when something does. What else stops, each at its own address: the start of a footstep's sound (`0x004EA868`), and the walk of the
-actors' table of `0x005530A4`, which is not joined. The jump's sound (`0x004EAA98`) still stops at the sound object of
-kind 0's stand-in, which the joining story (ALBW-457) has.
+listeners `0x00361B04`, `0x00361BEC` and `0x00362198` stop when something does. The start of a footstep's sound
+(`0x004EA868`) stops too. "What still stops him" has the whole list, in the order he meets it.
 
 **Tests.** `test_link_walk.py` runs each function alone against the original, and kind 0's frame cases and the machine's
 hit cases with them run on both sides instead of answered; `test_link_steps.py` the footsteps; `link_door` kind 0's
@@ -627,9 +626,9 @@ and the mask 0x2000; with more than one found it sorts them (0x0048C258, the com
 order: the actor by its number (0x0052FBA0), of the type at 0x00726A64; its kind is what its vtable +0x4C answers.
 The first whose kind 0x00553720 allows is taken, unless the kind is 1, 4, 5, 0xC or 0x14 (0xB only in room 0x10)
 and 0x004A8030 finds something (mask 0x38) on the line from half a unit above Link to half a unit ahead of that
-point, along the way he faces (0x004D80A4 with y zeroed). In the game's own host that line is the world's (`CollisionMgr::line`,
-docs/collision.md), and the actors in front of him are the world's too (0x004A8F40, docs/collision.md, "Who is hit"). The button stops at
-the first one found (his listener 0x00361FA4), and with more at the sorting, the actor by its number and its kind, none of them joined.
+point, along the way he faces (0x004D80A4 with y zeroed). In the game's own host the question and the line are the world's
+(docs/collision.md; "Who is hit" has the actors in front of him), and the sorting is `HitReceiver::sortFound`. With nothing before him
+that is all; at the first one found it stops at what he is told of it (his listener 0x00361FA4), which is not ported.
 
 **0x00553720**, may Link do kind k: 0 never; 8 as 0x0052E620 answers, 9 as 0x0052E83C answers; the rest by the word
 at 0x00710E10 + 12k + 8 (28 rows; only kind 7's, 0x18, and kind 9's, 1, are nonzero), three checks in turn: the
@@ -1237,8 +1236,7 @@ Left as stops:
 | 0x0038F194 | 64 | WarpFloorOut's cover is all in (0x006E6DEC's slot +0x0C): he is put at the place kept, and WarpFloorIn asked for |
 | 0x001E4A5C | - | the slot +0x5C of what he holds, in two of the fifteen classes built on 0x007260D0; the others have eight more, and none is ported |
 
-In play, more stop in `player_host.h`, whose machine is not joined to the sound system's object (the states and motions with a sound) nor to the actors: whether one is of the types 0x0072688C, 0x00725FB8 and 0x00725E88, the hole's slot +0x4C, and the
-floor's "Go", whose own code (`startGo`) is ported.
+In play his machine asks the game for all of it (`player_host.h`). What only the actors answer has nothing ported behind it: the hole's slot +0x4C, and the slot +0x5C above.
 
 **How it was compared.** `link_scene_motions`, `_warps`, `_carried`, `_rail` and `_left` run the constructor, destructor and enter handler as the original's
 own code: every call in order and every field. `link_scene_through_0` to `_5` go through the states and motions on a whole Link from the player's files:
@@ -1545,9 +1543,23 @@ slots, model and shapes, the camera, the title, the places' data) reads this cla
 **What is answered from outside.** `gPlayerParts` has a frame of his machine (`stepMachine`, as he is taken out and in his own frame) and what his own frame calls that isn't ported ("His frame, as ported"). In the game the machine's
 are the real `StateMachine::update` and `updateCE`, and the others stop at their address; the tests answer them.
 
-**His machine and his slots call through two hosts** (`player_host.*`). `gameSlotHost` is the ports themselves. `gameHost` has what makes the
-machine and its seven events, what its buttons ask, how his model is moved, the event of a way in, and a line through the world; every other call of the machine's stops: at the address where the function isn't ported, and with "not joined" where it is
-(docs/native-objects.md, "Stops and their exit codes"). Joining them is what lets him move.
+**His machine and his slots call through two hosts** (`player_host.*`). `gameSlotHost` is the ports themselves. `gameHost` answers what his state machine
+and its actions ask with every function that is ported (148 questions); the 40 functions left stop at their address ("What still stops him"). What isn't there
+(an actor, the sound system, a singleton) stops at the address it would be read at (`there`, FIX (A)), but where the original looks for null itself.
+
+- **Three small functions are ported with it**: the count of steps without hearts (`0x00377308`; not counted while an event has him; from 150 on he is put back, "Back to safe ground"), and a
+  motion's frame and its last one (`0x0053EE30`, `0x0053EDAC`). So are ten kinds' own ways of saying what the camera looks at (`StateMachine::lookedAt`): each gives his place and a
+  number, 4, 5, 8 or 0, the sword's by its state and how long he is in it (`0x0054D130`), the shield's by the kind of room (`0x005538D4`). The five that read an action
+  that isn't ported stop.
+- **What an actor is** is asked of its class. Of the twelve classes he asks about none has a ported actor but Link's own and the clips; the made-up ones of the tests
+  say yes and no where the original's do. What only such an actor answers (its slots +0x4C, +0x50, +0x60 and +0x6C) is called on it, and there is nothing to compare that with
+  until the first is ported.
+
+**Tests**: `link_asks_*` (`tests/differential/test_link_asks.py`, `tests/objects/link_asks_read.py`). Link stands in his own house, on its own floor and between its walls, and
+his whole frame runs with everything the game gives him, on both sides: `link_asks_walks` (standing, walking, turning, stopping, along and against walls, a fall), `link_asks_states` (each state of the ported
+kinds, asked for) and `link_asks_items` (each item and button), every byte of him and of his parts compared, and where he stops. Over half of the 148 questions are asked there. The others are asked by themselves, with what their callers give them:
+in `link_asks_each`, and where another test has the scene for it, in that one through `gameHost` (the filters over the picture, `startup_area` and `link_shown`; the camera, `play_camera_look`; the room's music, `startup_room_music`;
+the covers, `startup_h_slots`; his models' file, `link_models`; an actor by its number, `room_fill`; lines and what stands in the way, `collision_line_world` and `collision_lists`).
 
 **His frame** (`0x001DE420`, slot +0x1C) is ported ("Link's own frame"). **His other calls stop**: being told to go (`0x001DB544`), the events he is told of (`0x001DD334`) and `0x001DC804`.
 
@@ -1789,7 +1801,7 @@ without a name and none in two. What a recorded function runs on into counts as 
 - What each number of the player's data at +0x40C stands for, and which save field fills it.
 - What the seven events do beyond their names. Which place stage 0x2A of Hyrule's field is.
 - A door that asks for anything but StageIn or DemoNoMainGame, in play: every one is compared with the original in the tests, none was seen in a run. Which places kind 4's 0x11, kind 2's 0xA and the two of `0x0052EE58` are.
-- What sets the machine's +0xB0, +0x164 and +0x168. In our own program the door still stops as StageIn begins: what that asks of the world is not joined yet.
+- What sets the machine's +0xB0, +0x164 and +0x168. In our own program he is put at the door and StageIn runs; what stops him from there on is in "What still stops him".
 - Whether a real console ever fails one of the allocations the constructor is careful about.
 
 ### The functions
@@ -2176,8 +2188,8 @@ Then his step taken along in a made-up room, with the balls in it and its line d
 each ball at the walls and floors of the player's files, what his listener makes of them, the lines round him that look for an edge, and the places kept. He stands, walks into a wall and stops, goes along it into a corner, up and down a slope, off an edge, falls onto the floor.
 
 His frame, `link_walks_house`, `link_walks_field`, `link_walks_pool`, and each with `_drawn` (`tests/differential/test_link_walks.py`): in his house, before it, and in the water dungeon's first room, a frame at a time as the world runs an actor's (`0x0014DDEC`, and `0x001DE420` when it says so), with the stick held.
-Every byte of him and of his parts is compared after each frame. Answered there are his machine's frame, which makes him go where the stick says; what is shown of him; and the search for a wall to go into, which finds none.
-With his machine's own (`0x002927A0`, `0x002904F8`) the frame stops at `0x0070B728`: what the machine asks of the events isn't joined to it (`player_host.h`).
+Every byte of him and of his parts is compared after each frame. His machine's frame is his own, with all it asks of the game and what is shown of him. Answered are only what isn't ported and he goes on after (a footstep's sound), and the
+search for a wall to go into, which finds none. A walk ends where he does what isn't ported: he lands from a fall (`0x004EB5E8`), leaps from a ledge before his house (`0x00377220`), goes into deep water (`0x002DD468`, the states of swimming) or is hurt by a fall (`0x00365C84`).
 
 **His last place has to be kept up** (+0x368): the feet's ball starts there, and a way cut into steps ends at the first that touches, the floor too. When it is left where it was, he gets a step or two away from it and is put back (seen in both). In play every actor's step does it before the actor's own (`src/game/actor/actor.cpp`, where the actor may move).
 
@@ -2213,7 +2225,7 @@ are told, and every byte of him and of his parts. The lines and balls are answer
 
 ### Back to safe ground
 
-`src/game/player/link_safe_ground.cpp`: `Player::backToSafeGround` (`0x001DC4C8`), given the way he is then to face. Who asks: his machine's count while he has no hearts, at the 150th step (`0x00377308`, `countDown`), and two
+`src/game/player/link_safe_ground.cpp`: `Player::backToSafeGround` (`0x001DC4C8`), given the way he is then to face. Who asks: his machine's count while he has no hearts, at the 150th step (`0x00377308`, `StateMachine::countHeartsGone`), and two
 places of the states of taking a hit (`0x00364DDC`, `0x00364F28`, not ported). The room he is in is noted first.
 
 1. **The sand.** Every actor of the kind 0x19 that is a piece of the Sand Rod's sand is asked whether it has the place a tenth over the newest kept one (`0x005373A0`). If one has, a line is let down from 6 over that place to it,
@@ -2309,6 +2321,54 @@ In the order: standing, walking, walls, the rest. L3 and L4 can be written befor
 
 That is 80,372 bytes, 83,972 with L6. It supposes that no wall is looked for while flag 0xFA is off. To look and stop where one is taken, add L7, C10, C12 and `0x004AAF44`: 17,584.
 Not in it: the effects and sounds of K7 and K15 (his dust and steps; both were asked for while he walked), the camera, other actors in the house, and going out by the door (L9, W19).
+
+### What still stops him
+
+What of the running program is not ported, in the order he meets it from the door of his house on. Measured on the original (ALBW-457), and gone through again when his balls, his kept places, who is hit and the way back were ported: Link on the floor of his house, its own collision round him, each thing done to
+him by the stick and the buttons, and every call of a function that isn't ported noted. Sizes in bytes.
+
+| | when | what | bytes | for what |
+|---|---|---|---|---|
+| 1 | he is made | `0x0010F958` | 24 | his effect "onInitialize", by name (K7). It is asked again at each change of state (`0x0010DC1C`), with the sounds by name, `0x0010F9AC` (412, from `0x0028DA64`) |
+| 2 | a few steps on | `0x00111008`, `0x00110DF0` | 108, 248 | the dust of his feet, "Run", started by name (`0x004A1B9C`) |
+| 3 | walking | `0x004EA868` | 380 | a footstep's sound |
+| | turning, stopping, slow steps, standing for long; along a wall, against it, in a corner | nothing more | | |
+| 4 | something before him that can be used (a pot) | `0x00361FA4` | 352 | at every step: his receiver's note of it. Then the thing's own slot +0x4C, `0x0052F888` for a pot's class, and +0x50, `0x001E4694`, once he does it |
+| 5 | the action button | kind 16, Grab | 3,444 | with nothing before him too: `0x002DCA80` (96), `0x002DBC50` (2,092), `0x002DC598` (1,256); then `0x004D80EC` (340), the way to what he takes |
+| 6 | the sword | kind 2 | 7,656 | `0x0032079C` (544), `0x0031E54C` (816), `0x0031F000` (6,044), `0x003209BC` (252); `0x002D56A8` (336), his steps with something in hand |
+| 7 | he falls off | kind 1, DamageFall | 8,200 | `0x00363A0C` (3,512), `0x00364A34` (4,688) |
+| 8 | he lands | `0x004EB5E8` | 112 | the landing's sound; a fall of three units is enough |
+| 9 | he walks off a ledge he can leap from (before his house) | `0x00377220`, `0x005465D0` | 104, 188 | where the leap may take him |
+| 10 | he goes into deep water | kind 8 | 2,508 | `0x002DD468` (44), `0x002DD494` (28), `0x002DCAE4` (344), `0x002DCC3C` (2,092): the states of swimming |
+
+**His items**, each on the first button:
+
+| item | stops at |
+|---|---|
+| 1, 5, 0xF, 0x17 | nothing more |
+| 3, the boomerang | `0x001DD3A0` (176) |
+| 4, the bow | `0x002D56A8`, then `0x004E2880` (216), the arrow |
+| 6, the hammer; 0xA, the Tornado Rod; 0xB, the hookshot | their kinds, 6, 7 and 11 |
+| 7, the Sand Rod | `0x00148724` (404), the sand |
+| 8, the Fire Rod | `0x002D56A8`, `0x0018B874` (304), then the making of the fire's actor (`0x004C4A70`: its kind isn't ported) |
+| 9, the Ice Rod | the same for the ice's |
+| 0x10 | `0x0052E2B8` (116) |
+| 2, 0xC to 0xE, 0x11 to 0x16 | kind 23: `0x0038B670` (2,244), `0x0038C3F8` (6,808) |
+
+**The states of the ported kinds**, asked for with nothing told: 2 and 3 stop at `0x00377220` (104), 5 to 8 at `0x004EB5E8`, 0x59 at `0x0028D700` (164), 0x5F at `0x002DEFCC` (12), 0x63 and 0x64 (stairs) at `0x004D80EC`.
+The kinds that aren't ported are 1, 2, 6, 7, 8, 9, 11, 15, 16, 17, 19, 22, 23 and 24 ("The 25 kinds" has their sizes). Of kind 20 the frame, `0x002D8484` (7,968), stops.
+
+**All that `gameHost` still stops at**, with its size:
+
+| what of | functions |
+|---|---|
+| the world, and where he goes | `0x004D80EC` 340, `0x0053F2D4` 300, `0x00377220` 104, `0x005465D0` 188, `0x001E6778` 244, `0x001E5FC4` 1,312, `0x002C1658` 200 |
+| himself | `0x0052E7D8` 100 (what a hit takes), `0x0028D700` 164, `0x0029218C` 496, `0x001DD3A0` 176, `0x0052E2B8` 116, `0x0053F958` 52, `0x002D56A8` 336, `0x00556068` 148 |
+| sounds and music | `0x004EA118` 8, `0x002DEFCC` 12, `0x004EB418` 140, `0x004EB5E8` 112, `0x0014E500` 252, `0x004EAF8C` 492, `0x004EBA34` 100, `0x00296098` 28, `0x002964B8` 484 |
+| his items' things | `0x0018B874` 304, `0x004E2880` 216, `0x00147DBC` 1,416, `0x00148354` 8, `0x00510288` 256, `0x00510388` 844, `0x00148724` 404 |
+| the camera, doors, stairs and the painting | `0x001E8A70` 8, `0x00519D38` 20, `0x005416A0` 740, `0x002FDB08` 56, `0x002D3110` 132, `0x001E4090` 76, `0x003249B4` 44, `0x002706E0` 164, `0x00568068` 56 |
+
+Past it: what the query tells his receiver, `0x00361FA4` 352, `0x00361B04`, `0x00361BEC` and `0x00362198`.
 
 ### What stands elsewhere
 

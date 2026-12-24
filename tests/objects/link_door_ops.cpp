@@ -53,23 +53,21 @@ void ask(const std::string& what) { gAsked += (gAsked.empty() ? "" : " ") + what
 
 // What a kind of state that is ported asks as it begins and as it ends, of what the test has not got: nothing is there.
 struct DoorHost final : GameHost {
-    Object70B728 events;
+    albw::Object0070B728 events;
     Bare<albw::Object70BB18> noLights;
     albw::Object70BB18* lights = &noLights.clear();
-    Object70C8E0 stage;
-    ActorListEnds nobody;
-    Object70B728* object70B728() override { return &events; }
+    albw::Object0070C8E0 stage;
+    albw::Object00706E20 nobody;
+    albw::Object0070B728* object70B728() override { return &events; }
     albw::Object70BB18* object70BB18() override { return lights; }
-    Object70C8E0* object70C8E0() override { return &stage; }
-    ActorListEnds* actorListEnds() override { return &nobody; }
-    const void* call5841A8(uint32_t, const void* from) override { return from; }
+    albw::Object0070C8E0* object70C8E0() override { return &stage; }
+    albw::Object00706E20* actors() override { return &nobody; }
+    albw::Actor** call5841A8(uint32_t, albw::Actor** from) override { return from; }
     bool call581B9C() override { return albw::Object0070C8E0::sInstance && GameHost::call581B9C(); }
-    FoundActor* actorById(uint32_t) override { return nullptr; }
-    // The sound system: his states only give it on, and gameHost's calls take the one there is.
-    SoundObject711F50* object711F50() override { return reinterpret_cast<SoundObject711F50*>(albw::sound::SoundSystem::sInstance); }
-    void call4CDB2C(Object70B728*, void*) override {}
-    void call2E1B70(StageHandle* handle) override {
-        if (handle->m0)
+    albw::Actor* actorById(uint32_t) override { return nullptr; }
+    void call4CDB2C(albw::Object0070B728*, albw::Object0070B728Part44*) override {}
+    void call2E1B70(albw::ViewHandle* handle) override {
+        if (handle->id)
             std::abort();
     }
     void call2919DC(StateMachine* machine) override { machine->m84 = 0; }
@@ -153,7 +151,7 @@ void set(const std::string& name, uint32_t v) {
             *at = uint8_t(v);
             return;
         }
-    const std::pair<const char*, uint32_t*> numbers[] = {{"m168", &m.m168}, {"flags", &p.m604->ground.m04}, {"a4", &m.mA4}, {"a8", &m.mA8}};
+    const std::pair<const char*, uint32_t*> numbers[] = {{"m168", &m.m168}, {"age", &m.frames}, {"flags", &p.m604->ground.m04}, {"a4", &m.mA4}, {"a8", &m.mA8}};
     for (const auto& [n, at] : numbers)
         if (name == n) {
             *at = v;
@@ -166,7 +164,8 @@ void set(const std::string& name, uint32_t v) {
             *at = toFloat(v);
             return;
         }
-    if (name == "d4") m.mD4 = v ? &p : nullptr;
+    if (name == "before") m.previous = int16_t(v);
+    else if (name == "d4") m.mD4 = v ? &p : nullptr;
     else if (name == "m89") std::get<StageAction>(*m.slot).m89 = uint8_t(v);
     else if (name == "e4") std::get<StageAction>(*m.slot).mE4 = uint8_t(v);
     else if (name == "d6") std::get<StandInAction<1>>(*m.slot).mD6 = uint8_t(v);
@@ -202,7 +201,7 @@ void gone(const std::string& what, uint32_t k) {
 }
 
 // What he holds, for a scene that has him let go of it: what it was given.
-struct Held final : QuietActor<albw::Actor007260D0> {
+struct Held final : QuietCarried {
     int32_t letGo(uint32_t by_, const float v[3]) override {
         by = by_;
         speed = words(v, 3);
@@ -351,7 +350,9 @@ bool linkDoorOp(const std::string& text, std::string& answer, std::string& block
         gPlay.clear();
         gBattle.clear();
         gMarks.clear();
-        host().stage = {};
+        for (float& at : host().stage.m10)
+            at = 0.0f;
+        host().stage.m28 = 0;
         if (albw::Object70BB18::sInstance)
             host().lights = albw::Object70BB18::sInstance;
         albw::StreetPassMgr::sPlay = nullptr;

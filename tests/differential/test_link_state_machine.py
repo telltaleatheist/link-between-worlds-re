@@ -54,9 +54,13 @@ def kinds():
 
 H.add_type('Model2', 0x104, {'m3C': (0x3C, 'p'), 'm4C': (0x4C, 'p'), 'm6C': (0x6C, 'p'), 'm50': (0x50, 'h'), 'm52': (0x52, 'h'), 'm5C': (0x5C, 'p'),
                              'mC8': (0xC8, 'b'), 'mFC': (0xFC, 'f'), 'm100': (0x100, 'f')})
-H.add_type('Actor', 0x4AC, {'m2E': (0x2E, 'h'), 'm30': (0x30, 'h'), 'm32': (0x32, 'h'), 'm40C': (0x40C, 'p'), 'm410': (0x410, 'p'), 'm50': (0x50, 'u'), 'm2CC': (0x2CC, 'u'), 'm3D0': (0x3D0, 'f'), 'm3D4': (0x3D4, 'f'),
-                            'm3D8': (0x3D8, 'f'), 'm3E8': (0x3E8, 'u'), 'm478': (0x478, 'b'), 'm494': (0x494, 'b'),
-                            'm4A9': (0x4A9, 'b'), 'm484': (0x484, 'u'), 'm4A8': (0x4A8, 'b'), 'm4AA': (0x4AA, 'b')})   # its vtable at +0, written by c_block
+# An actor, with a swinging door's own fields; the stairs, what he falls in and the warps have others there. Its vtable at +0 is c_block's.
+ACTOR = {'m2E': (0x2E, 'h'), 'm30': (0x30, 'h'), 'm32': (0x32, 'h'), 'm50': (0x50, 'u'), 'm2CC': (0x2CC, 'u'), 'm3D0': (0x3D0, 'f'),
+         'm3D4': (0x3D4, 'f'), 'm3D8': (0x3D8, 'f'), 'm3E8': (0x3E8, 'u')}
+H.add_type('Actor', 0x4AC, dict(ACTOR, m484=(0x484, 'p'), m494=(0x494, 'b'), m4A8=(0x4A8, 'b'), m4A9=(0x4A9, 'b'), m4AA=(0x4AA, 'b')))
+H.add_type('Stairs', 0x4AC, dict(ACTOR, m40C=(0x40C, 'p')))
+H.add_type('Pit', 0x4AC, dict(ACTOR, m410=(0x410, 'p')))
+H.add_type('Warp', 0x4AC, dict(ACTOR, m478=(0x478, 'b')))
 H.add_type('P610', 0x1C, {'m10': (0x10, 'b'), 'm18': (0x18, 'p')})
 H.add_type('Rail', 0x2C, {'m20': (0x20, 'u'), 'm28': (0x28, 'p')})
 H.add_type('RailPt', 0x24, {'m18': (0x18, 'f'), 'm1C': (0x1C, 'f'), 'm20': (0x20, 'f')})
@@ -64,7 +68,6 @@ H.add_type('SRails', 0xC, {'count': (0, 'u'), 'list': (8, 'p')})
 H.add_type('SRail', 0x2C, {'count': (0x20, 'u'), 'list': (0x28, 'p')})
 H.add_type('SRailPt', 0xB4, dict(('m%X' % o, (o, 'f')) for o in range(0x18, 0x3C, 4)))
 H.add_type('Entrance', 0x28, {})
-H.add_type('A40C', 0x1C, {'m18': (0x18, 'p')})
 H.add_type('AShape', 0x4C, dict(('m%X' % (0x34 + 4 * i), (0x34 + 4 * i, 'f')) for i in range(6)))
 H.add_type('O70FB60', 0x20, {'m1C': (0x1C, 'p')})
 H.add_type('A410', 0x1C, {'m10': (0x10, 'p'), 'm18': (0x18, 'p')})
@@ -463,7 +466,7 @@ STUBS.update({
     0x001FE4C0: H.Stub('call1FE4C0', 'p'),
     0x001E45E0: H.Stub('call1E45E0', 'p', fill=_remade_fill),
     0x002C1658: H.Stub('call2C1658', 'p'),
-    0x0027033C: H.Stub('call27033C', 'psii'),
+    0x0027033C: H.Stub('call27033C', 'pspi'),
     0x00270784: H.Stub('call270784', 'pi'),
     0x00270878: H.Stub('call270878', 'pi'),
     0x00270954: H.Stub('call270954', 'p'),
@@ -494,7 +497,7 @@ STUBS.update({
     0x002E1B70: H.Stub('call2E1B70', 'p'),
     0x001E4090: H.Stub('call1E4090', 'pi'),
     0x003249B4: H.Stub('call3249B4', 'p'),
-    0x004A8304: H.Stub('call4A8304', 'pi'),
+    0x004A8304: H.Stub('call4A8304', 'pp'),
     0x0010DB90: H.Stub('heapOf', '', silent=True),            # the current heap, for the action buffer
     0x0010CF28: H.Stub('actionBuffer', '', silent=True),      # the 0x1CC-byte buffer: the block Buf
     0x001663BC: H.Stub('cameraEvent', _camera_args, default='r0'),
@@ -722,7 +725,7 @@ class MachineWorld(parts.PartsWorld):
 
     def c_block(self, name, t, n='1'):
         super().c_block(name, t, n)
-        if t == 'Actor':   # its vtable: +0x00 and +0x08 type checks, +0x20 its place, +0x4C and +0x50 the action button's, +0x60 the rate, +0x6C
+        if t in ('Actor', 'Stairs', 'Pit', 'Warp'):   # its vtable: +0x00 and +0x08 type checks, +0x20 its place, +0x4C and +0x50 the action button's, +0x60 the rate, +0x6C
             vt = self.o.alloc(0x70, 8)
             self.o.write(vt, struct.pack('<III', self.is_rate, 0, self.is_type) + bytes(0x14) +
                          struct.pack('<I', self.place_fn) + bytes(0x28) +

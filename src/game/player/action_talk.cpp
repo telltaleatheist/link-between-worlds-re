@@ -95,7 +95,7 @@ void TalkAction::playAnim(int32_t anim) {
 void TalkAction::lookAtTarget() {
     StateMachineHost& host = machine->host;
     PlayerPart610* p = player->m610;
-    const auto looked = [p](FoundActor* t) { return t && static_cast<void*>(t) != static_cast<void*>(p); };
+    const auto looked = [p](PlayerPartBase* t) { return t && t != p; };
     if (!looked(p->m18) || host.refindActor(p->m18) == 0) {
         if (player->m6BF == 0)
             host.setLookAt(model, false, kZero, 0.1f, 0.5f);
@@ -104,7 +104,7 @@ void TalkAction::lookAtTarget() {
     // FIX (A): the place stays zero when the second check fails; the original reads its stack's leftovers then
     // (docs/fixes.md).
     float at[3] = {};
-    FoundActor* t = p->m18;
+    PlayerPartBase* t = p->m18;
     if (looked(t) && host.refindActor(t) != 0)
         host.actorPlace20(t, at);
     float d[3];
@@ -190,9 +190,7 @@ void TalkAction::enter(const StateChange& change) {
             const uint8_t was = sword;
             sword = 0;
             m8B = was ^ 1;
-            FoundActor* actor = host.actorById(m74);
-            if (actor && !host.isActorType726A64(actor))
-                actor = nullptr;
+            Actor00726A64* actor = asDeedActor(host, host.actorById(m74));
             if (actor)
                 m58 = (host.call4D80EC(position, actor->m3D0, *angle) + kEighth) & 0xE0000000u;
         }
@@ -278,11 +276,9 @@ void TalkAction::talkFrame(int16_t state) {
         return;
     if (machine->frames != 10)
         return;
-    FoundActor* actor = host.actorById(m74);
-    if (actor && !host.isActorType726A64(actor))
-        actor = nullptr;
+    Actor00726A64* actor = asDeedActor(host, host.actorById(m74));
     if (actor) {
-        ActorArg50 arg;
+        ActorDeed arg;
         if (host.actorCall50(actor, &arg) != 0) {
             *m44 = 0;
             return;

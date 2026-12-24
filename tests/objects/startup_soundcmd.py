@@ -87,6 +87,7 @@ of startup_run.py, after main has made the sound system:
   'slinkk s'       Link's object (made by 'slink') given a +0x10 whose +0x40C's +0x28 is s ('slinkk ffffffff': none)
   'sroomm f [z]'   the room's music (0x0053900C) chosen with the flag f into a new FixedSafeString<64> (none when z
                    is 1); its answer and the name, then the words and the calls
+  'sfield n m'     0x004EC4FC: the music of the room of 'sscene' over n frames, with the flag m
   'sdark'          the dark field's rule (0x0058843C) for the room of 'sscene'; its answer
   'sm2h a'         the second machine's function at a called alone on it: its states' handlers (0x00295ABC,
                    0x00296434), its calls (0x002960B4, 0x0029699C, 0x002968E0, 0x00296844) or busy (0x00540988, its
@@ -233,7 +234,7 @@ AUDIO_PTR = 0x007165A0   # the audio manager
 
 OPS = ('saudion', 'ssysn', 'senter', 'sactors', 'scmd', 'smove', 'sm3', 'sm3h', 'sm3s', 'sring', 'sringl', 'sinfo', 'sid', 'slab', 'ssnd', 'sscene', 'seng',
        'ssys', 'sm2p', 'snode', 'sm2q', 'sm2i', 'sm2x', 'sm3n', 'sm3w', 'sm3c', 'sm3e', 'sbit', 'sdemo', 'ssave',
-       'srace', 'slink', 'sstream', 'sm3st', 'sm2w', 'smap', 'sflag', 'spool', 'slinkk', 'sroomm', 'sdark', 'sm2h',
+       'srace', 'slink', 'sstream', 'sm3st', 'sm2w', 'smap', 'sflag', 'spool', 'slinkk', 'sroomm', 'sdark', 'sfield', 'sm2h',
        'sm2s', 'slinkd', 'sm2st', 'sworld', 'sactor', 'ssavev', 'slinkh', 'slinkc', 'scred', 'spos', 'sm1w', 'sp24',
        'ssysw', 'sm3x', 'sm3l', 'sm1x', 'slink14', 'smap1', 'smapb', 'sflagset', 'sflagof', 'srec', 'sentv', 'ssp30', 'sapos',
        'sobj', 'srecw', 'sebyte', 'sehold', 'sebegin', 'sring1', 'segive', 'setake', 'sostart', 'sostop', 'sopause',
@@ -1215,6 +1216,11 @@ class SoundCommands:
             r0 = o.call(a, [self.machines()[1]])
             self.after()
             return ('%x' % (r0 & 0xFF)) if a == 0x00540988 else '-', [], False
+        if kind == 'sfield':
+            self._library_all()
+            o.call(0x004EC4FC, [s, words[0], words[1]])
+            self.after()
+            return '-', [], False
         if kind == 'sm2st':
             self._library_all()
             o.call(0x0010BC94, [self.machines()[1] + 0xC4, words[0]])

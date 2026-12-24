@@ -13,6 +13,7 @@
 #include "game/player/player_model.h"
 #include "game/player/state_machine.h"
 #include "game/sdk/h3d_model.h"
+#include "game/sead/ptr_array.h"
 
 namespace albw {
 namespace player {
@@ -200,6 +201,29 @@ bool heartsLow(const Player& player) {
     default: break;
     }
     return player.m598 <= low;
+}
+
+// 0x00437950: the farther after the nearer; a distance that is no number counts as farther.
+static int32_t byFar(const void* a, const void* b) {
+    const float d = static_cast<const HitNode*>(a)->far - static_cast<const HitNode*>(b)->far;
+    if (d == 0.0f)
+        return 0;
+    return d < 0.0f ? -1 : 1;
+}
+
+void HitReceiver::sortFound() {
+    void* list[kFound];
+    if (m394 < 0 || m394 > kFound)
+        originalFaults(0x0048C258, "more actors found ahead of Link than there is room for");
+    for (int32_t i = 0; i < m394; ++i)
+        list[i] = m39C[i];
+    sead::PtrArrayImpl found;
+    found.ptrNum = m394;
+    found.ptrNumMax = kFound;
+    found.ptrs = list;
+    found.shakerSort(byFar);
+    for (int32_t i = 0; i < m394; ++i)
+        m39C[i] = static_cast<HitNode*>(list[i]);
 }
 
 }  // namespace player

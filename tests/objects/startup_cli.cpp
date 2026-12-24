@@ -103,6 +103,7 @@
 #include "link_good_place_ops.h"
 #include "link_safe_ground_ops.h"
 #include "link_step_ops.h"
+#include "link_asks_ops.h"
 #include "link_made_ops.h"
 #include "enemy_made_ops.h"
 #include "link_models_ops.h"
@@ -1912,6 +1913,8 @@ int main() {
             // his own frame (tests/objects/link_frame_read.py)
         } else if (objtest::linkStepOp(text, answer, blocks, heaps)) {
             // his own step (tests/objects/link_step_read.py)
+        } else if (objtest::linkAsksOp(text, answer, blocks, heaps)) {
+            // his whole frame, with what the game gives his machine (tests/objects/link_asks_read.py)
         } else if (objtest::linkBodyOp(text, answer, blocks, heaps)) {
             // Link's drawn model (tests/objects/link_body_read.py)
         } else if (objtest::linkMotionOp(text, answer, blocks, heaps)) {
@@ -2357,7 +2360,12 @@ int main() {
             part10.m598 = uint8_t(n);
             albw::Object0070FB60::sInstance->m10 = &part10;
         } else if (op == "sdark") {   // the dark field's rule for the room of 'sscene'
-            answer = hex(albw::sound::SoundSystem::sInstance->darkFieldRoom(albw::Object00709DF8::sInstance->room) ? 1 : 0);
+            albw::player::StateMachineHost& host = albw::player::gameHost();
+            answer = hex(host.call58843C(host.object711F50(), &albw::Object00709DF8::sInstance->room) != 0);
+        } else if (op == "sfield") {   // the music of the room of 'sscene' over n frames, with the flag m
+            albw::player::StateMachineHost& host = albw::player::gameHost();
+            host.call4EC4FC(host.object711F50(), int32_t(uint32_t(n)), int32_t(uint32_t(m)));
+            blocks = soundCmdAfter();
         } else if (op == "sworld") {   // the object at 0x00706E20 with no actors, or none (ffffffff)
             gActors.clear();
             gSlots.clear();
