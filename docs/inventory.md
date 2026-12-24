@@ -81,7 +81,7 @@ Caveats: labels follow a function's own evidence or its neighbors', so a wrong d
 
 ## What we have ported
 
-From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **7032 functions, 1235.08 KB of 5704 KB (21.65%); 234 functions, 28.77 KB replaced; 4440.4 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
+From `docs/ported.tsv` (`tools/port_progress.py` prints the totals and per-story table). **7068 functions, 1243.26 KB of 5704 KB (21.80%); 234 functions, 28.77 KB replaced; 4432.2 KB left** are reproduced in full: every branch, checked against the original by a differential test (the original's code in Unicorn, ours on the same inputs). A function reproduced in part is listed below and not counted.
 
 **The rule:** a story that ports a function fills `docs/ported.tsv` in the same commit (address, `full`, where, the ledger test names, story) and runs `python3 tools/port_progress.py --fill`. Full means every branch is reproduced and checked; one branch, one table or one piece of a function is `partial` with what is missing. Our platform code that does an SDK function's job differently is `replacement`: counted apart as replaced, never as ported, and not as work left. A check-in's size is the KB of the story's `full` rows (`tools/port_progress.py --stories`).
 
@@ -90,7 +90,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | Story | Functions | KB |
 |---|---:|---:|
 | ALBW-102 | 3 | 0.42 |
-| ALBW-103 | 63 | 1.36 |
+| ALBW-103 | 62 | 1.29 |
 | ALBW-104 | 6 | 0.53 |
 | ALBW-110 | 26 | 5.46 |
 | ALBW-112 | 19 | 2.23 |
@@ -103,7 +103,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-125 | 60 | 13.29 |
 | ALBW-126 | 17 | 5.54 |
 | ALBW-127 | 28 | 3.06 |
-| ALBW-128 | 50 | 3.70 |
+| ALBW-128 | 49 | 3.67 |
 | ALBW-133 | 29 | 3.00 |
 | ALBW-133, ALBW-183 | 1 | 0.24 |
 | ALBW-135 | 28 | 3.48 |
@@ -170,7 +170,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-23 | 1 | 0.09 |
 | ALBW-232 | 27 | 6.12 |
 | ALBW-236 | 14 | 10.13 |
-| ALBW-237 | 17 | 3.63 |
+| ALBW-237 | 18 | 4.27 |
 | ALBW-238 | 6 | 0.68 |
 | ALBW-239 | 14 | 4.58 |
 | ALBW-240 | 9 | 2.12 |
@@ -351,6 +351,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-485 | 4 | 7.54 |
 | ALBW-489 | 16 | 7.51 |
 | ALBW-491 | 9 | 1.88 |
+| ALBW-492 | 60 | 8.17 |
 | ALBW-494 | 9 | 3.99 |
 | ALBW-496 | 11 | 2.88 |
 | ALBW-500 | 10 | 4.04 |
@@ -365,7 +366,7 @@ Functions and KB per story (full rows only; the story is the one whose commit ad
 | ALBW-79 | 1 | 0.41 |
 | ALBW-79, ALBW-379 | 1 | 1.57 |
 | ALBW-80 | 1 | 0.22 |
-| ALBW-88 | 2164 | 30.81 |
+| ALBW-88 | 2141 | 30.29 |
 | ALBW-88, ALBW-259 | 1 | 0.04 |
 | ALBW-88, ALBW-423 | 1 | 0.06 |
 | ALBW-93 | 6 | 0.45 |
@@ -406,7 +407,6 @@ A story's number here can differ from what its check-in claimed: ALBW-68 claimed
 | `00114D80` | src/crt/arm_mathf.h albw_crt::mathf_detail::remainderBits | the C library's case table, for the remainder's word 0x3EFFFFED only (actions 5, 6 and 7); the paths for other words are not ported |
 | `005C1AE4` | src/game/common/game_tables.cpp fillRoomMusicNames | the music tables' null entries filled as it fills them; the four words from 0x00712230 are not (no ported code reads them) |
 | `004957A8` | src/game/sound/sound_parts.cpp Part10B64C::stop (inlined) | only its path for 0 (the value stored), the one 0x0048ED90 takes |
-| `002C2D00` | src/game/graphics/model_instance.cpp albw::display::createModelInstance | decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_model_instance: model files from the dump, some bytes changed for the edges); type 2 stops at its own code (0x002C1754) |
 | `00584CA8` | src/game/graphics/model_instance.cpp albw::display::ModelInstance::stateWord | decompiled by hand from the machine code; against the original in Unicorn after main and the run (startup_model_instance: model files from the dump, some bytes changed for the edges); words 0 to 11 of a state (+0x24 to +0x50); past them stops |
 | `00660BA4` | src/game/common/state_mgr.h albw::StateMgr::changeState (the light's) | ported whole as the template: each form of enter and exit handler, from no state too; partial for the change logged by name (0x0010BEB4, not ported: a stop), which only a logger reaches and nothing sets one |
 | `0065EDC8` | src/game/common/state_mgr.h albw::StateMgr::changeState (the screen capture's) | ported whole as the template; the change logged by name (0x0010BEB4, not ported) runs only once a logger is set; states, handlers and the logger the constructor never gives are made up in the test |

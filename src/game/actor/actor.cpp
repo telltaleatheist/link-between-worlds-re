@@ -52,7 +52,7 @@ const float* ActorSounds::placeOf(const char* name) { return places->placeOf(nam
 // 0x00150E40
 Actor006F64F4::Actor006F64F4(const Placement& record_)
     : Actor(record_), effects(sead::Heap::address3ds(this) + 0x324), m364(this),
-      m3BC(this, &Actor006F64F4::call1507A8), m3EC(&m3BC) {
+      m3BC(this, &Actor006F64F4::metGround), m3EC(&m3BC) {
     const float zAxis[3] = {0.0f, 0.0f, 1.0f};   // 0x007A9248
     const float xAxis[3] = {1.0f, 0.0f, 0.0f};   // 0x007A9230
     for (int i = 0; i < 3; ++i) {
@@ -64,6 +64,8 @@ Actor006F64F4::Actor006F64F4(const Placement& record_)
     m3B4 = 2.4f;
     m3B8 = 0xFF;
     m3E8 = record_.angles[1];
+    if (!profile)   // FIX (A): docs/fixes.md
+        originalFaults(0x00150FA0, "no profile: how far from the camera it moves read through null");
     m3AC = profile->m34;
     if (profile->reactions[0].m34 != 0)   // 0x0054DE18
         m3A0 = actorReaction(*profile, 0);
@@ -90,7 +92,7 @@ Actor006F64F4::~Actor006F64F4() {
     list3F8.clear();
 }
 
-void Actor006F64F4::call1507A8(const void*) { notPorted(0x0014D9D8); }
+int32_t Actor006F64F4::metGround(const LineAnswer*) { notPorted(0x0014D9D8); }
 
 void Actor006F64F4::endSetUp() {
     m2D6 = 1;
@@ -179,7 +181,7 @@ void Actor006F64F4::startEffects() {
 
 void Actor006F64F4::slot40() {
     if (profile && profile->m23 == 1 && effects.model)
-        notPorted(0x001501D0);   // 0x001501C8, which does nothing without a model
+        lookAtGround(effects.model);
 }
 
 void Actor006F64F4::slot44(int32_t a, int32_t b) {

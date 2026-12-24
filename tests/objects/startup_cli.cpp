@@ -103,6 +103,7 @@
 #include "link_safe_ground_ops.h"
 #include "link_step_ops.h"
 #include "link_made_ops.h"
+#include "enemy_made_ops.h"
 #include "link_models_ops.h"
 #include "world_ops.h"
 #include "game/sound/actor_sounds.h"
@@ -1902,6 +1903,8 @@ int main() {
             // a kind of place made ready and dropped (tests/objects/world_kind_read.py)
         } else if (objtest::linkMadeOp(text, answer, blocks, heaps)) {
             // Link made (tests/objects/link_made_read.py)
+        } else if (objtest::enemyMadeOp(text, answer, blocks, heaps)) {
+            // an enemy made (tests/objects/enemy_made_read.py)
         } else if (objtest::linkFrameOp(text, answer, blocks, heaps)) {
             // his own frame (tests/objects/link_frame_read.py)
         } else if (objtest::linkStepOp(text, answer, blocks, heaps)) {

@@ -126,10 +126,15 @@ Shape* makeShape(int32_t type) {
     }
 }
 
+// 0x0054D884
+const ActorShape& actorShape(const ActorProfile& profile, uint32_t index) {
+    static const ActorShape kNone{Shape::Ball, 0, {0.0f, 0.0f, 0.0f}};   // 0x0072AA58
+    return index < 4 ? profile.shapes[index] : kNone;
+}
+
 // 0x0054DE54
 float halfSize(const ActorProfile& profile, const Placement& record, uint32_t index, int32_t way) {
-    const ActorShape none{0, 0, {0.0f, 0.0f, 0.0f}};   // 0x0072AA58
-    const ActorShape& shape = index < 4 ? profile.shapes[index] : none;
+    const ActorShape& shape = actorShape(profile, index);
     if (shape.type != Shape::Ball && shape.type != Shape::Cylinder && shape.type != Shape::Box)
         return 0.0f;
     const int i = way == 0 ? 0 : way == 1 ? 1 : 2;
@@ -175,9 +180,7 @@ void moveAlong(float place[3], uint32_t angle, float length) {
 
 // 0x0054D978
 Shape* makeActorShape(const ActorProfile& profile, const Placement& record, uint32_t index) {
-    if (index >= 4)   // the original's shape of the type 0 at 0x0072AA58
-        return nullptr;
-    const ActorShape& own = profile.shapes[index];
+    const ActorShape& own = actorShape(profile, index);
     Shape* const shape = makeShape(own.type);
     if (!shape)
         return nullptr;

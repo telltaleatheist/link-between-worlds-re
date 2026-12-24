@@ -20,9 +20,16 @@ const char kWorld[] = "World";    // 0x0019B398
 const char kActor[] = "Actor/";   // 0x0019B3A4
 const char kBch[] = ".bch";       // 0x0019B3AC
 
-constexpr uint32_t kPlayer = 32;
-constexpr uint32_t kAreaLoad = 358;
-constexpr uint32_t kAreaChangeClip = 360;
+// The makers that are ported: a line a kind, by its number, the least first.
+struct Maker {
+    uint32_t kind;
+    Actor* (*make)(const Placement& record);
+};
+constexpr Maker kMakers[] = {
+    {32, player::Player::make},    // PlayerObject
+    {358, AreaLoad::make},         // AreaLoad
+    {360, AreaChangeClip::make},   // AreaChangeClip
+};
 
 // The 640 profiles, one per id, as the static initializers make them (0x0019B51C): each its id, its models none, and its
 // maker for the kinds that are ported.
@@ -30,9 +37,8 @@ struct ProfileTable {
     ProfileTable() {
         for (uint32_t i = 0; i < kActorIds; ++i)
             profiles[i].id = i;
-        profiles[kPlayer].make = player::Player::make;
-        profiles[kAreaLoad].make = AreaLoad::make;
-        profiles[kAreaChangeClip].make = AreaChangeClip::make;
+        for (const Maker& m : kMakers)
+            profiles[m.kind].make = m.make;
     }
     ActorProfile profiles[kActorIds];
 };

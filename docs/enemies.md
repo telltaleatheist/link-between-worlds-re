@@ -12,9 +12,9 @@ others, so once the base is there many can be ported at once.
 <!-- actor_map: enemies -->
 | Of the enemies | Functions | Bytes | Matched upstream | Ported | Left | Labeled unknown |
 |---|---:|---:|---:|---:|---:|---:|
-| The base (stories B1 to B16) | 387 | 89,560 | 21,664 | 856 | 88,704 | 60,712 |
+| The base (stories B1 to B16) | 360 | 85,336 | 20,288 | 8,392 | 76,944 | 56,896 |
 | Shared by some enemies only | 483 | 109,552 | 34,656 | 976 | 108,576 | 20,368 |
-| One enemy maker's own | 3,765 | 923,488 | 272,520 | 7,000 | 916,488 | 279,816 |
+| One enemy maker's own | 3,765 | 923,488 | 272,520 | 8,132 | 915,356 | 279,816 |
 <!-- end -->
 
 Not in that table: Togegoma, a boss on another class; TainonFake, which one of the walls' makers makes; and the shots and
@@ -39,17 +39,17 @@ blasts enemies fire (part 4).
 <!-- actor_map: whole -->
 | Whose | Functions | Bytes | Matched upstream | Ported | Of it labeled enemies | Labeled unknown |
 |---|---:|---:|---:|---:|---:|---:|
-| The enemies' base class | 145 | 34,512 | 6,400 | 556 | 14,236 | 20,276 |
+| The enemies' base class | 145 | 34,512 | 6,400 | 6,320 | 14,236 | 20,276 |
 | The enemies' reactions to being hit | 134 | 34,300 | 4,840 | 300 | 9,664 | 24,636 |
 | The class of every actor | 13 | 1,100 | 564 | 740 | 164 | 936 |
-| The class of everything placed in a room | 79 | 14,400 | 7,656 | 3,148 | 1,324 | 12,668 |
-| One maker's own | 9,933 | 2,321,384 | 833,744 | 74,256 | 872,308 | 1,015,192 |
-| Shared by two makers or more | 2,602 | 552,476 | 217,464 | 27,244 | 183,036 | 245,580 |
-| The game's: used without any actor too | 10,432 | 2,373,314 | 597,164 | 1,083,170 | 45,892 | 1,352,818 |
+| The class of everything placed in a room | 79 | 14,400 | 7,656 | 6,032 | 1,324 | 12,668 |
+| One maker's own | 9,933 | 2,321,384 | 833,744 | 75,472 | 872,308 | 1,015,192 |
+| Shared by two makers or more | 2,602 | 552,476 | 217,464 | 28,296 | 183,036 | 245,580 |
+| The game's: used without any actor too | 10,432 | 2,373,314 | 597,164 | 1,110,178 | 45,892 | 1,352,818 |
 | Static initializers of the kinds' files | 388 | 228,376 | 133,232 | 0 | 15,128 | 175,000 |
 | The other static initializers | 842 | 213,384 | 107,896 | 57,976 | 0 | 163,688 |
 | Reached by nothing found: unknown | 1,509 | 67,926 | 44,916 | 17,248 | 3,636 | 54,804 |
-| **All** | 26,077 | 5,841,172 | 1,953,876 | 1,264,638 | 1,145,388 | 3,065,598 |
+| **All** | 26,077 | 5,841,172 | 1,953,876 | 1,302,562 | 1,145,388 | 3,065,598 |
 <!-- end -->
 
 The label "enemies" of docs/inventory.md is not the same set: part of it belongs to other actors, and much of the enemies'
@@ -67,37 +67,74 @@ code is labeled unknown.
 | Poes | `0x006CE9D0` | | 0x9C4 | 5 | in the family |
 | Jellyfish (the Bari) | `0x006D24AC` | | 0x940 | 5 | in the family |
 
-**Ported today:** actors made, set up, stepped, held and removed; their models loaded; the lists of collision; shadows;
-the state machine kinds use. **A stop today:** the enemy class (all but 556 bytes, mostly
-empty methods), its reactions, and the part of the placed actor that asks for the floor and the walls.
+**Ported today:** actors made, set up, stepped, held and removed; their models loaded; the lists of collision; shadows; the state machine
+kinds use; and an enemy made, set up, shown and destroyed (`src/game/enemies/enemy.h`, `enemy.cpp`), with what that asks of the placed
+actor (`src/game/actor/placed_actor.cpp`): its models, its targets, and the ground looked at under it. **A stop today:** the rest of the
+class, its reactions, and the part of the placed actor that asks for the floor and the walls. Each of those functions is declared and
+stops at its address in the file of the story that ports it, so a story touches no other's file.
+What belongs to another object (`0x004F790C`, `0x004F8738`, `0x004F9434`, `0x004FC158` and the like) is not declared: its story adds it.
+Nor are the setters of the reactions' own fields (`0x002AED70`, `0x002AF604`, `0x002AFECC`, `0x002B1448`, `0x002B1FBC`, `0x002B1FFC`) and two
+that only answer a number (`0x002B04E8`: 0.2, `0x002B2010`: 2): they come with the fields. `0x002AB1CC` is `step_index` (`float_leaves.h`).
 
-The enemy's slots in its class table that matter:
+### How one is made
 
-| Slot | What | The base's |
+A kind's constructor calls the class's (`0x004FD464`) with the entry and 0x48 bytes of its own (`EnemySpec`): what it doesn't have (bit 0 no
+model, 1 no shapes, 2 no shadow), its model's flags, which of the profile's files the model is in, which model in it (by its place, or by name
+when that is below 0), which of the profile's four shapes each of its own is, and what is done with the model. Of the 97 makers all give
+the file 0, the model's flags 1, and shown, colored, and colored always; 20 name the model.
+
+1. The placed actor, then the class's fields.
+2. Its first target (0x64 bytes), what its sight touched (0xC), what hit it (0x48) and its reactions (0x2C4), in that order, from the current heap. With no
+   room for one that one is null.
+3. The model, unless the spec says none. It leans as the kind's profile says, and is put in the list of what is shown and colored.
+4. The shapes (`0x004F9A2C`): what others touch, with its target, put in the list the profile's first reaction names; what it finds Link
+   with; the ball that goes against walls, as wide as the shape for it and resting on the ground; and for some a second of the first two.
+5. The shadow, by the first of the profile's four rows.
+6. Its life, as its profile's reaction (+0x3A4) says; and whether it is in a room of the kind 0x14 or 0xB.
+
+Its set-up (`0x004F500C`): what it hurts is multiplied by what the kind says (+0x50, 1 for the class); in rooms of the kinds 0x18 to 0x1A it falls or
+not by its mode; its most life is what the kind has made of it; its model is as high as the camera's pitch asks and posed; all that it has is
+shown; and the ground under it is asked for.
+
+The constructor leaves 58 bytes of its own as the heap's memory was. Those between fields are never read by the class; +0x78C to +0x797 are
+written by `0x004F9F40` before they are read. Ours are 0.
+
+The class's slots:
+
+| Slot | What | The class's |
 |---|---|---|
 | +0x14 | set up | `0x004F500C` |
-| +0x18 | may it move this frame | `0x0014DDEC` |
+| +0x18 | may it move this frame | `0x0014DDEC`, the placed actor's |
 | +0x1C | its frame | the kind's own |
 | +0x20 | after its frame | `0x004F68AC` |
 | +0x34 | is it in view | `0x004FA0B8` |
-| +0x54 | how much a hit counts | `0x004F81E4` |
+| +0x4C | it came down on the ground | `0x004FB158`, the sound of it |
+| +0x50 | how much more it hurts than its reaction says | `0x0058A45C`: 1 |
+| +0x54 | how much more a hit takes of its life | `0x004F81E4`: 1 |
+| +0x58 | which way a blow sends it | `0x0058A7E8`: the blow's own way |
+| +0x5C | which reaction it has in place of another | `0x004FC204`: the same |
+| +0x60, +0x64, +0x6C, +0x70, +0x74 | a reaction starts, or changes; the others not seen | nothing |
+| +0x68 | a share a reaction's speed is multiplied by | `0x0058AB68`: 1 |
+| +0x78 | it dies | `0x004FD434` |
 
-Its fields, as far as seen (a story that ports them checks each):
+Its fields are in `enemy.h`, each with its offset and what is known of it. The main ones:
 
 | Offset | What |
 |---|---|
-| +0x40C, +0x410 | its model and the model's animation |
-| +0x420, +0x428; +0x430, +0x434 | the shapes it hits with; the shapes it is hit on |
+| +0x40C, +0x410, +0x418 | its model, what moves its joints, what changes its materials |
+| +0x420, +0x428 | the targets others touch, which it hurts them with; their shapes at +0x424, +0x42C |
+| +0x430, +0x434 | the shapes it looks for what hits it with |
 | +0x438, +0x43C | what its sight touched; what hit it |
 | +0x3DC, +0x4FC | how fast it moves; how fast it turns |
 | +0x4DC | how it dies |
-| +0x508, +0x50A, +0x50C | life now, before, at most |
+| +0x508, +0x50A, +0x50C | life now, at most, as the frame began |
 | +0x510 | its reactions |
+| +0x514 to +0x563 | who is told: of what touches it, of Link found, of a weapon, of another, of the ground |
 | +0x59C, +0x5A0, +0x5A4 | flags |
-| +0x5A8, +0x650 | the models that are colored and shaken, and how many |
-| +0x656 to +0x770 | counters: now, limit, step |
+| +0x5A8 | all its models, shadows and targets, to show, color and shake together |
+| +0x658 to +0x747 | counters: now, limit, step |
 | +0x780 | what it may leave |
-| +0x7B4 to +0x7F8 | the last hit |
+| +0x7B4 to +0x7FB | the last hit |
 | +0x8BC | where the kind's own part begins, usually with its state machine |
 
 A kind's frame calls the base in this order (read in Keese, `0x00128788`; not checked in every kind):
@@ -115,8 +152,8 @@ A kind's frame calls the base in this order (read in Keese, `0x00128788`; not ch
 <!-- actor_map: shared -->
 | Story | What | Functions | Bytes | Matched upstream | Ported | Makers whose own code calls it |
 |---|---|---:|---:|---:|---:|---:|
-| B1 | An enemy is made and set up | 31 | 8,408 | 1,232 | 12 | 97 |
-| B2 | Its sounds, asked for by name | 11 | 2,944 | 1,392 | 0 | 66 |
+| B1 | An enemy is made and set up | 12 | 5,356 | 488 | 5,356 | 97 |
+| B2 | Its sounds, asked for by name | 3 | 1,772 | 760 | 1,772 | 66 |
 | B3 | It moves, stands on ground and against walls | 9 | 4,076 | 2,284 | 0 | 95 |
 | B4 | It is drawn, and its frame ends | 13 | 6,144 | 740 | 0 | 97 |
 | B5 | What may hit it, and what is noted of a hit | 14 | 5,968 | 732 | 0 | 96 |
@@ -129,9 +166,9 @@ A kind's frame calls the base in this order (read in Keese, `0x00128788`; not ch
 | B12 | Frozen, stunned, flattened and broken | 36 | 7,728 | 1,604 | 0 | 37 |
 | B13 | Falling and sinking | 7 | 4,128 | 112 | 0 | 0 |
 | B14 | Thrown up and coming back | 11 | 7,328 | 180 | 0 | 0 |
-| B15 | What the kinds ask of the base | 102 | 8,036 | 5,076 | 544 | 97 |
+| B15 | What the kinds ask of the base | 102 | 8,036 | 5,076 | 964 | 97 |
 | B16 | What the reactions share | 59 | 6,528 | 1,984 | 300 | 78 |
-|  | **Together** | 387 | 89,560 | 21,664 | 856 | 97 |
+|  | **Together** | 360 | 85,336 | 20,288 | 8,392 | 97 |
 <!-- end -->
 
 The bytes hold what each part needs from outside the class and isn't ported; a function is counted in the first story that
@@ -229,7 +266,7 @@ another actor or an event makes it. A kind on the base that isn't called Enemy h
 | BlackShueyes | `00608214` | 0xCA0 | 21 | 122 | 34,092 | 6,756 | 164 |  | 3,828 | 1 |  |
 | BombZako | `00604760` | 0x928 | 5 | 20 | 5,684 | 2,312 | 0 |  | 388 | 4 |  |
 | Bubble | `00603028` | 0x934 | 8 | 35 | 7,008 | 3,068 | 40 |  | 48 | 2 |  |
-| BubbleRope | `00606810` | 0xA30 | 8 | 3 | 176 | 176 | 0 | 5,540 | 2,496 | 7 | K1 |
+| BubbleRope | `00606810` | 0xA30 | 8 | 3 | 176 | 176 | 0 | 5,540 | 2,488 | 7 | K1 |
 | BuzzBlob | `0060478C` | 0x914 | 9 | 30 | 8,368 | 3,676 | 0 |  | 664 | 26 | K4 |
 | Clione | `00603054` | 0x930 | 9 | 27 | 6,112 | 1,740 | 36 |  | 712 | 1 |  |
 | Coppi | `00602770` | 0x90C |  | 15 | 4,656 | 1,552 | 60 |  | 200 | 3 |  |
@@ -294,12 +331,12 @@ another actor or an event makes it. A kind on the base that isn't called Enemy h
 | Peace | `0060298C` | 0x910 |  | 3 | 176 | 176 | 0 | 3,984 | 20 | 6 |  |
 | Popo, RedPopo | `0060B064` | 0x914 | 7 | 26 | 4,996 | 2,976 | 144 |  | 404 | 9 | K12 |
 | Ropa | `0060B090` | 0x934 |  | 13 | 4,504 | 524 | 16 |  | 648 | 7 |  |
-| Rope | `0060B0BC` | 0xA30 | 8 | 3 | 176 | 176 | 0 | 5,540 | 2,496 | 7 | K1 |
+| Rope | `0060B0BC` | 0xA30 | 8 | 3 | 176 | 176 | 0 | 5,540 | 2,488 | 7 | K1 |
 | RupeeLike | `00605918` | 0x930 | 13 | 47 | 9,264 | 4,912 | 164 | 2,192 | 464 | 7 |  |
 | Salamander | `0060692C` | 0x98C | 11 | 44 | 10,468 | 3,564 | 4 |  | 432 | 1 |  |
 | SandBoss | `00604A5C` | 0xB04 |  | 86 | 16,376 | 5,156 | 132 |  | 3,456 | 1 |  |
 | SandBossChild | `00608AC4` | 0x96C |  | 20 | 5,020 | 1,120 | 32 |  | 424 |  |  |
-| ShadowLink | `00606958` | 0x14EC |  | 793 | 162,124 | 54,388 | 1,748 |  | 11,068 | 5 |  |
+| ShadowLink | `00606958` | 0x14EC |  | 793 | 162,124 | 54,388 | 2,880 |  | 11,068 | 5 |  |
 | ShooterArrow, ShooterSpear, MoriblinShooterSpear, ShooterGreat | `00603A18` | 0x9E4 |  | 57 | 14,784 | 3,964 | 256 | 12,116 | 5,488 | 23 | K6 |
 | SoldierBomb | `00607594` | 0xA30 | 6 | 21 | 5,708 | 1,468 | 164 |  | 2,604 | 3 | K7 |
 | SoldierGreen, SoldierBlue, SoldierDagger, SoldierGreenSpear, SoldierRedSpear, MoriblinSword, MoriblinSpear, TarosBlue, TarosRed, SoldierGreat | `00603A44` | 0xA38 |  | 40 | 13,636 | 3,300 | 0 | 12,116 | 5,488 | 42 | K6 |
@@ -309,7 +346,7 @@ another actor or an event makes it. A kind on the base that isn't called Enemy h
 | Tail, UraTail | `0060B120` | 0xA8C |  | 23 | 5,380 | 1,780 | 60 |  | 136 | 6 |  |
 | Tainon | `00603180` | 0x914 | 5 | 24 | 5,496 | 2,364 | 112 |  | 168 | 2 |  |
 | Tektight | `00604A88` | 0x93C | 5 | 22 | 6,004 | 1,896 | 20 |  | 200 | 9 | K11 |
-| Tendol | `006031BC` | 0x914 | 7 | 23 | 5,440 | 1,360 | 20 |  | 248 | 2 |  |
+| Tendol | `006031BC` | 0x914 | 7 | 23 | 5,440 | 1,360 | 20 |  | 224 | 2 |  |
 | Togegoma | `00604AB4` | 0x758 | 18 | 84 | 24,612 | 6,904 | 140 |  | 3,464 | 1 |  |
 | WirtBody, UraWirtBody | `00604AE0` | 0xD0C | 21 | 69 | 19,432 | 3,996 | 32 |  | 3,644 | 2 |  |
 | WirtShield, UraWirtShield | `00606984` | 0x960 | 12 | 41 | 9,756 | 2,184 | 80 |  | 1,092 |  |  |
@@ -335,7 +372,7 @@ By group; a kind is in the first group its class or its name fits (`GROUPS` in t
 | Things Link picks up (rupees, hearts, fairies, parts) | 16 | 14 | 213 | 44,400 | 14,484 | 432 | 18,932 | 2 |
 | Things Link lifts or pushes | 28 | 19 | 298 | 68,608 | 25,016 | 428 | 46,776 | 8 |
 | Pictures on walls | 12 | 6 | 109 | 26,024 | 6,612 | 412 | 0 | 0 |
-| Shots, blasts and Link's tools | 45 | 42 | 640 | 190,612 | 40,232 | 1,200 | 10,144 | 36 |
+| Shots, blasts and Link's tools | 45 | 42 | 640 | 190,612 | 40,232 | 1,284 | 10,144 | 36 |
 | Switches and candles | 24 | 24 | 222 | 50,348 | 19,140 | 220 | 7,464 | 1 |
 | Floors and walls that move or break | 44 | 42 | 343 | 81,388 | 29,148 | 252 | 21,816 | 4 |
 | Fields, houses and dungeons themselves | 9 | 9 | 56 | 14,000 | 4,220 | 80 | 6,868 | 0 |
@@ -344,7 +381,7 @@ By group; a kind is in the first group its class or its name fits (`GROUPS` in t
 | Minigames | 2 | 2 | 36 | 9,868 | 1,880 | 16 | 200 | 1 |
 | Other things that stand in a room | 57 | 50 | 479 | 117,520 | 43,956 | 1,032 | 29,640 | 2 |
 | Other things | 39 | 28 | 521 | 121,136 | 40,704 | 588 | 8,544 | 5 |
-| Enemies | 126 | 97 | 3,765 | 923,488 | 272,520 | 7,000 | 110,996 | 13 |
+| Enemies | 126 | 97 | 3,765 | 923,488 | 272,520 | 8,132 | 110,996 | 13 |
 <!-- end -->
 
 An enemy needs a few of them: a shooter its shots, B9 the things Link picks up, and all of them Link's weapons to be hit by.
@@ -399,8 +436,8 @@ begin with actor/ in `src/game/`.
 <!-- actor_map: stories -->
 | Story | What | Bytes left | Functions | Matched upstream | Its files | Tests | Waits for | For |
 |---|---|---:|---:|---:|---|---|---|---|
-| B1 | An enemy is made and set up | 8,396 | 30 | 1,220 | enemy.h, enemy.cpp | made and set up: every byte of the 0x8BC |  | Opus |
-| B2 | Its sounds, asked for by name | 2,944 | 11 | 1,392 | actor/placed_sound.cpp | which sound, where and how loud, on a sound system that notes it |  | Sonnet |
+| B1 | An enemy is made and set up | 0 | 0 | 0 | enemy.h, enemy.cpp | made and set up: every byte of the 0x8BC |  | Opus |
+| B2 | Its sounds, asked for by name | 0 | 0 | 0 | actor/placed_sound.cpp | which sound, where and how loud, on a sound system that notes it |  | Sonnet |
 | B3 | It moves, stands on ground and against walls | 4,076 | 9 | 2,284 | enemy_move.cpp, actor/placed_move.cpp | steps over real collision files | B1 | Opus |
 | B4 | It is drawn, and its frame ends | 6,144 | 13 | 740 | enemy_draw.cpp | colors, shaking and sizes of the model, frame by frame | B1 | Opus |
 | B5 | What may hit it, and what is noted of a hit | 5,968 | 14 | 732 | enemy_hit.cpp | every weapon against every resistance | B1, B2 | Opus |
@@ -413,7 +450,7 @@ begin with actor/ in `src/game/`.
 | B12 | Frozen, stunned, flattened and broken | 7,728 | 36 | 1,604 | reactions_held.cpp | each function against the original's on made-up enemies | B10 | Sonnet |
 | B13 | Falling and sinking | 4,128 | 7 | 112 | reactions_fall.cpp | holes, water, lava and sand from real rooms | B10 | Opus |
 | B14 | Thrown up and coming back | 7,328 | 11 | 180 | reactions_thrown.cpp | each function against the original's on made-up enemies | B10 | Opus |
-| B15 | What the kinds ask of the base | 7,492 | 76 | 4,532 | enemy_ask.cpp | each function against the original's on made-up enemies | B1 | Sonnet |
+| B15 | What the kinds ask of the base | 7,072 | 71 | 4,288 | enemy_ask.cpp | each function against the original's on made-up enemies | B1 | Sonnet |
 | B16 | What the reactions share | 6,228 | 50 | 1,684 | reactions_shared.cpp | each function against the original's on made-up enemies | B10 | Sonnet |
 | K1 | The snakes under the Sanctuary | 5,836 | 27 | 1,860 | rope | its states one by one, then a whole life in a room | B1, B3, B4, B7 | Opus |
 | K2 | The slimes under the Sanctuary | 4,856 | 20 | 1,972 | gooze | its states one by one, then a whole life in a room | as K1 | Opus |
@@ -437,8 +474,9 @@ begin with actor/ in `src/game/`.
   common: B3, B4, B6, B8, B10 and B15 at once; B5 when B2 is in, then B7; B9 when B2 is in; B11 to B14 and B16 when B10 is in.
 - **Kinds need not wait for all of it.** A base function not there yet is a stop, so a kind's states can be ported and compared
   from B1 on. "Waits for" is what it takes to see it move in a room.
-- **What every kind touches.** Its row in `src/game/actor/actor_profile.cpp` and in `tests/objects/life_run.py`
-  (`PORTED_MAKERS`). One line each, but in the same place for everyone: B1 should leave a list there with a line per kind.
+- **What every kind touches.** Its line in `kMakers` of `src/game/actor/actor_profile.cpp` and in `PORTED_MAKERS` of
+  `tests/objects/life_run.py`. Both are a line per kind by its number, so two people adding different kinds clash only when the two are
+  neighbors. Its size and what of it a test compares go in the kind's own test module, by its table (`SIZES` and `OWN_PARTS` of life_run.py).
 - **For Sonnet** are the stories of many small functions or of one plain machine with much matched upstream. Opus has those
   where the order of effects or the arithmetic decides.
 - **Keese** comes late on the way but is the plain example of a kind: nine states and little else. It is a good first test of the base.
@@ -447,7 +485,7 @@ begin with actor/ in `src/game/`.
 
 ## Not checked
 
-- The fields and what each base function is for come from reading; no function here has been compared with the original's.
+- What each base function not yet ported is for comes from reading; none of those has been compared with the original's.
 - Which reactions each kind can really get, and which flags the first rooms' enemies wait on.
 - Actors made by other actors or events in the first rooms: the tables hold only what the stage files place.
 - How long an enemy takes to port. The sizes say how much there is, not how fast it goes.

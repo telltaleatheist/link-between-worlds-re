@@ -94,6 +94,7 @@ class LinksOps:
         from unicorn import UC_HOOK_CODE
         self.orig = orig
         self.things, self.log, self.places, self.names, self.commons, self.answering = {}, [], {}, {}, [], False
+        self.others = ()   # links another module's hooks answer for
         self.real_joint = False   # link_made_read.py's: the model's own answer
         self.sounds, self.archive, self.joint, self.entries, self.counters = {}, None, 0xFFFF, [], False
         for at in STOPS + (LOG, CODE, SOUND_CODE, HAS_ARCHIVE, ITEM_ID, SOUND_INFO, USER_PARAM):
@@ -128,7 +129,7 @@ class LinksOps:
             if o.u32(o.reg(0) + 0x24):
                 o._not_ported(uc, pc, size, user)
             return
-        if pc == JOINT and self.real_joint:
+        if pc == JOINT and self.real_joint or pc in (PLAY_EFFECTS, PLAY_SOUNDS) and o.reg(0) in self.others:
             return
         if not self.answering:   # the joint's lookup is ported: it runs for whoever else asks
             return None if pc == JOINT else o._not_ported(uc, pc, size, user)

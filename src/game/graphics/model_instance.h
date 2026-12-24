@@ -211,6 +211,9 @@ public:
     // its skeleton placed from there (h3dPlaceJoints; docs/poses.md), its first one always unless bit 24 says not to. Bit
     // 27 is set after.
     void placeJoints();
+    // 0x004CFF28: where the middle of the sphere round it is, its joints placed first unless they are, and how big the sphere is by its
+    // largest scale.
+    void sphere(float middle[3], float& radius);
     // 0x004D033C, for an instance some pass draws: its states' number asked for when it has none (bit 23), its meshes
     // brought up to date (MeshDraw::update) and those the pass 0 draws put in the render singleton's list, and its colors
     // moved a step and written in its states. `update` 0 leaves its pose as it is (placeJoints). The camera's
@@ -338,6 +341,8 @@ public:
 BchResource* findBchResource(const sead::SafeString& name);
 // 0x00533400: the resource's model named `name`, or null.
 BchModel* findModel(const BchResource& resource, const sead::SafeString& name);
+// 0x005330BC: the place of that model in the resource, -1 for none.
+int32_t findModelNumber(const BchResource& resource, const sead::SafeString& name);
 // 0x00533304: the resource's animation of the kind `kind` (its record's +0x05: 0 bones, 1 materials, 2 shapes) named `name`, or
 // null. FIX (A): no resource is read through null.
 BchAnimation* findAnimation(const BchResource* resource, const sead::SafeString& name, uint32_t kind);

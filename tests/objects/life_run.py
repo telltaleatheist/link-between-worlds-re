@@ -84,15 +84,21 @@ MGR = AT + 0x2000
 MGR_SIZE, MGR_LISTS, MGR_TAIL = 0xBFA8, (0x10, 21), 0x10C
 CELLS, CELL_LISTS = 0x11C, 26 * 26 * 6
 ACTORS_PTR, MGR_PTR, VIEW_PTR, FX_PTR, LINK_PTR, ROOM_PTR = 0x00706E20, 0x00709D28, 0x00708998, 0x0070A500, 0x0070FB60, 0x00709DF8
-ROOT_PTR, NAMES = 0x00712538, 0x00729028
+ROOT_PTR, NAMES, NO_SHAPE = 0x00712538, 0x00729028, 0x0072AA58
 WORLD_SIZE, WORLD_TAIL = 0x3DBF0, 0x3DB8C
 MAKE_WORLD, MAKE_HEAPS, MAKE_KIND_HEAPS, SPAWN, FRAME = 0x004C4808, 0x004C58F0, 0x004C4708, 0x004C4AF4, 0x004C5100
 MAKE_HEAP, MAKE_MGR, MGR_MADE = 0x0010B954, 0x004AB348, 0x004AB3EC
 CLASSES = {'a': (0x004ED00C, 0x320), 's': (0x00150E40, 0x40C), 'c': (0x001515F8, 0x424)}
 CLIP_MAKER, LOAD_MAKER, LINK_MAKER = 0x00605758, 0x0060A600, 0x0060456C
-PORTED_MAKERS = (CLIP_MAKER, LOAD_MAKER, LINK_MAKER)
+# The makers that are ported: a line a kind, by its number, the least first, as src/game/actor/actor_profile.cpp has them.
+PORTED_MAKERS = (
+    LINK_MAKER,   # 32, PlayerObject
+    LOAD_MAKER,   # 358, AreaLoad
+    CLIP_MAKER,   # 360, AreaChangeClip
+)
 LINK_TABLE = 0x006D1A88   # Link's: his size is link_made_read.py's
 SIZES = {0x006ED844: 0x320, SHARED_TABLE: 0x40C, KIND_TABLE: 0x40C, 0x006C7E28: 0x424, 0x006D6DA8: 0x424, 0x006EBAC4: 0x430}   # by the vtable
+OWN_PARTS = {}   # by the vtable, what a module of its own adds of a kind it makes: (where, its bytes to be made what ours can say, the pieces)
 SHAPES = {0x006F0E90: 0x58, 0x006F0E74: 0x68, 0x006F0EAC: 0x5C, 0x006F0F20: 0x6C, 0x006F0F90: 0x88, 0x006F0ECC: 0x74}
 TOUCHES, HELD, QUERY_ALL, ACTOR_SHAPE, MAKE_SHAPE, UPDATE_SHAPE = 0x0014E2A0, 0x001514C8, 0x004A8F40, 0x0054D978, 0x00435714, 0x004356B4
 MAKE_COLLIDER, DROP_COLLIDER, SET_ACTOR, UPDATE_COLLIDER, ADD, ADD_TO_ROOM = (0x004EDC9C, 0x004EDD04, 0x004EDAD0, 0x004ED9C8, 0x004A879C,
@@ -107,7 +113,7 @@ TOLD = AT + 0x1900   # a list for an actor's listener
 MAKE_SOUND, SOUND_SIZE = 0x00109994, 0x50
 # Where what an actor does goes on into a part that is not ported: effects, an effects' file, models, the
 # delegate at +0x3BC, Link sent to an entrance
-NOT_PORTED = (0x00544088, 0x001501D0, 0x0014D9D8, 0x00291CF0)
+NOT_PORTED = (0x00544088, 0x0014D9D8, 0x00291CF0)
 NEW = stage_read.NEW
 READ_PROFILE, PROFILE_PART = 0x00324AC4, (0x20, 0x1C8)
 PROFILE_FILE, PROFILE_ROOM = AT + 0xE000, 0x1F00   # an actor's file, between the collision object and hit_run.py's part
@@ -206,10 +212,13 @@ class LifeOps:
         link = o.u32(at) == LINK_TABLE
         if link:
             o.link_made.parts(at, data, pieces)
+        own = OWN_PARTS.get(o.u32(at))
+        if own:
+            own(at, data, pieces)
         pieces.append((at, bytes(data)))
         if size > 0x320 and o.u32(at + 0x408):   # what its sounds are made for
             pieces.append((o.u32(at + 0x408), bytes(o.o.read(o.u32(at + 0x408), 0x1C))))
-        if size >= 0x424 and not link:
+        if size >= 0x424 and not link and not own:
             self._shape(o.u32(at + 0x414), pieces)
             for off in (0x40C, 0x410):
                 self._collider(o.u32(at + off), pieces)
@@ -246,8 +255,10 @@ class LifeOps:
         return bytes(self.orig.o.read(self.orig.u32(stage_read.PROFILES + 4 * actor) + first, past - first)).hex()
 
     def name_profiles(self):
-        """Each profile's second name, which the harness leaves out."""
+        """Each profile's second name, which the harness leaves out; and the shape past a profile's four: a ball of no size, for the
+        (1, 1, 1) its initializer 0x005E4CE8 copies is itself made after it (0x005A8AD0)."""
         o = self.orig
+        o.o.write(NO_SHAPE, struct.pack('<2H3f', 6, 0, 0, 0, 0))
         for i in range(stage_read.ACTOR_COUNT):
             o.put(o.u32(stage_read.PROFILES + 4 * i) + 0x1C, o.u32(NAMES + 8 * i + 4))
 

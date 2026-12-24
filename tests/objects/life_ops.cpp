@@ -12,6 +12,7 @@
 
 #include "block_image.h"
 #include "course_ops.h"
+#include "enemy_made_ops.h"
 #include "game/sead/unit_heap.h"
 #include "game/actor/actor_profile.h"
 #include "game/actor/area_change_clip.h"
@@ -25,6 +26,7 @@
 #include "game/common/stage_lookups.h"
 #include "game/common/stage_object.h"
 #include "game/common/world_objects.h"
+#include "game/enemies/enemy.h"
 #include "game/graphics/model_instance.h"
 #include "game/sead/exp_heap.h"
 #include "link_made_ops.h"
@@ -252,10 +254,11 @@ void actor(BlockImage& img, const albw::Actor* a) {
     const auto* const clip = dynamic_cast<const albw::ActorClip*>(a);
     const auto* const strip = dynamic_cast<const albw::AreaLoad*>(a);
     const auto* const link = dynamic_cast<const albw::player::Player*>(a);
-    clear(w, link ? link->k3dsSize : strip ? 0x430 : clip ? 0x424 : s ? 0x40C : 0x320);
+    const auto* const enemy = dynamic_cast<const albw::enemies::Enemy*>(a);
+    clear(w, enemy ? enemy->k3dsBaseSize : link ? link->k3dsSize : strip ? 0x430 : clip ? 0x424 : s ? 0x40C : 0x320);
     placementImage(w.sub(4), a->record);
     w.u32(4, profileWord(a->record.profile));
-    w.u32(0, link ? 0x006D1A88 : strip ? 0x006EBAC4 : dynamic_cast<const albw::AreaChangeClip*>(a) ? 0x006D6DA8 : clip ? 0x006C7E28 : s ? 0x006C7D70 : 0x006ED844);
+    w.u32(0, enemy ? 0x006EDB00 : link ? 0x006D1A88 : strip ? 0x006EBAC4 : dynamic_cast<const albw::AreaChangeClip*>(a) ? 0x006D6DA8 : clip ? 0x006C7E28 : s ? 0x006C7D70 : 0x006ED844);
     w.u32(0x2C8, a->heap ? a->heap->objectAddress3ds : 0);
     w.u32(0x2CC, a->m2CC);
     w.u32(0x2D0, profileWord(a->profile));
@@ -276,7 +279,7 @@ void actor(BlockImage& img, const albw::Actor* a) {
     w.u32(0x31C, a->told2E4.connected);
     if (!s)
         return;
-    w.u32(0x320, link ? 0x006D1AE4 : strip ? 0x006EBB1C : clip ? (dynamic_cast<const albw::AreaChangeClip*>(a) ? 0x006D6E00 : 0x006C7E80) : 0x006C7DC4);
+    w.u32(0x320, enemy ? 0x006EDB84 : link ? 0x006D1AE4 : strip ? 0x006EBB1C : clip ? (dynamic_cast<const albw::AreaChangeClip*>(a) ? 0x006D6E00 : 0x006C7E80) : 0x006C7DC4);
     const albw::ActorEffects& e = s->effects;
     const Writer x = w.sub(0x324);
     sound_image::disposer(x, 0x006E34E8, e);
@@ -296,15 +299,15 @@ void actor(BlockImage& img, const albw::Actor* a) {
         w.f32(0x368 + 4 * i, s->m368[i]);
         w.f32(0x374 + 4 * i, s->m374[i]);
         w.f32(0x380 + 4 * i, s->m380[i]);
-        w.u8(0x38C + i, s->m38C[i]);
         w.f32(0x3D0 + 4 * i, s->m3D0[i]);
         w.f32(0x3DC + 4 * i, s->m3DC[i]);
     }
+    w.bytes(0x38C, s->m38C, 4);
     w.bytes(0x390, s->m390, 8);
     w.u32(0x398, s->m398);
     w.u32(0x39C, s->m39C);
-    w.u32(0x3A0, reactionWord(*s->profile, s->m3A0));
-    w.u32(0x3A4, reactionWord(*s->profile, s->m3A4));
+    w.u32(0x3A0, reactionWord(*a->record.profile, s->m3A0));
+    w.u32(0x3A4, reactionWord(*a->record.profile, s->m3A4));
     w.u32(0x3A8, s->m3A8);
     w.f32(0x3AC, s->m3AC);
     w.f32(0x3B0, s->m3B0);
@@ -312,13 +315,13 @@ void actor(BlockImage& img, const albw::Actor* a) {
     w.u32(0x3B8, s->m3B8);
     w.u32(0x3BC, 0x006F44C4);
     w.u32(0x3C0, s->m3BC.object == s ? w.address() : 0);
-    w.u32(0x3C4, s->m3BC.method == &Actor006F64F4::call1507A8 ? 0x001507A8 : 0);
+    w.u32(0x3C4, s->m3BC.method == &Actor006F64F4::metGround ? 0x001507A8 : 0);
     w.u32(0x3C8, 0);
     w.u8(0x3CC, s->m3CC);
     w.u8(0x3CD, s->m3CD);
     w.u8(0x3CE, s->m3CE);
     w.u32(0x3E8, s->m3E8);
-    w.u32(0x3EC, s->m3EC == &s->m3BC ? w.address() + 0x3BC : 0);
+    w.u32(0x3EC, s->m3EC == &s->m3BC ? w.address() + 0x3BC : enemy && s->m3EC == &enemy->onGround ? w.address() + 0x554 : 0);
     w.u32(0x3F0, a3(s->sound3F0));
     w.u32(0x3F4, a3(s->sound3F4));
     sound_image::offsetList(img, w, 0x3F8, s->list3F8);
@@ -332,6 +335,8 @@ void actor(BlockImage& img, const albw::Actor* a) {
     }
     if (link)
         linkImage(img, w, *link);
+    if (enemy)
+        enemyImage(img, w, *enemy);
     if (!clip)
         return;
     w.u32(0x40C, a3(clip->collider));
@@ -588,7 +593,7 @@ std::string act(albw::Actor* a, const std::vector<std::string>& w) {
     else if (f == "4eceb0")
         return a->Actor::mayCalc() ? "1" : "0";
     else if (f == "1507a8")
-        s->m3EC->invoke(nullptr);
+        s->m3EC->met(albw::LineAnswer());
     else
         std::abort();
     return "0";
@@ -678,6 +683,7 @@ void shapeImage(const BlockImage::Writer& w, const albw::Shape& shape) {
 }
 
 albw::Actor* madeActor(size_t i) { return gMade.at(i); }
+const albw::Placement& lifeRecord() { return gRecord; }
 void addMade(albw::Actor* actor) { gMade.push_back(actor); }
 void dropMade(albw::Actor* actor) { gMade.erase(std::remove(gMade.begin(), gMade.end(), actor), gMade.end()); }
 

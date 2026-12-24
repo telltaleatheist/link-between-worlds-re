@@ -244,7 +244,7 @@ def shared_class(case):
         ops += ['lvset 0 34c 4 1', do(0, 's44', 0, 0), do(0, 's44', 'ffffffff', '80000000')]
         case(ops + ([do(0, 's40')] if m23 == 0 else []) + ([do(0, 's44', 1, 1)] if m23 == 2 else []))
     models = [profile(m23=1), record(), 'lvmake s', 'lvset 0 34c 4 1']
-    case(world() + models + [do(0, 's40')], 'notported@1501d0')
+    case(world() + models + [do(0, 's40')])   # one that doesn't look at the ground
     case(world() + models + [do(0, 's44', a, z) for a, z in ((1, 0), (0, 1), (19, 4), ('1a', 5), ('7fffffff', '7fffffff'), (3, 2), ('ffffffff', '80000000'))])
     case(world() + models + ['lvset 0 2d0 4 0', do(0, 's48'), do(0, 's40'), do(0, 's44', 1, 1)])
     case(world() + models + [do(0, '1507a8')], 'notported@14d9d8')

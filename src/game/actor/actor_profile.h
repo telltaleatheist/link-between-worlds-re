@@ -74,6 +74,10 @@ struct ActorProfile {
     ActorShadowRow shadows[4];   // +0x78
     ActorReaction reactions[4];  // +0xE8
     sead::LoadedResource* models[0x20] = {};        // +0x1C8: 0x0019B51C clears them
+
+    // 0x0054DD3C: its shadow `i`, null past the four; 0x0054DD54: whether the actor's file has that one.
+    const ActorShadowRow* shadow(uint32_t i) const { return i < 4 ? &shadows[i] : nullptr; }
+    bool hasShadow(uint32_t i) const { return i < 4 && shadows[i].m02 != 0; }
 };
 
 // 0x0019B04C: the profile for `id` (the table at 0x00727C28); an id past the table gives the first's.

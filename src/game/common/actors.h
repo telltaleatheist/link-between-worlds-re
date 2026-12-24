@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "game/actor/actor_profile.h"
+#include "game/collision/line.h"
 #include "game/common/stage_file.h"
 #include "game/common/world_objects.h"
 #include "game/effect/effect_links.h"
@@ -31,6 +32,7 @@ namespace display {
 class ModelInstance;
 struct WorldPair;
 }
+class CollisionTarget;
 class Shape;
 class LineListener;
 
@@ -177,17 +179,52 @@ public:
     bool startFollowingSound(const sead::SafeString& name, const sead::SafeString& alsoName, bool also,
                              sound::Part10A464* record);
 
-    // 0x001507A8, by the delegate +0x3BC (what calls it is not traced): not ported.
-    void call1507A8(const void* what);
+    // 0x001507A8, for `onGround`, falling into 0x0014D9D8: not ported.
+    int32_t metGround(const LineAnswer* answer);
+
+    // In placed_actor.cpp.
+    // 0x0014DF18: an instance of the model `index` of the profile's file `file`, with states of its own (`flags`: ModelInstanceArg's);
+    // an actor with a shadow of the second list has bit 20 of its flags set.
+    static display::ModelInstance* makeModel(ActorProfile* profile, uint32_t flags, int32_t file, uint32_t index, uint8_t mode, uint8_t type);
+    // 0x0014E428: the same of its own profile, and the model its effects follow, unless `forEffects` is 0.
+    display::ModelInstance* makeModel(uint32_t flags, int32_t file, uint32_t index, int32_t forEffects, uint8_t mode, uint8_t type);
+    // What is told of each thing that touches a target of its.
+    using TouchListener = LineListener;
+    // 0x0014EB8C: a target made ready: what is touched, whose it is and in which room, and who is told. With a reaction it hurts as that
+    // says and goes in the list that names; without one it is in no list, and the answer is false.
+    static bool startTarget(CollisionTarget* target, Shape* shape, const ActorReaction* reaction, uint32_t number, int16_t room,
+                            TouchListener* listener, uint16_t groups);
+    // 0x0014EE44: `reaction` is its reaction from now on, and `target`, when it is in a list, hurts as that says, from the list that
+    // names. Nothing with no reaction.
+    void changeReaction(CollisionTarget* target, const ActorReaction* reaction);
+    // 0x001501C8: what it stands on asked for, the size of `model`'s sphere, and told to its effects and to the colors of its models;
+    // over water or lava it splashes when bit 0 of its +0x397 asks. Nothing without a model or for one whose +0x164 has not bit 26.
+    void lookAtGround(display::ModelInstance* model);
+    void clearGround();   // 0x0014F0B0: what is noted of the ground forgotten
+    // Its part's slots +0x38 (0x002C4338) and +0x3C (0x002C4308).
+    virtual void playWaterFall();
+    virtual void playLavaFall();
+
+    // In placed_move.cpp: a ball of the radius `radius` about `place`, `middle` over it, against the ground and the walls of `mask`. Each
+    // of the four asks in a way of its own.
+    bool moveBall14EEC8(float radius, float place[3], const float middle[3], uint32_t mask);   // 0x0014EEC8
+    bool moveBall14F5A8(float radius, float place[3], const float middle[3], uint32_t mask);   // 0x0014F5A8
+    bool moveBall14FFEC(float radius, float place[3], const float middle[3], uint32_t mask);   // 0x0014FFEC
+    bool moveBall1503F4(float radius, float place[3], const float middle[3], uint32_t mask);   // 0x001503F4
+    // 0x0014FA44: as `touches`, and `place` is moved out of what touches.
+    bool pushOut(float* place, Shape* shape, LineListener* listener, uint32_t mask, LineListener* first, const ActorReaction* reaction);
+    bool check5211A0() const;   // 0x005211A0
 
     ActorEffects effects;            // +0x324
     Actor006F64F4* m364 = nullptr;   // +0x364: itself
     float m368[3] = {};              // +0x368: where it was as it last moved
     float m374[3] = {};              // +0x374
     float m380[3] = {};              // +0x380
-    uint8_t m38C[3] = {};            // +0x38C
-    uint8_t m390[8] = {};            // +0x390: [5] and [6] count down to 0, one a frame it moves
-    uint32_t m398 = 0;               // +0x398
+    uint8_t m38C[4] = {};            // +0x38C: [1] it is over water and [2] over lava, as lookAtGround found
+    // +0x390: [2] the ground it is on, [3] another its effects may be for, [4] a second color for its models; [5] and [6] count down to 0,
+    // one a frame it moves; [7]: bit 0 asks for a splash, bit 1 keeps its effects from being told, bit 2 tells them [3].
+    uint8_t m390[8] = {};
+    uint32_t m398 = 0;               // +0x398: a bit for each type of face it is over
     uint32_t m39C = 0;               // +0x39C
     const ActorReaction* m3A0 = nullptr;   // +0x3A0: its profile's first, when that is set
     const ActorReaction* m3A4 = nullptr;   // +0x3A4
@@ -196,15 +233,16 @@ public:
     float m3B0 = 0.0f;               // +0x3B0
     float m3B4 = 0.0f;               // +0x3B4
     uint32_t m3B8 = 0;               // +0x3B8
-    sead::Delegate1<Actor006F64F4, const void*> m3BC;   // +0x3BC (vtable 0x006F44C4)
+    LineDelegate<Actor006F64F4> m3BC;   // +0x3BC (vtable 0x006F44C4)
     uint8_t m3CC = 0;                // +0x3CC
     uint8_t m3CD = 0;                // +0x3CD: it did not move this frame
     uint8_t m3CE = 0;                // +0x3CE
     float m3DC[3] = {};              // +0x3DC
     uint32_t m3E8 = 0;               // +0x3E8: its angle about y
-    sead::IDelegate1<const void*>* m3EC = nullptr;   // +0x3EC: &m3BC
+    LineListener* m3EC = nullptr;    // +0x3EC: told of the ground and walls: &m3BC, unless a class has its own
     sound::Entry109994* sound3F0 = nullptr;   // +0x3F0: one given its place at the frame's end, then let go of
     SoundOwner* m408 = nullptr;      // +0x408: what its sounds are made for (ActorSounds); null when the files link none to its kind
+    static float s706E38[2];         // 0x00706E38: two numbers metGround keeps while the ground is asked for
 };
 
 // The field's map ("MapField", the kind 0x15B; the object at 0x006F5D5C is its run-time type), as far as the title's camera

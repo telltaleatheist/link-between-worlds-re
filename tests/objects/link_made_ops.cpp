@@ -603,6 +603,7 @@ uint32_t entryAt(const albw::PoolEntry40* e) {
 Player* linkMade() { return gPlayer; }
 
 void linkMadeState(std::string& blocks, std::vector<const sead::Heap*>& heaps) { state(blocks, heaps); }
+void shadowImage(BlockImage& img, const ActorShadow& s, uint32_t actor) { shadow(img, s, actor); }
 std::string& linkMadeLog() { return gLog; }
 void linkMadeAnswered(std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) { answered(answer, blocks, heaps); }
 

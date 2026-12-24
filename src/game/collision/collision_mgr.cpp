@@ -96,6 +96,16 @@ void CollisionTarget::setActor(uint32_t actor) {
         room = static_cast<uint16_t>(owner->record.room);
 }
 
+// 0x00435BE8
+void CollisionTarget::takeReaction(const ActorReaction& reaction) {
+    hit.m10 = static_cast<uint16_t>(reaction.attack);
+    hit.way[0] = hit.way[1] = hit.way[2] = 0.0f;
+    hit.m1 = static_cast<uint8_t>(reaction.weapon);
+    hit.m3 = static_cast<uint8_t>(reaction.element);
+    hit.kind = static_cast<int8_t>(reaction.damage);
+    hit.m14 = 1.0f;
+}
+
 // 0x004AB3EC
 void CollisionMgr::makeLoader() {
     loader.emplace(singletonDisposer.objectAddress3ds + 0xBF50);

@@ -9,6 +9,7 @@
 namespace albw {
 
 struct ActorProfile;
+struct ActorShape;
 struct Placement;
 
 // The base of every shape (0x58 bytes on the 3DS, vtable 0x006F0F64): where it is and the box around it.
@@ -108,6 +109,9 @@ Shape* makeShape(int32_t type);
 // 0x0054D978: the profile's shape `index` where the entry stands, as big as the entry's scale and turned by its first two
 // angles; null when it has none of that number. For an entry of "TYP" 5 or 6 its flags are 0x224.
 Shape* makeActorShape(const ActorProfile& profile, const Placement& record, uint32_t index);
+
+// 0x0054D884: the profile's shape `index`; past its four a ball of no size.
+const ActorShape& actorShape(const ActorProfile& profile, uint32_t index);
 
 // 0x0054DE54: half of how big the profile's shape `index` is: `way` 0 along x, 1 along y, any other along z; 0 for a shape
 // other than a ball, a cylinder or a box.

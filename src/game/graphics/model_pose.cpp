@@ -88,5 +88,21 @@ void ModelInstance::placeJoints() {
     flags |= 0x8000000;
 }
 
+// 0x004CFF28
+void ModelInstance::sphere(float middle[3], float& radius) {
+    if (!(flags & 0x8000000))
+        placeJoints();
+    mtx34_transform_point_copy(middle, matrix104, shadowCenter);   // 0x00115CA8
+    const float x = scale[0], y = scale[1], z = scale[2];
+    float most = z;   // also when one is a NaN
+    if (x > y) {
+        if (x > z)
+            most = x;
+    } else if (y > z) {
+        most = y;
+    }
+    radius = albw_f32_mul_fz(shadowCenter[3], most);
+}
+
 }  // namespace display
 }  // namespace albw

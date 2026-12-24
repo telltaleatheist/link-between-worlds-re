@@ -13,6 +13,7 @@
 namespace albw {
 class Actor;
 class Shape;
+struct Placement;
 struct Object00706E20;
 }
 
@@ -39,6 +40,8 @@ albw::Actor* madeActor(size_t i);   // the i-th that life_run.py's 'lvmake' has 
 void addMade(albw::Actor* actor);
 void dropMade(albw::Actor* actor);
 std::string lifeState();
+// The record 'lvrec' made.
+const albw::Placement& lifeRecord();
 
 // Runs `text` when it is one of life_run.py's operations; false when it is not.
 bool lifeOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps);

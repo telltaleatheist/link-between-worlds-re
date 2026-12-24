@@ -7,6 +7,9 @@
 
 #include "block_image.h"
 
+namespace albw {
+struct ActorShadow;
+}
 namespace albw::player {
 class Player;
 }
@@ -23,6 +26,8 @@ bool linkMadeOp(const std::string& text, std::string& answer, std::string& block
 albw::player::Player* linkMade();
 // All there is of him, as 'lk' compares it; which of the shadows' two lists one is in, and where from the front.
 void linkMadeState(std::string& blocks, std::vector<const sead::Heap*>& heaps);
+// An actor's shadow and what draws it; `actor` is what stands for its actor's address.
+void shadowImage(BlockImage& img, const albw::ActorShadow& shadow, uint32_t actor);
 std::string shadowPlace(const albw::display::Shadow* shadow);
 // What has been asked of what it answers, which its next comparison tells; and that comparison: `answer`, then all link_made_read.py
 // compares.

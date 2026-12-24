@@ -17,6 +17,7 @@
 namespace albw {
 
 class StageObject;
+struct ActorReaction;
 
 // A shape tried against the lists (0x24 bytes on the 3DS; 0x004331A0). Both listeners are told of the target.
 struct CollisionQuery {
@@ -41,6 +42,8 @@ public:
 
     // 0x004EDEA0: whose it is, and that actor's room when there is such an actor.
     void setActor(uint32_t number);
+    // 0x00435BE8, on its part at +0x20: it hurts as `reaction` says.
+    void takeReaction(const ActorReaction& reaction);
 
     // +0x10 (0x004EDD4C): whether the query's shape touches it, those who listen told. `push` (null when the query has no place)
     // takes how far out of it the place is moved: two vectors, both added.
@@ -88,7 +91,6 @@ public:
 
     // 0x004A9948: `target` put last in the list `i` (15 or more: the first) of every room, out of the one it was in.
     void addTarget(CollisionTarget& target, uint32_t i);
-
     // 0x004A8BFC: `target`, its shape taken as standing still, put last in the list `i` (15 or more: the first) of its room (its actor's, or Link's
     // when that has none; none of its own: 0xFF), or of every room when Link is in none. 0x004A9120: a target out of both its lists; the manager it
     // is given is not looked at.

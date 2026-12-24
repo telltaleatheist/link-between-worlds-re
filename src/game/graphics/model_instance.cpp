@@ -631,6 +631,18 @@ BchModel* findModel(const BchResource& resource, const sead::SafeString& name) {
     return nullptr;
 }
 
+// 0x005330BC
+int32_t findModelNumber(const BchResource& resource, const sead::SafeString& name) {
+    for (int32_t i = 0; i < resource.models.ptrNum; ++i) {
+        const BchModel* const m = static_cast<const BchModel*>(resource.models.ptrs[i]);
+        const BchTarget n = bchTarget(*m->h3d, plus(m->model, 0x84), 0x005330F4);
+        name.assureTermination();
+        if (name.isEqual(sead::SafeString(reinterpret_cast<const char*>(n.host))))
+            return i;
+    }
+    return -1;
+}
+
 // 0x00533304
 BchAnimation* findAnimation(const BchResource* resource, const sead::SafeString& name, uint32_t kind) {
     if (!resource)
