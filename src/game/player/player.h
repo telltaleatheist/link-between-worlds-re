@@ -12,6 +12,7 @@
 #include "game/common/object_00709df8.h"
 #include "game/effect/effect_links.h"
 #include "game/sead/delegate.h"
+#include "game/collision/line.h"
 #include "game/sead/disposer.h"
 #include "game/sead/obj_array.h"
 #include "game/sead/ptr_array.h"
@@ -25,7 +26,6 @@ class ModelInstance2;
 struct FollowingView;
 }
 
-struct LineQuery;
 
 namespace player {
 
@@ -149,29 +149,16 @@ struct PlayerContacts {
     uint8_t m3DC1 = 0;                               // +0x3DC1
 };
 
-// What touches Link, as far as what is ported reads it: it is made by code that is not.
-struct TouchContact {
-    float normal[3] = {};   // +0x04
-    float at[3] = {};       // +0x10: a place of it
-    float m1C = 0.0f;       // +0x1C: of those from above, the greatest is kept (Ground::take)
-    uint16_t what = 0;      // +0x20: its low five bits its kind, the six above them the kind of its surface
-    uint32_t flags = 0;     // +0x24
-    uint32_t actor = 0;     // +0x28: the number of the actor touched
-
-    uint32_t kind() const { return what & 0x1Fu; }
-    uint32_t surface() const { return (what & 0x7E0u) >> 5; }
-};
-
 // What the shapes of what he walks among tell when one touches him (0x14 bytes; vtable 0x006E3018 in PlayerPart604): its delegate
 // (vtable 0x006F4D7C) calls its first virtual function.
 class TouchListener {
 public:
-    using Told = sead::DelegateR1<TouchListener, int32_t, const TouchContact*>;
+    using Told = LineDelegate<TouchListener>;
 
     TouchListener() = default;
     TouchListener(const TouchListener&) = delete;
     TouchListener& operator=(const TouchListener&) = delete;
-    virtual int32_t touched(const TouchContact* contact) = 0;
+    virtual int32_t touched(const LineAnswer* contact) = 0;
 
     Told told{this, &TouchListener::touched};   // +0x04
 
@@ -184,7 +171,7 @@ protected:
 class PlayerPart604 : public sead::IDisposer, public TouchListener {   // vtables 0x006E2FFC and, at +0x10, 0x006E3018
 public:
     static constexpr uint32_t k3dsSize = 0x53C;
-    using Asked = sead::DelegateR1<PlayerPart604, int32_t, const TouchContact*>;
+    using Asked = LineDelegate<PlayerPart604>;
 
     // A place he can be put back at (0x28 bytes; 0x003441D8 clears its room alone, and whoever makes one gives it the rest).
     struct Place {
@@ -198,7 +185,7 @@ public:
         void clear();   // 0x0038AF14
         // 0x0038ADC0: a floor or a slope under him taken as what he stands on. `fromAbove`: it is over him, and only whose
         // it is and what it is of are kept.
-        void take(const TouchContact& contact, bool fromAbove);
+        void take(const LineAnswer& contact, bool fromAbove);
 
         uint8_t flags = 0;                   // +0x00: 1 and 8: BoomerangWait goes on
         uint8_t m01 = 0;                     // +0x01
@@ -214,7 +201,7 @@ public:
     struct Touches {
         static constexpr int32_t kMost = 10;
         // 0x00340470: a wall's way put with the others, unless one of them is nearly the same, and its actor.
-        void add(const TouchContact& contact);
+        void add(const LineAnswer& contact);
         float normals[kMost][3] = {};    // +0x00
         uint8_t walls[kMost] = {};       // +0x78: one for each of those
         uint8_t m82[2] = {};             // +0x82: nothing's; copied with the others
@@ -258,18 +245,21 @@ public:
     // 0x00342C24, his own step (player_step.cpp; docs/link.md, "His step, as ported"): his speed, his place, what he stands on and
     // touches, the wall before him, and how fast he slows. `how`: 0, he moves by himself; 1, his state takes him along.
     void step(int32_t how);
+    // 0x00341D28 (player_balls.cpp; docs/link.md, "The balls that hold him"): he is held by the floor and the walls. `tells`: his listener
+    // is told of what they meet; `pushed`: he is moved out of it.
+    void hold(bool tells, bool pushed);
     // 0x00552FC0: he stands on something.
     bool stands() const { return (ground.flags & 9) != 0 || m168 != 0; }
 
     void showPainting(int32_t shown);   // 0x002D16D0: him as a painting, shown or not
 
     // In link_touch.cpp. What a face or an actor he meets is to him (0x003427F0 for the delegate); whether it counts.
-    int32_t touched(const TouchContact* contact) override;   // 0x003427F8
-    virtual int32_t asked3417D8(const TouchContact* contact);   // 0x003417D8: the floor's height ahead
-    virtual int32_t asked342764(const TouchContact* contact);   // 0x00342764: water only
-    int32_t asked3417D0(const TouchContact* contact);           // 0x003417D0: always
-    int32_t asked3418B8(const TouchContact* contact);           // 0x003418B8: whether it is of kind 3, 4 or 5
-    int32_t asked3427A0(const TouchContact* contact);           // 0x003427A0: with +0x16D, only one that faces +0x1E8, within 18 degrees or so
+    int32_t touched(const LineAnswer* contact) override;   // 0x003427F8
+    virtual int32_t asked3417D8(const LineAnswer* contact);   // 0x003417D8: the floor's height ahead
+    virtual int32_t asked342764(const LineAnswer* contact);   // 0x00342764: water only
+    int32_t asked3417D0(const LineAnswer* contact);           // 0x003417D0: always
+    int32_t asked3418B8(const LineAnswer* contact);           // 0x003418B8: whether it is of kind 3, 4 or 5
+    int32_t asked3427A0(const LineAnswer* contact);           // 0x003427A0: with +0x16D, only one that faces +0x1E8, within 18 degrees or so
 
     Player* player = nullptr;                    // +0x24
     FlatLink* m28 = nullptr;                     // +0x28: him as a painting (flat_link.h)
@@ -365,6 +355,10 @@ private:
     void noWall();
     void slowDown(int32_t how, StateMachine& machine);
     void slowTo(float down, bool all);
+    // The balls' parts.
+    void holdHead(bool tells, bool pushed);
+    void holdLow(bool pushed);
+    void moveBy(const float way[3], bool first);
 };
 
 // A thing he has on a button (12 bytes; 0x002D4678): the three at his +0x694.
@@ -502,6 +496,7 @@ public:
     // 0x001DDB70: "SplashSand" (`what` 6) or "Splash" (0xC) kept going where he stands, or ended. The one that goes on is kept, whatever
     // `what` is by then.
     void splashIn(bool on, int32_t what);
+    bool notInEvent() const;   // 0x0052EB7C: his state is not one of kind 20, the events'
 
     // The slot at +`at`.
     EffectSlot*& slotAt(uint32_t at) { return m630[(at - 0x630) / 4]; }

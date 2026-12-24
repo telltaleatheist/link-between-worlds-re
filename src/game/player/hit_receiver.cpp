@@ -43,7 +43,6 @@ void jointPlace(float out[3], const Player& player, uint32_t LinkModel::Joints::
     set3(out, m[3], m[7], m[11]);
 }
 
-void headPlace(float out[3], const Player& player, uint32_t read) { jointPlace(out, player, &LinkModel::Joints::head, 0x0053ECB4, read); }
 void centerPlace(float out[3], const Player& player, uint32_t read) { jointPlace(out, player, &LinkModel::Joints::center, 0x0053ECF8, read); }
 
 // 0x0052E860: how much bigger than usual the ball at his feet is.
@@ -72,6 +71,8 @@ bool canBeTouched(const Player& player) {
 }
 
 }  // namespace
+
+void headPlace(float out[3], const Player& player, uint32_t read) { jointPlace(out, player, &LinkModel::Joints::head, 0x0053ECB4, read); }
 
 // 0x003623F8
 HitReceiver::HitReceiver(Player* player_, uint32_t address3ds)

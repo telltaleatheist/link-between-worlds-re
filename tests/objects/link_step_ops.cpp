@@ -40,6 +40,7 @@ const StepParts gGameStep = gStepParts;
 std::map<std::string, std::vector<std::vector<std::string>>> gSays;
 uint32_t gStandIn;   // 1: what a wall found leaves is cleared before the state is compared
 sead::ListNode gNodes[6];
+std::vector<albw::LineAnswer> gTells;   // what the ball's listener is told next
 
 std::string hex(uint32_t v) {
     char b[12];
@@ -61,7 +62,7 @@ void put(const std::string& name, uint32_t v) {
     const std::map<std::string, std::pair<void*, size_t>> own = {
         {"wall0", {&p.m5AC.m00[0], 1}}, {"wall2", {&p.m5AC.m00[2], 1}}, {"wall3", {&p.m5AC.m00[3], 1}}, {"wall14", {&p.m5AC.m14, 4}},
         {"fixed", {&p.m6C6, 1}}, {"clothes", {&p.part40C.m28[0x1F], 4}}, {"previous", {p.m614 ? &p.m614->previous : nullptr, 2}},
-        {"flatkind", {p.m604->m28 ? &p.m604->m28->mC8 : nullptr, 1}},
+        {"seen", {p.model ? &p.model->m104 : nullptr, 4}}, {"flatkind", {p.m604->m28 ? &p.m604->m28->mC8 : nullptr, 1}},
         {"lastx", {&p.m368[0], 4}}, {"lasty", {&p.m368[1], 4}}, {"lastz", {&p.m368[2], 4}}};
     const auto it = own.find(name);
     if (it != own.end()) {
@@ -108,9 +109,22 @@ uint32_t called(const std::string& call, const std::string& given, float* out = 
         if (w[i] == "ret") {
             back = number(w[i + 1]);
         } else if (w[i] == "out") {
-            for (size_t k = 0; k < 3; ++k)
+            for (size_t k = 0; out && k < 3; ++k)
                 out[k] = albw_f32_from_bits(number(w[i + 1 + k]));
             i += 2;
+        } else if (w[i] == "tell") {
+            const auto v = [&](size_t k) { return number(w.at(i + 1 + k)); };
+            albw::LineAnswer a;
+            for (size_t k = 0; k < 3; ++k) {
+                a.normal[k] = albw_f32_from_bits(v(k));
+                a.place[k] = albw_f32_from_bits(v(3 + k));
+            }
+            a.m1C = albw_f32_from_bits(v(6));
+            a.kind = uint16_t(v(7));
+            a.m24 = v(8);
+            a.number = v(9);
+            gTells.push_back(a);
+            i += 9;
         } else {
             put(w[i], number(w[i + 1]));
         }
@@ -131,11 +145,26 @@ std::string searched(const WallSearch& s, const PlayerContacts& found) {
 
 void answers() {
     gStepParts.gatherFaces = [](const FacesQuestion& q) { called("faces", hex(q.number) + "," + hex(q.kinds) + "," + words(q.to, 3) + "," + words(q.from, 3) + "," + words(q.m2C, 4)); };
-    gStepParts.line = [](const FloorQuestion& q) {
-        return called("line", hex(q.asked == &linkMade()->m604->ask3417D8) + "," + words(q.to, 3) + "," + words(q.from, 3) + "," + hex(q.m28)) != 0;
+    gStepParts.line = [](const albw::LineQuery& q, uint32_t layers) {
+        if (q.place || q.m08 || q.number || q.m10 != 0xFFFF || q.mask != 0xFF || q.m18 || q.m24 != 0.0f || q.m29 != 1 || layers != 0xF)
+            std::abort();
+        return called("line", hex(q.listener == &linkMade()->m604->ask3417D8) + "," + words(q.to, 3) + "," + words(q.from, 3) + "," + hex(q.gathered)) != 0;
     };
-    gStepParts.stand = [](PlayerPart604::Ground& ground, const TouchContact& on, int32_t below) {
-        called("stand", hex(&ground == &linkMade()->m604->ground) + "," + words(on.normal, 3) + "," + word(on.m1C) + "," + hex(on.what) + "," + hex(on.actor) + "," + hex(uint32_t(below)));
+    gStepParts.ball = [](const albw::LineQuery& q, float least, float most) {
+        const PlayerPart604& moves = *linkMade()->m604;
+        if (q.m08 || q.m10 != 0xFFFF || q.m18 || q.m24 != 0.0f || (q.listener && q.listener != &moves.told))
+            std::abort();
+        gTells.clear();
+        const bool met = called("ball", (q.place ? words(q.place, 3) : "-") + "," + hex(q.listener != nullptr) + "," + hex(q.number) + "," + hex(q.mask) + "," + words(q.to, 3) + "," + words(q.from, 3) + "," +
+                                            hex(q.gathered) + "," + hex(q.m29) + "," + word(q.m2C) + "," + words(q.m30, 3) + "," + word(least) + "," + word(most) + "," + hex(moves.m164),
+                                q.place) != 0;
+        if (q.listener)
+            for (const albw::LineAnswer& a : gTells)
+                q.listener->met(a);
+        return met;
+    };
+    gStepParts.stand = [](PlayerPart604::Ground& ground, const albw::LineAnswer& on, int32_t below) {
+        called("stand", hex(&ground == &linkMade()->m604->ground) + "," + words(on.normal, 3) + "," + word(on.m1C) + "," + hex(on.kind) + "," + hex(on.number) + "," + hex(uint32_t(below)));
     };
     gStepParts.balls = [](PlayerPart604&, int32_t a, int32_t b) { called("balls", hex(uint32_t(a)) + "," + hex(uint32_t(b))); };
     gStepParts.ballsAndEdge = [](PlayerPart604&) { called("edge", ""); };
@@ -227,6 +256,10 @@ void gone(const std::string& what, Player& p) {
     else if (what == "flat") p.m604->m28 = nullptr;
     else if (what == "effects") p.effects.m20 = nullptr;
     else if (what == "sounds") p.effects.m24 = nullptr;
+    else if (what == "him") p.m604->player = nullptr;
+    else if (what == "place") p.m604->place = nullptr;
+    else if (what == "last") p.m604->lastPlace = nullptr;
+    else if (what == "way") p.m604->angle = nullptr;
     else if (what == "slot") p.slotAt(0x660) = nullptr;
     else if (what == "set") p.slotAt(0x660)->set = nullptr;
     else if (what == "colors") p.model->instance->colors = nullptr;
@@ -295,6 +328,16 @@ bool linkStepOp(const std::string& text, std::string& answer, std::string& block
         gStandIn = x(0);
         if (gStandIn)
             gStepParts.search = gGameStep.search;
+    } else if (verb == "holds") {
+        if (x(0) & 1)
+            gStepParts.balls = gGameStep.balls;
+        if (x(0) & 2)
+            gStepParts.line = gGameStep.line;
+    } else if (verb == "head") {
+        albw::LinkModel& model = *p.model;
+        auto& m = const_cast<albw::display::BchSkeleton*>(model.instance->skeleton)->inverses[model.joints.head];
+        for (size_t i = 0; i < 3; ++i)
+            m[3 + 4 * i] = albw_f32_from_bits(x(i));
     } else if (verb == "joined") {
         gPlayerParts.step = gGame.step;
     } else {
@@ -302,6 +345,8 @@ bool linkStepOp(const std::string& text, std::string& answer, std::string& block
         if (verb == "step") {
             for (uint32_t i = 0; i < (w.size() > 1 ? x(1) : 1); ++i)
                 p.m604->step(int32_t(x(0)));
+        } else if (verb == "hold") {
+            p.m604->hold(x(0) != 0, x(1) != 0);
         } else if (verb == "light") {
             p.lightBy(int32_t(x(0)), int32_t(x(1)));
         } else if (verb == "splashin") {

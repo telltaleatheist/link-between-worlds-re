@@ -38,7 +38,7 @@ struct World {
     Object00706E20& actors = *::new Object00706E20;
     albw::Actor* table[kPlaces] = {};
     Placed placed[kPlaces];
-    TouchContact contact;
+    albw::LineAnswer contact;
 };
 World& world() {
     static World* const one = ::new World;
@@ -181,15 +181,15 @@ bool linkTouchOp(const std::string& text, std::string& answer, std::string& bloc
         at.actors.end = at.table + kPlaces;
         Object00706E20::sInstance = &at.actors;
     } else if (verb == "contact") {
-        TouchContact& c = at.contact;
+        albw::LineAnswer& c = at.contact;
         for (int i = 0; i < 3; ++i) {
             c.normal[i] = floatOf(x(size_t(i)));
-            c.at[i] = floatOf(x(size_t(3 + i)));
+            c.place[i] = floatOf(x(size_t(3 + i)));
         }
         c.m1C = floatOf(x(6));
-        c.what = uint16_t(x(7));
-        c.flags = x(8);
-        c.actor = x(9);
+        c.kind = uint16_t(x(7));
+        c.m24 = x(8);
+        c.number = x(9);
     } else if (verb == "put") {
         const auto fields = fieldsOf(*p.m604);
         for (size_t i = 0; i < w.size(); i += 2) {
@@ -245,11 +245,11 @@ bool linkTouchOp(const std::string& text, std::string& answer, std::string& bloc
     } else {
         uint32_t got = 0;
         if (verb == "tell") {
-            got = uint32_t(p.m604->told.invoke(&at.contact));
+            got = uint32_t(p.m604->told.met(at.contact));
         } else if (verb == "ask") {
-            got = uint32_t(p.m604->ask3417D8.invoke(&at.contact));
+            got = uint32_t(p.m604->ask3417D8.met(at.contact));
         } else if (verb == "water") {
-            got = uint32_t(p.m604->ask342764.invoke(&at.contact));
+            got = uint32_t(p.m604->ask342764.met(at.contact));
         } else if (verb == "take") {
             p.m604->ground.take(at.contact, x(0) != 0);
         } else if (verb == "add") {

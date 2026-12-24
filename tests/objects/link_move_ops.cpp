@@ -390,16 +390,16 @@ bool linkMoveOp(const std::string& text, std::string& answer, std::string& block
         (x(0) ? gMove->ground : gMove->groundBefore).clear();
         state(answer, blocks, heaps);
     } else if (verb == "ask") {
-        albw::player::TouchContact contact;
+        albw::LineAnswer contact;
         if (w.size() > 1) {
-            contact.what = uint16_t(x(1));
+            contact.kind = uint16_t(x(1));
             for (int i = 0; i < 3; ++i) {
                 const uint32_t v = x(size_t(2 + i));
                 std::memcpy(&contact.normal[i], &v, 4);
             }
         }
         PlayerPart604::Asked& asked = x(0) == 0x194 ? gMove->ask3417D0 : x(0) == 0x1A4 ? gMove->ask3418B8 : gMove->ask3427A0;
-        answer = hx(uint32_t(asked.invoke(w.size() > 1 ? &contact : nullptr)));
+        answer = hx(uint32_t((asked.object->*asked.method)(w.size() > 1 ? &contact : nullptr)));
     } else if (verb == "drop") {
         gMove->~PlayerPart604();
         gMove = nullptr;

@@ -17,9 +17,12 @@ struct LineAnswer {
     uint32_t part = 0;        // +0x30: which part of it; a line isn't told
     uint32_t m34 = 0;         // +0x34
     uint8_t m38 = 0;          // +0x38
+
+    uint32_t type() const { return kind & 0x1Fu; }                // what may pass it
+    uint32_t surface() const { return (kind & 0x7E0u) >> 5; }     // what the ground is
 };
 
-// Told of each thing a line meets.
+// Told of each thing a line or a ball meets.
 class LineListener {
 public:
     virtual bool met(const LineAnswer& answer) = 0;   // +0x00: whether it counts
@@ -28,7 +31,23 @@ protected:
     ~LineListener() = default;
 };
 
-// A line that is asked. A file's shape takes over the first 0x2A bytes and sets the rest to 0.
+// One that asks a function of `object`'s: on the 3DS a sead delegate (0x10 bytes). With either null nothing counts.
+template <class T>
+class LineDelegate final : public LineListener {
+public:
+    using Method = int32_t (T::*)(const LineAnswer*);
+
+    LineDelegate() = default;
+    LineDelegate(T* object_, Method method_) : object(object_), method(method_) {}
+
+    bool met(const LineAnswer& answer) override { return object && method && (object->*method)(&answer) != 0; }
+
+    T* object = nullptr;        // +0x04
+    Method method = nullptr;    // +0x08
+};
+
+// A line that is asked, or the way of a ball (0x004A7620): `m2C` is its radius and `m30` its middle, over the way. A file's shape takes
+// over the first 0x2A bytes and sets the rest to 0.
 struct LineQuery {
     float* place = nullptr;             // +0x00: what is moved back to where the line first meets something; null and nothing is
     LineListener* listener = nullptr;   // +0x04

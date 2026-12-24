@@ -10316,7 +10316,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003418E0	340	unmatched		unknown	no evidence						
 00341A34	508	unmatched		unknown	no evidence						
 00341C30	248	unmatched		unknown	no evidence						
-00341D28	2204	unmatched		unknown	no evidence						
+00341D28	2204	unmatched		unknown	no evidence	src/game/player/player_balls.cpp albw::player::PlayerPart604::hold	link_balls,link_balls_told				
 003425C4	288	unmatched		unknown	no evidence						
 003426E4	128	honest	src/work8/lead/matched_1020/003426E4_replace_pragma1126.c	unknown	no evidence	src/game/player/player_frame.cpp albw::player::PlayerPart604::fall	link_frame_stick,link_frame		casts		
 00342764	60	honest	src/work8/lead/matched_1020/00342764_replace_pragma1126.c	unknown	no evidence	src/game/player/link_touch.cpp albw::player::PlayerPart604::asked342764	link_touch_kept		casts		
@@ -19059,7 +19059,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0052E954	300	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::tellCamera	play_camera				
 0052EA80	192	unmatched		unknown	no evidence	src/game/player/link_touch.cpp albw::player::Player::sandNear	link_touch_sand,link_touch				
 0052EB40	60	honest	src/work8/opus_tp2/func_0052EB40.cpp	unknown	no evidence	src/game/player/link_models.cpp albw::player::Player::slotWith	link_kind		layout		
-0052EB7C	28	honest	src/work7/gpt28/func_0052EB7C.cpp	unknown	no evidence				layout		
+0052EB7C	28	honest	src/work7/gpt28/func_0052EB7C.cpp	unknown	no evidence	src/game/player/player_balls.cpp albw::player::Player::notInEvent	link_balls		layout		
 0052EB98	8	honest	src/work8/lead/matched_1020/0052EB98_replace_prov1.cpp	unknown	no evidence				layout		0052EBA0
 0052EBA0	392	honest	src/work8/lead/matched_1020/0052EBA0_replace_links1126.cpp	unknown	no evidence				layout		
 0052ED28	8	honest	src/work8/nm2/fwd/f_0052ED28.cpp	unknown	no evidence				layout		0052ED30
@@ -19420,7 +19420,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0053F5E0	20	honest	src/work7/gpt21/func_0053F5E0.cpp	unknown	no evidence	src/game/player/link_shown.cpp albw::player::StateMachine::stateKind	link_shown		free		
 0053F5F4	20	honest	src/work7/gpt21/func_0053F5F4.cpp	unknown	no evidence	src/game/player/link_walk.cpp albw::player::previousKind	link_walk_previous,link_walk_shield		free		
 0053F608	208	unmatched		unknown	no evidence	src/game/player/player_step.cpp albw::player::StateMachine::looksForWall	link_step				
-0053F6D8	84	honest	src/work8/lead/matched_1020/0053F6D8_replace_prov1.cpp	unknown	no evidence				free		
+0053F6D8	84	honest	src/work8/lead/matched_1020/0053F6D8_replace_prov1.cpp	unknown	no evidence	src/game/player/player_balls.cpp albw::player::StateMachine::slipsAtWalls	link_balls		free		
 0053F72C	44	honest	src/work7/gpt21/func_0053F72C.cpp	unknown	no evidence	src/game/player/player_step.cpp albw::player::StateMachine::slowsWhenLet	link_step		layout		
 0053F758	16	honest	src/work5/templater/gen/func_0053F758.cpp	unknown	no evidence	src/game/player/player_door.cpp albw::player::StateMachine::lookedAt	link_door_parts		layout		
 0053F768	64	honest	src/work7/ds7/probe_batch11.cpp	unknown	no evidence	src/game/player/link_shown.cpp albw::player::StateMachine::boomerangInHand	link_shown		layout		
@@ -19447,7 +19447,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0053FB24	8	honest	src/work8/lead/matched_1020/0053FB24.cpp	game-ui	callers: all 2 callers are game-ui				layout		0053FB2C
 0053FB2C	336	honest	src/work8/fam_rtti2/func_0053FB2C.cpp	unknown	no evidence				layout		
 0053FC7C	132	honest	src/work8/lead/matched_1020/0053FC7C_replace_pragma1126.c	unknown	no evidence				casts		
-0053FD00	36	honest	src/work7/gpt21/func_0053FD00.cpp	unknown	no evidence				free		
+0053FD00	36	honest	src/work7/gpt21/func_0053FD00.cpp	unknown	no evidence	src/game/player/player_balls.cpp albw::player::StateMachine::strikes	link_balls		free		
 0053FD24	12	honest	src/work5/templater/gen/func_0053FD24.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::check53FD24	read_ahead_strip,read_ahead		layout		0053FD30
 0053FD30	440	unmatched		unknown	no evidence	src/game/player/state_machine.cpp albw::player::StateMachine::check53FD30	link_machine_check, link_machine_update				
 0053FEE8	8	honest	src/work8/nm1/fh_0053FEE8.cpp	unknown	no evidence				layout		0053FEF0

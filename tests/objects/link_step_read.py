@@ -10,6 +10,8 @@ one of link_frame_read.py's.
   say call [ret v] [out x y z] [name v]*
                         what that call answers, what it writes where it is told to, and the fields it changes; one after the other, the last
                         stays; without any it answers 0 and changes nothing
+                        For 'ball' (0x004A7620) `out` is how far it is pushed, and tell n*3 p*3 h k f number, any number of them, what its
+                        listener is then told: a contact's way, place, +0x1C, +0x20, +0x24 and +0x28
   quiet                 every answer forgotten
   splash i|n id         his +0x6D4: the i-th of the effects' entries or none
   things a b f          so many things in the walls' memory, and faces
@@ -20,12 +22,15 @@ one of link_frame_read.py's.
   standin 0|1|2|3       with 1, ours answers the search for a wall itself, and the original's runs up to LOOKS and is answered there; with 3 the
                         same, for one that finds none; with 2 the original is stopped there, as not ported
   step how [n]          0x00342C24, n times; under 'standin' what REST lists, and under 1 what SHOWN does, is then cleared on both sides, and the rest compared
+  holds v               from here on 1: the step runs his balls (0x00341D28) itself; 2: the line down goes through the world's collision
+  head x y z            where his head's joint is
+  hold a b              0x00341D28
   joined                from here on his frame ('lf calc') runs the step itself
   light a b             0x001DE0E8
   splashin on what      0x001DDB70
   body is               0x002D2A74
 
-'step' and the last three compare what link_made_read.py does, with what was called, in order, each with what it is given and with his
+'step', 'hold' and the last three compare what link_made_read.py does, with what was called, in order, each with what it is given and with his
 place and his speed then; and the colors asked for, the walls' memory, the kind of ground of his effects and sounds, the entries' words,
 the nodes and that animator's play."""
 import struct
@@ -37,19 +42,25 @@ from link_made_read import SOUND
 
 OPS = ('lst',)
 AT = arm_original.HEAP + 0x3BC000   # apart from the other modules' areas
-STEP, LIGHT, SPLASH, BODY, MEMORY = 0x00342C24, 0x001DE0E8, 0x001DDB70, 0x002D2A74, 0x001E8E70
+STEP, HOLD, LIGHT, SPLASH, BODY, MEMORY = 0x00342C24, 0x00341D28, 0x001DE0E8, 0x001DDB70, 0x002D2A74, 0x001E8E70
+STEP_END = 0x003441D8
+COLLISION, CONTACT_TABLE = 0x00709D28, 0x006F0F80
+TELLER, CONTACTS_AT = AT + 0x80, AT + 0x100
+# r0: a listener; r1: contacts, of 0x3C bytes; r2: how many; r3: what is answered
+TELL = struct.pack('<17I', 0xE92D40F8, 0xE1A04000, 0xE1A05001, 0xE1A06002, 0xE1A07003, 0xE3560000, 0x0A000007, 0xE1A00004, 0xE1A01005, 0xE5942000, 0xE5922000,
+                   0xE12FFF32, 0xE285503C, 0xE2466001, 0xEAFFFFF5, 0xE1A00007, 0xE8BD80F8)
 WALLS, WORLD = 0x00709C78, 0x00709D28
-CALLS = {'faces': 0x004A8564, 'line': 0x004A8030, 'stand': 0x0038ADC0, 'balls': 0x00341D28, 'edge': 0x0034097C, 'corner': 0x00341458,
+CALLS = {'faces': 0x004A8564, 'line': 0x004A8030, 'stand': 0x0038ADC0, 'balls': 0x00341D28, 'ball': 0x004A7620, 'edge': 0x0034097C, 'corner': 0x00341458,
          'sound': 0x004EAA74, 'search': 0x001EA96C, 'flatmove': 0x003408B4, 'flatplace': 0x00341C30, 'turn': 0x001E44C4, 'size': 0x002D3194,
          'made': 0x002D18BC, 'ahead': 0x001E9098}
 LOOKS = 0x001EB358   # in the search: all is set out, and the first face is asked for next
 NAMES = {at: name for name, at in CALLS.items()}
 FIELDS = {'wall0': (0, 0x5AC, 1), 'wall2': (0, 0x5AE, 1), 'wall3': (0, 0x5AF, 1), 'wall14': (0, 0x5C0, 4), 'fixed': (0, 0x6C6, 1), 'clothes': (0, 0x4B0, 4),
-          'previous': (0x614, 0x40, 2), 'flatkind': ('flat', 0xC8, 1)}
+          'previous': (0x614, 0x40, 2), 'flatkind': ('flat', 0xC8, 1), 'seen': (0x600, 0x104, 4)}
 FIELDS.update({'last' + c: (0, 0x368 + 4 * i, 4) for i, c in enumerate('xyz')})
 CONTACTS = {**{a: 4 for a in range(0x3B40, 0x3BA0, 4)}, 0x3BA4: 4, 0x3BA8: 4, 0x3BAC: 2, 0x3BAE: 1, 0x3BB4: 4}
 GONE = {'machine': (0, 0x614), 'contacts': (0x604, 0x50), 'model': (0, 0x600), 'hismodel': (0x604, 0x38), 'instance': (0x600, 0x10), 'flat': (0x604, 0x28), 'slot': (0, 0x660),
-        'effects': (0, 0x344), 'sounds': (0, 0x348)}
+        'effects': (0, 0x344), 'sounds': (0, 0x348), 'him': (0x604, 0x24), 'place': (0x604, 0x3C), 'last': (0x604, 0x40), 'way': (0x604, 0x48)}
 # What a search writes before it looks and ours has nothing of; and where a wall found shows in what ours has: ranges of
 # his +0x5F4, of himself and of his +0x604
 REST = [(0x00, 0x08), (0x28, 0x2C), (0x48, 0x54), (0x60, 0x74), (0x78, 0x7C), (0x3BB0, 0x3BB4), (0x3DC2, 0x3DC5)]
@@ -97,7 +108,8 @@ class LinkStepOps:
             self._back(uc, 'search', 0)
 
     def _answer(self, uc, pc, size, user):
-        if not self.on:
+        if not self.on or (pc == HOLD and self.holds & 1) or (pc == CALLS['line'] and self.holds & 2) or (
+                pc == CALLS['stand'] and not STEP < uc.reg_read(self.orig.A.UC_ARM_REG_LR) < STEP_END):   # his listener's own
             return
         o, u = self.orig, self.orig.u32
         r = [o.reg(i) for i in range(4)]
@@ -118,6 +130,14 @@ class LinkStepOps:
             none(q, 0, 8, 0xC, 0x18, 0x24)
             assert r[0] == u(WORLD) and r[2] == 0xF and u(q + 0x14) == 0xFF
             said = '%x,%s,%s,%x' % (u(q + 4) == moves + 0x184, w(u(q + 0x1C), 3), w(u(q + 0x20), 3), o.u8(q + 0x28))
+        elif name == 'ball':
+            q = r[1]
+            assert r[0] == u(COLLISION) and r[2] == 0xFF and half(q + 0x10) == 0xFFFF and not (u(q + 8) or u(q + 0x18) or u(q + 0x24))
+            assert u(q + 4) in (0, moves + 0x14)
+            said = '%s,%x,%x,%x,%s,%s,%x,%x,%s,%x,%x,%x' % (w(u(q), 3) if u(q) else '-', u(q + 4) != 0, u(q + 0xC), u(q + 0x14), w(u(q + 0x1C), 3), w(u(q + 0x20), 3), o.u8(q + 0x28), o.u8(q + 0x29),
+                                                         w(q + 0x2C, 4), s0, uc.reg_read(o.A.UC_ARM_REG_S1), o.u8(moves + 0x164))
+            o.links.log.append('%s:%s:%s' % (name, said, w(him + 0x3D0, 6)))
+            return self._ball(uc, u(q), u(q + 4))
         elif name == 'stand':
             said = '%x,%s,%x,%x,%x,%x' % (r[0] == moves + 0x324, w(r[1] + 4, 3), u(r[1] + 0x1C), half(r[1] + 0x20), u(r[1] + 0x28), r[2])
         elif name == 'sound':
@@ -152,6 +172,15 @@ class LinkStepOps:
             return
         self._back(uc, name, r[0] if name != 'turn' and name != 'ahead' else r[1])
 
+    def _ball(self, uc, out, listener):
+        o, self.tells = self.orig, []
+        self._back(uc, 'ball', out)
+        if listener and self.tells:
+            o.o.write(CONTACTS_AT, b''.join(struct.pack('<8IH2x2I16x', CONTACT_TABLE, *t[:7], t[7], *t[8:]) for t in self.tells))
+            for i, v in enumerate((listener, CONTACTS_AT, len(self.tells), uc.reg_read(o.A.UC_ARM_REG_R0))):
+                uc.reg_write(getattr(o.A, 'UC_ARM_REG_R%d' % i), v)
+            uc.reg_write(o.A.UC_ARM_REG_PC, TELLER)
+
     def _back(self, uc, name, out):
         o, back, said = self.orig, 0, self.says.get(name)
         if said:
@@ -167,7 +196,11 @@ class LinkStepOps:
             if name == 'ret':
                 back = int(w.pop(0), 16)
             elif name == 'out':
-                self.orig.o.write(out, struct.pack('<3I', *(int(w.pop(0), 16) for _ in range(3))))
+                given = struct.pack('<3I', *(int(w.pop(0), 16) for _ in range(3)))
+                if out:
+                    self.orig.o.write(out, given)
+            elif name == 'tell':
+                self.tells.append([int(w.pop(0), 16) for _ in range(10)])
             else:
                 self._put(name, int(w.pop(0), 16))
         return back
@@ -230,8 +263,10 @@ class LinkStepOps:
         x = lambda i: int(w[i], 16)
         nothing = ('-', [], False)
         if verb == 'on':
-            self.on, self.says, self.standin = True, {}, 0
+            self.on, self.says, self.standin, self.holds = True, {}, 0, 0
             o.o.write(AT, bytes(0x40))
+            o.o.write(TELLER, TELL)
+            o.uc.ctl_flush_tb()
             o.course._in_heap(lambda: o.call(MEMORY, [], budget=BUDGET))
             for off in range(0x630, 0x694, 4):   # as a stage does
                 thing = self._part(off)
@@ -294,6 +329,18 @@ class LinkStepOps:
             o.o.write(u(animator + 0x14) + 0x1C, b'\1')
         elif verb == 'standin':
             self.standin = x(0)
+        elif verb == 'holds':
+            self.holds = x(0)
+        elif verb == 'head':
+            model = self._part(0x600)
+            at = u(u(u(model + 0x10) + 0x24) + 0x14) + 0x30 * u(model + 0x88)
+            for i in range(3):
+                put(at + 0xC + 0x10 * i, x(i))
+        elif verb == 'hold':
+            holds, self.holds = self.holds, self.holds | 1
+            answer = self._run(HOLD, self._part(0x604), x(0), x(1))
+            self.holds = holds
+            return answer
         elif verb == 'joined':
             o.link_frame.steps = True
         elif verb == 'step':

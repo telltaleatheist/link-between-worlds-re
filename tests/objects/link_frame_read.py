@@ -37,7 +37,8 @@ OPS = ('lf',)
 AT = arm_original.HEAP + 0x3B4000   # past link_made_read.py's
 CAMERA, VIEW, ACTOR, OTHER = AT, AT + 0x100, AT + 0x400, AT + 0xB00
 FRAME, ASK, AHEAD, SLOT = 0x001DE420, 0x001DCE44, 0x0052E620, 0x001DDAF0
-MOVE_END = 0x003441D8
+# His step, and the balls and the one question of theirs that run in it
+OWN = ((0x00342C24, 0x003441D8), (0x00341D28, 0x003425C4), (0x0052EB7C, 0x0052EB98))
 MOVE, SHOW, PLACE, HOLD, BLOCKED, KIND, LAST = 0x00342C24, 0x001DC9C8, 0x0053F758, 0x004D891C, 0x0052E454, 0x0053F5E0, 0x002904F8
 STATICS, TAKE_ENTRY, HEAD, SET_FLAG = (0x005E32F8, 0x005C88D4), 0x002DEB34, 0x0053ECB4, 0x004CDF40
 CAMERA_PTR, ACTORS_PTR, WORLD_PTR = 0x00708998, 0x00706E20, 0x00709DF8
@@ -74,7 +75,7 @@ class LinkFrameOps:
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._answer, None, at, at))
 
     def _answer(self, uc, pc, size, user):
-        if not self.on or (self.steps and (pc == MOVE or MOVE < uc.reg_read(self.orig.A.UC_ARM_REG_LR) < MOVE_END)):
+        if not self.on or (self.steps and (pc == MOVE or any(a < uc.reg_read(self.orig.A.UC_ARM_REG_LR) < b for a, b in OWN))):
             return
         o = self.orig
         r = [o.reg(i) for i in range(4)]

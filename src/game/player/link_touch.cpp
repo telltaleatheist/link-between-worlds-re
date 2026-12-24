@@ -96,13 +96,13 @@ bool Player::sandNear() const {
 }
 
 // 0x0038ADC0
-void PlayerPart604::Ground::take(const TouchContact& contact, bool fromAbove) {
+void PlayerPart604::Ground::take(const LineAnswer& contact, bool fromAbove) {
     const float* const n = contact.normal;
     if (fromAbove) {
         if (!(n[1] <= 0.0f))
             return;
-        actor = contact.actor;
-        m04 |= 1u << contact.kind();
+        actor = contact.number;
+        m04 |= 1u << contact.type();
         kind = uint8_t(contact.surface());
         m20 = 1;
         return;
@@ -115,18 +115,18 @@ void PlayerPart604::Ground::take(const TouchContact& contact, bool fromAbove) {
         flags |= 0xC;
     } else {
         flags |= 1;
-        flags |= (1u << contact.kind()) & 0x78 ? 2 : 4;
+        flags |= (1u << contact.type()) & 0x78 ? 2 : 4;
         std::memcpy(normal, n, sizeof normal);
     }
-    actor = contact.actor;
-    m04 |= 1u << contact.kind();
+    actor = contact.number;
+    m04 |= 1u << contact.type();
     kind = uint8_t(contact.surface());
-    const uint32_t two = (contact.what & 0xB000u) >> 12;
+    const uint32_t two = (contact.kind & 0xB000u) >> 12;
     m01 = uint8_t(two < 4 ? two : 0);
 }
 
 // 0x00340470
-void PlayerPart604::Touches::add(const TouchContact& contact) {
+void PlayerPart604::Touches::add(const LineAnswer& contact) {
     const float* const n = contact.normal;
     for (int32_t i = 0; i < count; ++i) {
         const float dot = albw_vfp_mla(albw_vfp_mla(n[0] * normals[i][0], n[1], normals[i][1]), n[2], normals[i][2]);
@@ -134,40 +134,40 @@ void PlayerPart604::Touches::add(const TouchContact& contact) {
         if (dot != dot || int32_t(albw_f32_bits(dot)) > kSteep)
             return;
     }
-    const uint32_t kind = contact.kind();
+    const uint32_t kind = contact.type();
     if (count < kMost) {
         std::memcpy(normals[count], n, sizeof normals[count]);
-        walls[count] = contact.flags & 0x2000000 ? 0 : kind == 3 || kind == 4 || kind == 5;
+        walls[count] = contact.m24 & 0x2000000 ? 0 : kind == 3 || kind == 4 || kind == 5;
         ++count;
     }
     if (actorCount < kMost) {
         bool known = false;
         for (int32_t i = 0; i < actorCount; ++i)
-            known |= actors[i] == contact.actor;
+            known |= actors[i] == contact.number;
         if (!known)
-            actors[actorCount++] = contact.actor;
+            actors[actorCount++] = contact.number;
     }
-    if ((contact.flags & 0x4000) || kind == 5)
+    if ((contact.m24 & 0x4000) || kind == 5)
         mB4 = 1;
 }
 
 // 0x003427F8
-int32_t PlayerPart604::touched(const TouchContact* told) {
-    const TouchContact& contact = *told;
+int32_t PlayerPart604::touched(const LineAnswer* told) {
+    const LineAnswer& contact = *told;
     const float* const n = contact.normal;
 
     bool known = false;
     for (int32_t i = 0; i < touchedActors.count && !known; ++i)
-        known = touchedActors.data[i] == contact.actor;
+        known = touchedActors.data[i] == contact.number;
     if (!known && touchedActors.count < touchedActors.room)
-        touchedActors.data[touchedActors.count++] = contact.actor;
+        touchedActors.data[touchedActors.count++] = contact.number;
 
-    const uint32_t kind = contact.kind(), surface = contact.surface();
+    const uint32_t kind = contact.type(), surface = contact.surface();
     if (kind == 10 || surface == 0x10) {
         m4B8 = 1;
         return 0;
     }
-    if (m164 && ((contact.flags & 2) || surface == 0x11 || contact.actor == m538))
+    if (m164 && ((contact.m24 & 2) || surface == 0x11 || contact.number == m538))
         return 0;
 
     if (kind == kKindWater && surface != 0xC && surface != 6 && surface != 0xB)
@@ -248,28 +248,28 @@ int32_t PlayerPart604::touched(const TouchContact* told) {
 }
 
 // 0x003417D8
-int32_t PlayerPart604::asked3417D8(const TouchContact* told) {
-    const TouchContact& contact = *told;
-    const uint32_t kind = contact.kind(), surface = contact.surface();
+int32_t PlayerPart604::asked3417D8(const LineAnswer* told) {
+    const LineAnswer& contact = *told;
+    const uint32_t kind = contact.type(), surface = contact.surface();
     // Of water only its surface 0xC, and that with the flippers (0x0052EE94).
     if (kind == kKindWater && (surface != 0xC || there(player, 0x0052EE94).part40C.m28[kFlippers] == 0))
         return 0;
     if ((kind == 1 && surface == 0x16) || kind == 6 || kind == 3 || kind == 4)
         return 0;
-    const Actor* const actor = Object00706E20::find(Object00706E20::sInstance, contact.actor);
+    const Actor* const actor = Object00706E20::find(Object00706E20::sInstance, contact.number);
     if (actor && actor->kind() == kKind006930C4)
         return 0;
-    if (contact.at[1] > m1D4[1])
-        std::memcpy(m1D4, contact.at, sizeof m1D4);
+    if (contact.place[1] > m1D4[1])
+        std::memcpy(m1D4, contact.place, sizeof m1D4);
     return 1;
 }
 
 // 0x00342764
-int32_t PlayerPart604::asked342764(const TouchContact* told) {
-    const TouchContact& contact = *told;
-    if (contact.kind() != kKindWater || contact.surface() != 0xC)
+int32_t PlayerPart604::asked342764(const LineAnswer* told) {
+    const LineAnswer& contact = *told;
+    if (contact.type() != kKindWater || contact.surface() != 0xC)
         return 0;
-    std::memcpy(m1D4, contact.at, sizeof m1D4);
+    std::memcpy(m1D4, contact.place, sizeof m1D4);
     return 1;
 }
 

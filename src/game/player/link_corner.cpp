@@ -1,7 +1,5 @@
 // Round a corner: when only one side of him is stopped he is moved past it, decompiled by hand. docs/link.md, "Round a
 // corner".
-#include <cstring>
-
 #include "crt/arm_arith.h"
 #include "crt/arm_float.h"
 #include "game/collision/line.h"
@@ -15,22 +13,6 @@ namespace player {
 
 namespace {
 
-// What the line meets is asked of his move part, as what he touches is (0x003427A0).
-struct Asks final : LineListener {
-    explicit Asks(PlayerPart604& p) : part(p) {}
-    bool met(const LineAnswer& answer) override {
-        TouchContact contact;
-        std::memcpy(contact.normal, answer.normal, sizeof contact.normal);
-        std::memcpy(contact.at, answer.place, sizeof contact.at);
-        contact.m1C = answer.m1C;
-        contact.what = answer.kind;
-        contact.flags = answer.m24;
-        contact.actor = answer.number;
-        return part.ask3427A0.invoke(&contact) != 0;
-    }
-    PlayerPart604& part;
-};
-
 float within(float v, float limit) {
     if (v < -limit)
         return -limit;
@@ -43,9 +25,8 @@ float within(float v, float limit) {
 
 // 0x003405D8
 bool PlayerPart604::wayBlocked(const float from[3], const float to[3], int32_t facing) {
-    Asks asks(*this);
     LineQuery query;
-    query.listener = &asks;
+    query.listener = &ask3427A0;   // as what he touches is
     query.number = player->m2CC;
     query.mask = 0x18;
     query.to = to;

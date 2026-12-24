@@ -18,6 +18,9 @@ namespace player {
 
 class Player;
 
+// Where his head is, by his model's joint (0x0053ECB4); `read` is where the caller reads its matrix.
+void headPlace(float out[3], const Player& player, uint32_t read);
+
 // What hit Link, as the object's +0x350 points to it (0x002927A0 reads it).
 struct HitInfo {
     uint8_t m0 = 0;      // +0x00

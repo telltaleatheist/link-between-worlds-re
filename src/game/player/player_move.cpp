@@ -152,16 +152,16 @@ void PlayerPart604::enter() {
     vec3_add(m504, player->m3D0, up);   // 0x00115C54
 }
 
-int32_t PlayerPart604::asked3417D0(const TouchContact*) { return 1; }   // 0x003417D0
+int32_t PlayerPart604::asked3417D0(const LineAnswer*) { return 1; }   // 0x003417D0
 
 // 0x003418B8
-int32_t PlayerPart604::asked3418B8(const TouchContact* contact) {
-    const uint32_t kind = contact->what & 0x1F;
+int32_t PlayerPart604::asked3418B8(const LineAnswer* contact) {
+    const uint32_t kind = contact->type();
     return kind == 3 || kind == 4 || kind == 5;
 }
 
 // 0x003427A0
-int32_t PlayerPart604::asked3427A0(const TouchContact* contact) {
+int32_t PlayerPart604::asked3427A0(const LineAnswer* contact) {
     if (!m16D)
         return 1;
     const float* const n = contact->normal;

@@ -540,6 +540,9 @@ public:
     bool slowsWhenLet() const;       // 0x0053F72C: once more slower when nothing pushes him: in the air, and in the state 0x43
     bool roundsCorners() const;      // 0x0053FB04: flag 0x8000
     bool heldToFloor() const;        // 0x00540084: taken along, he is kept from going under the floor
+    bool falling() const { return uint16_t(current) == 0x11; }   // 0x0053F7B8, the other way round
+    bool slipsAtWalls() const;       // 0x0053F6D8: held by a wall with no floor under him he is let down a little, but in some states
+    bool strikes() const;            // 0x0053FD00: three of a weapon's, in which the ball at his head goes with it
     // 0x0053FD30 (11 callers)
     bool check53FD30(uint32_t flag);
     // 0x00362834: +0x20 to +0x2C cleared, +0x3C to -1.

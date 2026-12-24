@@ -2,12 +2,16 @@
 // a wall he could go into is looked for. docs/link.md, "His step, as ported".
 #include "game/player/player_step.h"
 
+#include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <cstring>
 
 #include "crt/arm_arith.h"
 #include "crt/arm_float.h"
+#include "game/collision/ball.h"
+#include "game/collision/collision_mgr.h"
+#include "game/collision/gathered.h"
 #include "game/collision/wall_shapes.h"
 #include "game/common/follow_view.h"
 #include "game/common/game_tables.h"
@@ -78,10 +82,19 @@ void searchStandIn(PlayerContacts& found, WallSearch& search) {
 }  // namespace
 
 StepParts gStepParts = {
-    [](const FacesQuestion&) { notPorted(0x004A8564); },
-    [](const FloorQuestion&) -> bool { notJoined(0x004A8030); },
-    [](PlayerPart604::Ground& ground, const TouchContact& on, int32_t below) { ground.take(on, below != 0); },
-    [](PlayerPart604&, int32_t, int32_t) { notPorted(0x00341D28); },
+    [](const FacesQuestion& question) {
+        BallQuery ball;
+        ball.mask = question.kinds;
+        ball.to = question.to;
+        ball.from = question.from;
+        ball.radius = question.m2C[0];
+        std::copy(question.m2C + 1, question.m2C + 4, ball.offset);
+        gatherAround(CollisionMgr::sInstance, ball, question.number, 0xFF);
+    },
+    [](const LineQuery& question, uint32_t layers) { return CollisionMgr::line(CollisionMgr::sInstance, question, layers); },
+    [](PlayerPart604::Ground& ground, const LineAnswer& on, int32_t below) { ground.take(on, below != 0); },
+    [](PlayerPart604& moves, int32_t tells, int32_t pushed) { moves.hold(tells != 0, pushed != 0); },
+    [](const LineQuery&, float, float) -> bool { notPorted(0x004A7620); },
     [](PlayerPart604&) { notPorted(0x0034097C); },
     [](PlayerPart604& moves) { moves.roundCorner(); },
     [](uint8_t kind) { sound::groundSound(kind); },
@@ -218,12 +231,14 @@ void PlayerPart604::takenAlong(StateMachine& machine) {
     if (machine.heldToFloor()) {
         const float from[3] = {place[0], place[1] + 1.0f, place[2]};
         const float to[3] = {place[0], place[1] - 20.0f, place[2]};
-        FloorQuestion question;
-        question.asked = &ask3417D8;
+        LineQuery question;
+        question.listener = &ask3417D8;
+        question.mask = 0xFF;
+        question.gathered = 1;
         question.to = to;
         question.from = from;
         m1D4[1] = -FLT_MAX;
-        const float floor = gStepParts.line(question) ? m1D4[1] : -FLT_MAX;
+        const float floor = gStepParts.line(question, 0xF) ? m1D4[1] : -FLT_MAX;
         if (!albw_fcmp_hi(place[1], floor) && albw_fcmp_lt(floor, place[1] + 0.5f))
             place[1] = floor;
     }
@@ -234,9 +249,9 @@ void PlayerPart604::takenAlong(StateMachine& machine) {
         gStepParts.balls(*this, 1, 0);
     if (onStairs()) {   // level ground of the kind 5
         ground.clear();
-        TouchContact on;
+        LineAnswer on;
         on.normal[1] = 1.0f;
-        on.what = 0xA2;
+        on.kind = 0xA2;
         gStepParts.stand(ground, on, 0);
     }
 }

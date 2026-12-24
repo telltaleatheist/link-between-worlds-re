@@ -50,21 +50,16 @@ struct FacesQuestion {
     float m2C[4] = {2.0f, 0.0f, 0.85f, 0.0f};     // +0x2C
 };
 
-// The line down to the floor (0x3C bytes).
-struct FloorQuestion {
-    PlayerPart604::Asked* asked = nullptr;   // +0x04
-    const float* to = nullptr;               // +0x1C
-    const float* from = nullptr;             // +0x20
-    uint8_t m28 = 1;                         // +0x28
-};
-
-// What the step calls that is not ported: each stops at its address, but for the search (`search`, below). The tests put their own
+// What the step calls. What is not ported stops at its address, but for the search (`search`, below). The tests put their own
 // answers in their place.
 struct StepParts {
     void (*gatherFaces)(const FacesQuestion& question);                                   // 0x004A8564, with 0xFF and 0
-    bool (*line)(const FloorQuestion& question);                                          // 0x004A8030, with the layers 0xF
-    void (*stand)(PlayerPart604::Ground& ground, const TouchContact& on, int32_t below);  // 0x0038ADC0
-    void (*balls)(PlayerPart604& moves, int32_t a, int32_t b);                            // 0x00341D28
+    bool (*line)(const LineQuery& question, uint32_t layers);                             // 0x004A8030, on the collision
+    void (*stand)(PlayerPart604::Ground& ground, const LineAnswer& on, int32_t below);  // 0x0038ADC0
+    void (*balls)(PlayerPart604& moves, int32_t tells, int32_t pushed);                   // 0x00341D28
+    // 0x004A7620 on the collision, with 0xFF: a ball goes its way, and what it meets pushes it. A way longer than `least` radii, up to `most`, is
+    // gone in steps. Whether it met something.
+    bool (*ball)(const LineQuery& question, float least, float most);
     void (*ballsAndEdge)(PlayerPart604& moves);                                           // 0x0034097C
     void (*corner)(PlayerPart604& moves);                                                 // 0x00341458
     void (*groundSound)(uint8_t kind);                                                    // 0x004EAA74, on the sound system

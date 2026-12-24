@@ -2210,6 +2210,7 @@ address	upstream_source	left_out	ours	story
 0052E920	src/work7/gpt20/func_0052E920.cpp	yes	src/game/player/link_motion.cpp	ALBW-441
 0052E94C	src/work8/lead/matched_1020/0052E94C_replace_prov1.cpp	yes	src/game/common/world_objects.cpp	ALBW-356
 0052EB40	src/work8/opus_tp2/func_0052EB40.cpp	yes	src/game/player/link_models.cpp	ALBW-410
+0052EB7C	src/work7/gpt28/func_0052EB7C.cpp	yes	src/game/player/player_balls.cpp	ALBW-481
 0052ED54	src/work7/ds7/chain3base.cpp	no	src/game/player/player.cpp	ALBW-423
 0052EE58	src/work8/lead/matched_1020/0052EE58_replace_pragma1126.c	yes	src/game/player/player_door.cpp	ALBW-463
 0052EE94	src/work5/templater/gen/func_0052EE94.cpp	yes	src/game/player/link_shown.cpp	ALBW-460
@@ -2265,6 +2266,7 @@ address	upstream_source	left_out	ours	story
 0053F4BC	src/work7/ds7/probe_batch1.cpp	no	src/game/player/player_frame.cpp	ALBW-461
 0053F5E0	src/work7/gpt21/func_0053F5E0.cpp	yes	src/game/player/link_shown.cpp	ALBW-460
 0053F5F4	src/work7/gpt21/func_0053F5F4.cpp	yes	src/game/player/link_walk.cpp	ALBW-475
+0053F6D8	src/work8/lead/matched_1020/0053F6D8_replace_prov1.cpp	yes	src/game/player/player_balls.cpp	ALBW-481
 0053F72C	src/work7/gpt21/func_0053F72C.cpp	yes	src/game/player/player_step.cpp	ALBW-466
 0053F758	src/work5/templater/gen/func_0053F758.cpp	yes	src/game/player/player_door.cpp	ALBW-463
 0053F768	src/work7/ds7/probe_batch11.cpp	no	src/game/player/link_shown.cpp	ALBW-460
@@ -2275,6 +2277,7 @@ address	upstream_source	left_out	ours	story
 0053F9C0	src/work8/auto/var/v_0053F9C0_from_0053F7B0.cpp	yes	src/game/graphics/place_light.cpp	ALBW-391
 0053F9C8	src/work8/lead/matched_1020/0053F9C8_replace_pragma1126.c	yes	src/game/player/link_shown.cpp	ALBW-460
 0053FB04	src/work7/gpt21/func_0053FB04.cpp	yes	src/game/player/player_step.cpp	ALBW-466
+0053FD00	src/work7/gpt21/func_0053FD00.cpp	yes	src/game/player/player_balls.cpp	ALBW-481
 0053FD24	src/work5/templater/gen/func_0053FD24.cpp	yes	src/game/common/world_objects.cpp	ALBW-412
 0053FF0C	src/work7/gpt21/func_0053FF0C.cpp	yes	src/game/player/link_motion.cpp	ALBW-441
 0053FF30	src/work8/nm2/fwd/f_0053FF30.cpp	yes	src/game/common/world_objects.cpp	ALBW-344
