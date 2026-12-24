@@ -1651,6 +1651,10 @@ one where the actor is then. A second sound in the same frame uses the same obje
 position (+0x3D0) when it is taken, joins the actor's list (+0x3F8) once a sound of its has started, and is given back
 when that first start fails.
 
+**A link's sounds** (the link files' names; `docs/effects.md`, "The sounds that go") start through the object's
+virtual: `0x0019A4D4` asks the archive for the sound's name, lets the actor's marks above change or refuse it, and
+prepares it on the link's handle.
+
 **The start on an object** (`0x0019A020`; `0x0019A014` with no handle and no answer) takes a free entry, begins it for
 the name (`0x001E02B4`, or with a handle `0x001DF624`, which prepares the sound on it), lists it on the object, pauses
 it when the object is paused (+0x48), and gives it the object's volumes (+0x40, +0x44) unless the marks have

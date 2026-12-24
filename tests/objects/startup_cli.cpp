@@ -4,6 +4,7 @@
 // reads from the original. A case whose operation stops the program (a fault of the original's, guarded) ends there,
 // with the message on stderr.
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -13,6 +14,7 @@
 #include <map>
 #include <memory>
 #include <new>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -108,6 +110,8 @@
 #include "enemy_made_ops.h"
 #include "link_models_ops.h"
 #include "world_ops.h"
+#include "game/effect/sound_links.h"
+#include "game/effect/sound_play.h"
 #include "game/sound/actor_sounds.h"
 #include "camera_ops.h"
 #include "renew.h"
@@ -262,6 +266,8 @@ constexpr uint32_t kSave = kSoundCmdAt + 0x1680;   // the object at 0x0070B728 o
 std::string soundText(const albw::sound::LibrarySound* s);
 uint32_t handleAddr(const albw::sound::SoundHandle* h);
 uint32_t startableAddr(const albw::sound::Part10C428* p);
+// The part a test took from a sound object (sound_play_ops.h): what still points into it is numbered as before.
+decltype(albw::sound::Entry109994::part) gTakenPart = nullptr;
 // An object of one of the sound system's pools by its slot (its place in the pool's buffer, as the pool makes its
 // objects in order), as startup_soundcmd.py numbers them: ffffffff for none or an object of no slot.
 template <class T>
@@ -651,6 +657,11 @@ uint32_t handleAddr(const albw::sound::SoundHandle* h) {
     for (int32_t i = 0; i < es.ptrNum; ++i)
         if (&es.at(i)->handle20 == h)
             return slotAddr(es, uint32_t(i)) + 0x20;
+    if (const albw::Object70A500* const links = albw::Object70A500::sInstance)   // a link's entry, at its +0x44
+        if (const albw::Pool48* const pool = links->pool48)
+            for (int32_t i = 0; i < pool->count; ++i)
+                if (&pool->entries[i].handle == h)
+                    return addr(pool->entries) + 8 + 0x48 * uint32_t(i) + 0x44;
     return 0;
 }
 // What a sound is held or started through, by its address on the original's side: the second machine's +0x64, the
@@ -663,6 +674,8 @@ uint32_t startableAddr(const albw::sound::Part10C428* p) {
         return addr(sys->machine2) + 0x64;
     if (p == sys->ring40)
         return addr(sys->ring40);
+    if (gTakenPart && p == &gTakenPart->part)
+        return addr(gTakenPart) + 4;
     const auto& os = sys->pool38->entries;
     for (int32_t i = 0; i < os.ptrNum; ++i)
         if (os.at(i)->part && p == &os.at(i)->part->part)
@@ -882,6 +895,7 @@ std::string sceneSoundAfter() {
 #include "sound_end_ops.h"
 #include "world_sound_ops.h"
 #include "placed_sound_ops.h"
+#include "sound_play_ops.h"
 
 // The ops on the sound at a scene change and the buttons' sounds (startup_soundcmd.py's SCENE_OPS).
 bool sceneSoundOp(const std::string& op, const std::string& text, std::string& answer, std::string& blocks) {
@@ -2538,6 +2552,8 @@ int main() {
             // and at its end (startup_sound_end.py)
         } else if (placed_sound_ops::op(op, text, answer, blocks)) {
             // a placed actor's sounds by name (startup_placed_sound.py)
+        } else if (sound_play_ops::op(op, text, answer, blocks)) {
+            // a link's sounds started, stepped and stopped (sound_play_read.py)
         } else if (world_sound_ops::op(op, text, answer, blocks)) {
             // what the world tells the sound (startup_world_sound.py)
         } else if (sceneSoundOp(op, text, answer, blocks)) {

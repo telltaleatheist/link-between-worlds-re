@@ -12,6 +12,8 @@
 #include "game/sead/safe_string.h"
 #include "game/sead/list.h"
 #include "game/sead/singleton.h"
+#include "game/sound/sound_library.h"
+#include "game/sound/sound_ranges.h"
 
 namespace sead {
 class Heap;
@@ -70,12 +72,35 @@ struct PoolEntry48 {
     static constexpr uint32_t k3dsSize = 0x48;
     PoolEntry48();
     sead::TListNode<PoolEntry48> node{this};   // +0x00: in its link's `playing`
-    uint32_t m08, m0C, m10;
-    int32_t m14;                // -1
-    uint8_t m18;
-    uint32_t m1C, m20;
-    uint8_t m24;
-    uint32_t m3C, m40, m44;
+    sound::RangePair start;     // +0x08 to +0x18: what it was started with; +0x14, the sound's number, -1
+    SoundLink* link = nullptr;                  // +0x1C: its link; null while it is free
+    sound::Entry109994* object = nullptr;       // +0x20
+    uint8_t state = 0;          // +0x24: 1 waits `delay`, 2 is prepared, 3 is started, 4 is over
+    float volume = 0.0f;        // +0x28: these are set as it is made
+    float pitch = 0.0f;         // +0x2C
+    float m30 = 0.0f;           // +0x30
+    int32_t delay = 0;          // +0x34
+    int32_t hold = 0;           // +0x38: the steps it is still asked for
+    uint32_t serial = 0;        // +0x3C
+    uint32_t m40 = 0;           // +0x40
+    sound::SoundHandle handle;  // +0x44
+};
+
+// What may stand over the sounds of a Pool48 (its +0x24). Nothing ported makes one.
+struct SoundFilterCall {
+    const sound::RangePair* start;   // +0x00
+    SoundLink* link;                 // +0x04
+    sound::SoundHandle* handle;      // +0x08: null before there is an entry
+    PoolEntry48* entry;              // +0x0C
+};
+class SoundFilter {
+public:
+    virtual bool refuses(const SoundFilterCall& call) = 0;   // +0x00: not to be made
+    virtual void started(const SoundFilterCall& call) = 0;   // +0x04
+    virtual void stepped(const SoundFilterCall& call) = 0;   // +0x08
+
+protected:
+    ~SoundFilter() = default;
 };
 
 // Six things that went wrong with effects, each kept for so many steps (0x3C8 bytes). Nothing ported makes one: the first
@@ -144,8 +169,11 @@ struct Pool48 {
     int32_t count = 0x100;            // +0x18
     uint32_t m1C = 0;                 // +0x1C
     LinkFiles* files = nullptr;       // +0x20: the sounds' links
-    uint32_t m24 = 0;                 // +0x24
+    SoundFilter* m24 = nullptr;       // +0x24
 };
+
+// 0x00714D08: the number the next sound entry is given; never 0.
+extern uint32_t gSoundSerial;
 
 // The ten options' names (sead::SafeStrings at 0x00735DE4, "Option_0" to "Option_9"), as the static initializer
 // 0x0059A5F8 makes them.

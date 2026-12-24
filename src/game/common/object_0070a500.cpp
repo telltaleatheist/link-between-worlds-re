@@ -103,8 +103,9 @@ void PoolEntry40::letGo() {
 }
 
 // 0x004A72B4
-PoolEntry48::PoolEntry48()
-    : m08(0), m0C(0), m10(0), m14(-1), m18(0), m1C(0), m20(0), m24(0), m3C(0), m40(0), m44(0) {}
+PoolEntry48::PoolEntry48() { start.m0C = 0xFFFFFFFFu; }
+
+uint32_t gSoundSerial = 1;
 
 namespace {
 

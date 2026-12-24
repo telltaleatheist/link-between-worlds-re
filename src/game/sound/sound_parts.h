@@ -298,6 +298,11 @@ public:
     // when given, is the hold's answer, 0x15 at most. Null when it may not start (+0x4A clear, the id 0xFFFFFFFF,
     // +0x49 clear, or with +0x4B the sound's player not 5 to 7), no entry is free, or the hold failed.
     Entry109A64* startSound(uint32_t id, Part10A464* record, SoundHandle* handle, int32_t* out);
+    // 0x0019A4D4, its virtual +0x00: the archive's sound `id` prepared on `handle` by its name, as the marks of a
+    // placed actor's sounds say when it is such an actor's (effect/sound_play.cpp). Whether an entry was begun.
+    bool startById(SoundHandle& handle, uint32_t id, int32_t* out);
+    // 0x0019A364, its virtual +0x04: held on `handle`.
+    bool holdById(SoundHandle& handle, uint32_t id, int32_t* out) { return startSound(id, nullptr, &handle, out) != nullptr; }
     // 0x0019A6C8: its part set up as a 3D actor through the sound system (0x00588078).
     void setUp3D();
     // 0x0019AA88: startSound with no handle and no answer.

@@ -138,12 +138,16 @@ def effect_links(c):
          [o for off, v in ((0x3B, 0), (0x3C, 0), (0x3B, 1)) for o in ('lnset 0 %x %x' % (off, v), 'lnplay 0 Name %s 0' % one)])
 
     # Each thing that is not ported
-    for ops, at in ((['lnmake 0', 'lnstart 0 Silent 1', 'lnrun 1', 'lnend 0'], 0x004A6784),
-                    (['lnmake 0', 'lnstart 0 Silent 1', 'lnplays 0 s 3', 'lnend 0'], 0x004A6DE0),
-                    (['lnmake 0', 'lnstart 0 Calls 0', 'lnbegin 0 First'], 0x00111AA0),
-                    (['lnmake 0', 'lnstart 0 Calls 0', 'lnplays 0 e 3 n n 0', 'lnrun 1', 'lnend 0'], 0x004A2934),
-                    (['lnmake 0', 'lngive 0 s', 'lnplay 0 Name 0 0'], 0x0010F9AC), (['lnmake 0', 'lngive 0 s', 'lnstart 0 Calls 0'], 0x0010F9AC)):
+    for ops, at in ((['lnmake 0', 'lnstart 0 Calls 0', 'lnbegin 0 First'], 0x00111AA0),
+                    (['lnmake 0', 'lnstart 0 Calls 0', 'lnplays 0 e 3 n n 0', 'lnrun 1', 'lnend 0'], 0x004A2934)):
         case(ready + ops, 'notported@%x' % at)
+    # the sounds' links stepped with nothing going, a sound let go at a thing's end, and one called for by name
+    # (startup_sound_play has the rest)
+    case(ready + ['lnmake 0', 'lnstart 0 Silent 1', 'lnrun 1', 'lnend 0'])
+    case(ready + ['lnmake 0', 'lnstart 0 Silent 1', 'lnplays 0 s 3', 'lnend 0'])
+    case(ready + ['lnmake 0', 'lngive 0 s', 'lnplay 0 Name 0 0'])
+    # made up: a sounds' link with one list, and a thing that plays on a later one
+    case(ready + ['lnmake 0', 'lngive 0 s', 'lnstart 0 Calls 0'], 'ours@10f9f4')
 
     # The counters of a user's name stop as its part of the file is taken in, but while held
     for held in (0, 1):

@@ -2,6 +2,7 @@
 #include "game/effect/sound_links.h"
 
 #include <algorithm>
+#include <cstring>
 
 #include "game/common/object_0070a500.h"
 #include "game/effect/link_read.h"
@@ -59,6 +60,13 @@ int32_t readRanges(std::vector<T>& made, const LinkFile& file, uint32_t offset, 
     return most;
 }
 
+void readFloats(float (&to)[2], const uint8_t* from) {
+    for (int i = 0; i < 2; ++i) {
+        const uint32_t word_ = le32(from + 4 * i);
+        std::memcpy(&to[i], &word_, 4);
+    }
+}
+
 void readCalls(SoundCalls& c, const LinkFile& file, uint32_t user, const Tables& t) {
     const uint8_t* const h = file.data + user;
     c.groupCount = static_cast<int32_t>(le32(h + 0xC));
@@ -74,6 +82,19 @@ void readCalls(SoundCalls& c, const LinkFile& file, uint32_t user, const Tables&
             call.material = static_cast<int32_t>(le32(p + 0xC));
             call.option = static_cast<int32_t>(le32(p + 0x14));
             call.sound = le32(p + 0x1C);
+            sound::RangeEntry range;
+            range.number = le32(p);
+            range.m0C = le32(p + 0xC);
+            range.m14 = le32(p + 0x14);
+            readFloats(range.range20, p + 0x20);
+            readFloats(range.range28, p + 0x28);
+            readFloats(range.range30, p + 0x30);
+            range.range38[0] = static_cast<int16_t>(le16(p + 0x38));
+            range.range38[1] = static_cast<int16_t>(le16(p + 0x3A));
+            range.held = p[0x40];
+            range.follows = p[0x41];
+            range.weighted = p[0x42];
+            c.ranges.push_back(range);
             call.place = text(file, t.shared + le32(p + 0x3C), 0x004A6BE4);
             call.b42 = p[0x42];
             p += 0x44;
@@ -85,6 +106,17 @@ void readCalls(SoundCalls& c, const LinkFile& file, uint32_t user, const Tables&
         for (SoundSlotCall& call : c.slotCalls) {
             call.called = le32(p + 8);
             call.flags = le16(p + 0x18);
+            call.start = static_cast<int32_t>(le32(p + 0x10));
+            call.end = static_cast<int32_t>(le32(p + 0x14));
+            sound::RangeEntryB range;
+            readFloats(range.range1C, p + 0x1C);
+            readFloats(range.range24, p + 0x24);
+            readFloats(range.range2C, p + 0x2C);
+            range.range34[0] = static_cast<int16_t>(le16(p + 0x34));
+            range.range34[1] = static_cast<int16_t>(le16(p + 0x36));
+            range.flags = call.flags;
+            range.fade = static_cast<int16_t>(le16(p + 0x1A));
+            c.slotRanges.push_back(range);
             p += 0x3C;
         }
     }
@@ -125,6 +157,9 @@ void SoundUserFile::take(SoundUserFile* self, const LinkFound& found) {
     const auto number = [&](const NameList* list, const uint8_t* offset) {
         return list ? list->find(text(file, t.names + le32(offset), 0x00581818), 0xFFFF) : 0xFFFF;   // 0x005817F0
     };
+    c.rangeNames.clear();
+    for (const SoundCallGroup& group : c.groups)
+        c.rangeNames.push_back({0, group.name, group.first, group.last});
     for (SoundCallGroup& group : c.groups)
         for (int32_t i = group.first; i <= group.last; ++i) {
             SoundCall& call = c.calls[std::size_t(i)];
@@ -133,6 +168,8 @@ void SoundUserFile::take(SoundUserFile* self, const LinkFound& found) {
             if (call.b42 == 0) {
                 call.material = number(materials, p + 8);
                 call.option = number(options, p + 0x10);
+                c.ranges[std::size_t(i)].m0C = static_cast<uint32_t>(call.material);
+                c.ranges[std::size_t(i)].m14 = static_cast<uint32_t>(call.option);
             }
             if (call.sound == 0)
                 call.sound = linkedSoundId(text(file, t.names + le32(p + 0x18), 0x004A6A68));

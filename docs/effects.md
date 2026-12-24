@@ -919,8 +919,7 @@ its sounds name (`0x004A6568`), and a byte is set aside for each slot's call. A 
    memory, and the user's part of it, stay taken until the heap goes.
 4. The thing leaves the list of those stepped.
 
-What starts, steps and ends a sound is not ported, and each stops by its address (`EffectLinkParts`): `0x0010F9AC`, `0x004A6784`, `0x004A6DE0`, and
-`0x004A6694`, the sound of an effect's name. An effect's own part is below, "An effect by its name".
+Starting, stepping and ending an effect and a sound are ported ("An effect by its name", "The sounds that go").
 
 **Where an actor's places are** (`0x00544010`): with a model that has joints, the matrix of the joint of that name; with one that has none,
 the model's own; without a model, nowhere.
@@ -996,6 +995,42 @@ the six places filled, and what is read through null. An effect's emitters, its 
 each entry ever started, of the sets answered with and of the six places is compared. `effect_frame_ended` ends whole sets with their emitters and particles. `startup_model_anim`,
 `startup_model_play` and `startup_area` start clips of animators that tell their effects.
 
+## The sounds that go
+
+`src/game/effect/sound_play.cpp`. A link has lists (three for a thing's own); each list follows one of its user's slots, the thing's state or clip.
+
+**A name said** (`0x0010F9AC`, with the frame and the list). The slot of that name is looked for (`0x00110318`, sorted by name). What the slot
+before started is stopped, for each of its calls whose fade is 0 or more (`0x00110118`). The new slot's calls that are due at this frame start:
+a call is due from its start frame until its end frame, or for good when the end is below 0.
+
+**A slot's call** makes a sound by its own number in the archive (flag 0x10) or through one of the user's groups: the group's name is looked up
+(`0x00110B44`) with the link's two numbers, the ground's material and the option (`docs/sound.md`, "Parameter ranges"). What it is held with
+(flag 8), or the call's byte +0x40, decides the rest: a held sound asked for again while it goes is kept going (`0x001108B0`), any other is new
+(`0x00110988`).
+
+**The sound of an effect's name** (`0x004A6694`) is the call the group of that name has for the link's two numbers, started in no list.
+
+**Each step** (`0x004A6784`). Each list starts the calls whose start the frames since the last step passed, a held one at every step inside its
+frames and, once started, outside them too; a call with flag 1 starts once. A call whose end was passed has its sounds stopped over its fade.
+Then every sound that goes steps (`0x004A6E40`): it waits a delay drawn for it, takes a sound object from the link's owner and starts
+(`0x004A7058`), and is given its volume, pitch and third value, its own and the call's drawn and combined. One that is over is let go
+(`0x004A6DE0`): the object goes back to the owner. That function stops a held sound first only when its second argument is not 0, and the step
+gives 0.
+
+**The entries** are the second pool's 256 (0x48 bytes each). A new one takes the next free, looking once round from where the last look
+ended (`0x00110FA0`); with all taken the sound is left out. Each gets the next number of a count that skips 0.
+
+**An actor's sound object** (`0x0029788C`) is one of the sound system's, listed with the actor. Its start (`0x0019A4D4`) asks the archive for
+the sound's name, lets a placed actor's marks change it or refuse it (`docs/sound.md`, "A placed actor's sounds"), and prepares it; its hold
+(`0x0019A364`) goes by the number.
+
+**Never used by the game:** a link made with its byte +0x38 set takes a sound object and makes nothing (`0x004A6848` leaves it 0), and a
+filter may stand over the pool (+0x24), which nothing ported makes.
+
+**The test** (`startup_sound_play`, `tests/differential/test_sound_play.py`, `tests/objects/sound_play_read.py`) runs made-up sounds' files with
+a made-up sound library, and users from the player's own link file, comparing every library call in order and the links, the entries
+and the sound objects.
+
 ## Departures
 
 All are FIX (A) in `docs/fixes.md`:
@@ -1046,6 +1081,8 @@ All are FIX (A) in `docs/fixes.md`:
 
 - What the links call: a sound started, stepped or ended (listed in "The links"), an effect's emitters made (`0x00111AA0`) and its step (`0x004A2934`),
   what the pool's ring of links is stepped with (`0x00352034`), and the sound an actor is given (`0x0029788C`).
+- What the links call for effects: started, stepped or ended (listed in "The links"), and a thing's links stepped (`0x003524B0`,
+  `0x00352034`).
 
 - What sends a GPU block's records (0x0060226C and the GSP request queue under it) and the cache flush: there is no
   GSP on a PC, and the renderer is handed the bytes and the records instead (docs/fixes.md).

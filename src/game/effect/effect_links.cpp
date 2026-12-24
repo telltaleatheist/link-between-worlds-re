@@ -11,6 +11,7 @@
 #include "game/effect/effect_resource.h"
 #include "game/effect/effect_system.h"
 #include "game/effect/link_read.h"
+#include "game/effect/sound_play.h"
 #include "game/graphics/model_animator.h"
 #include "game/graphics/model_instance.h"
 #include "game/sead/heap.h"
@@ -30,21 +31,21 @@ using links::word;
 
 EffectLinkParts gEffectLinkParts = {
     [](EffectLink* link, const char* name, int32_t frame, int32_t how) { link->play(name, frame, how); },
-    [](SoundLink*, const char*, int32_t, int32_t) { notPorted(0x0010F9AC); },
+    playLinkSounds,
     [](const display::ModelAnimator& clips, int32_t clip) { return clips.nameOf(uint32_t(clip)); },
     [](EffectUserFile* file, const char* name) { return there(file, 0x00111014).findGroup(name); },
     [](EffectLink& link, const EffectStart& what, int32_t material, int32_t option, int32_t light) {
         return link.start(what, material, option, light);
     },
     [](EffectLink* link) { link->step(); },
-    [](SoundLink*) { notPorted(0x004A6784); },
+    stepLinkSounds,
     [](PoolEntry40& entry) { entry.end(); },
     [](effect::Slot288& set) { there(set.system, 0x003F8074).endSet(set); },
-    [](PoolEntry48&, int32_t) { notPorted(0x004A6DE0); },
+    releaseSoundEntry,
     [](display::ModelInstance& model, const sead::SafeString& name) { return model.joint(name); },
     [](PoolEntry40&, const EffectCall&) { notPorted(0x00111AA0); },
     [](PoolEntry40&) -> int32_t { notPorted(0x004A2934); },
-    [](SoundLink&, const char*) { notPorted(0x004A6694); },
+    playLinkSoundOf,
 };
 
 namespace {

@@ -77,6 +77,9 @@ struct Thing final : albw::EffectOwner {
 } gThing;
 
 struct SoundThing final : albw::SoundOwner {
+    // never asked: the original's made-up thing has no such virtuals
+    albw::sound::Entry109994* takeObject() override { return nullptr; }
+    void giveBack(albw::sound::Entry109994*) override {}
     const float* placeOf(const char* name) override {
         const float* const at = gThing.placeOf(name);
         gLog[gLog.rfind('?')] = '!';
@@ -512,7 +515,7 @@ void image(BlockImage& img, const SoundLink& o, const SoundUser& user) {
     if (o.lists && o.listCount > 0) {
         const Writer l = cleared(img, a3(o.lists), 0xC * uint32_t(o.listCount));
         for (int32_t i = 0; i < o.listCount; ++i) {
-            l.u32(0xC * uint32_t(i), o.lists[i].m00);
+            l.u32(0xC * uint32_t(i), o.lists[i].m00 ? 1u : 0u);   // no list is going
             l.u32(0xC * uint32_t(i) + 4, uint32_t(o.lists[i].m04));
             l.u32(0xC * uint32_t(i) + 8, uint32_t(o.lists[i].m08));
         }
@@ -609,7 +612,7 @@ void entries(BlockImage& img, const Object70A500& s) {
         const Writer w = cleared(img, entryAt(e), 0x48);
         w.u32(0, at.at(e->node.prev));
         w.u32(4, at.at(e->node.next));
-        w.u32(0x14, uint32_t(e->m14));
+        w.u32(0x14, e->start.m0C);
     }
 }
 
@@ -676,7 +679,7 @@ void linksImage(BlockImage& img) {
         p.u32(0x18, uint32_t(second->count));
         p.u32(0x1C, second->m1C);
         p.u32(0x20, a3(second->files));
-        p.u32(0x24, second->m24);
+        p.u32(0x24, second->m24 ? 1u : 0u);
         files(img, second->files);
     }
     for (const albw::CommonEffects* c : gCommons) {

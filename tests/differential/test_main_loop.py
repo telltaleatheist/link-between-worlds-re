@@ -159,5 +159,5 @@ WAIVE = _waive() + [
 
 @test('startup_main_loop', sources=startup_run.SOURCES + ME)
 def main_loop(c):
-    cases = [(NORMAL, o, 'notported@10f9ac') if o is WHOLE else (NORMAL, o) for o in OPS]
+    cases = [(NORMAL, o, 'notported@51aa64') if o is WHOLE else (NORMAL, o) for o in OPS]
     startup_run.run(c, 'startup_main_loop', cases, waive=WAIVE, functions=FUNCTIONS)

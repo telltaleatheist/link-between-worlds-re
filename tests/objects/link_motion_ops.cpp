@@ -94,7 +94,7 @@ std::string played(F what) {
     for (const albw::EffectLinkList& l : h.lists)
         out += "0," + hx(uint32_t(l.frame)) + "," + hx(uint32_t(l.last)) + ",";
     for (const albw::SoundLinkList& l : h.soundLists)
-        out += hx(l.m00) + "," + hx(uint32_t(l.m04)) + "," + hx(uint32_t(l.m08)) + (&l == h.soundLists ? "," : "");
+        out += hx(l.m00 ? 1u : 0u) + "," + hx(uint32_t(l.m04)) + "," + hx(uint32_t(l.m08)) + (&l == h.soundLists ? "," : "");
     return out;
 }
 

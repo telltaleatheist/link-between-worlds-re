@@ -366,7 +366,8 @@ struct EffectLinkParts {
     void (*endSet)(effect::Slot288& set);                                                      // 0x003F7FA0
     void (*stopSound)(PoolEntry48& entry, int32_t how);                                        // 0x004A6DE0
     uint32_t (*joint)(display::ModelInstance& model, const sead::SafeString& name);            // 0x00564A78: 0xFFFF for none
-    // Not ported: an effect's emitters started, a step of an effect (not 0 once it is over), the sound of an effect's name.
+    // Not ported: an effect's emitters started, a step of an effect (not 0 once it is over). The sound of an effect's name
+    // (sound_play.h).
     void (*startEmitters)(PoolEntry40& entry, const EffectCall& call);                         // 0x00111AA0
     int32_t (*stepEffect)(PoolEntry40& entry);                                                 // 0x004A2934
     void (*soundOf)(SoundLink& link, const char* name);                                        // 0x004A6694

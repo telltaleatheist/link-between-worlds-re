@@ -128,6 +128,8 @@ public:
     // 0x002978FC, where the 3DS has it at `address3ds`.
     ActorSounds(uint32_t address3ds, EffectOwner* places_, Actor* actor_);
     const float* placeOf(const char* name) override;   // 0x00540AF8: what the actor says
+    sound::Entry109994* takeObject() override;         // 0x0029788C
+    void giveBack(sound::Entry109994* object) override;   // 0x002978EC
 
     EffectOwner* places;   // +0x14: the actor's part at +0x320
     Actor* actor;          // +0x18

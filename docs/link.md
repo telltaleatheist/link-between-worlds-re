@@ -1532,7 +1532,7 @@ What comes back is asked for its class (`0x0052ED54`) and kept at +0x14 of the o
 Last the sound object at `0x00711F50` is told of him (`0x0014A0E8`), which keeps him at its +0x58 and hands him on; what it does with him is not traced here.
 
 **4. Set up** (`0x0014E5FC`, ported, calls his slot +0x3C, `0x001DBEE4`). His effects get two numbers, 352 and 178. He has 178 states; that this is why, and what 352 is, is not checked.
-They are given his model's joints, and the name "PlayerObject" to look their links up by (`0x003525AC`). The first name called out, `onInitialize` (`0x003528F0`), starts its effects (docs/effects.md, "An effect by its name"), and stops at the sounds of that name: `0x0010F9AC`, K15.
+They are given his model's joints, and the name "PlayerObject" to look their links up by (`0x003525AC`). The first name called out, `onInitialize` (`0x003528F0`), starts its effects (docs/effects.md, "An effect by its name") and the sounds of that name (`0x0010F9AC`).
 
 ### How he is made in our code
 

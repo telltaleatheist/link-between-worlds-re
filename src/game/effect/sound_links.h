@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "game/sead/list.h"
+#include "game/sound/sound_ranges.h"
 
 namespace sead {
 class Heap;
@@ -20,10 +21,17 @@ struct NameList;
 struct LinkFound;
 struct SoundUser;
 
+namespace sound {
+class Entry109994;
+}  // namespace sound
+
 // What a thing's sounds are made for: it gives each a sound object, takes it back (its virtuals +0x00 and +0x04, 0x0029788C and
 // 0x002978EC) and is asked where the place of a name is. Every actor with sounds has one, at its +0x408.
 class SoundOwner {
 public:
+    // The virtual +0x00: a sound object for one of its sounds, or null. +0x04: one given back.
+    virtual sound::Entry109994* takeObject() = 0;
+    virtual void giveBack(sound::Entry109994* object) = 0;
     // The virtual +0x08 (0x00540AF8, which asks the thing itself, EffectOwner::placeOf): the matrix of that name; null for none.
     virtual const float* placeOf(const char* name) = 0;
 
@@ -56,6 +64,8 @@ struct SoundSlot {
 // One thing made to sound by a slot (0x3C bytes in the file).
 struct SoundSlotCall {
     SoundSlot* slot = nullptr;   // +0x04
+    int32_t start = 0;           // +0x10: the frame it starts at
+    int32_t end = 0;             // +0x14: the frame it is over at; below 0 none
     uint32_t called = 0;         // +0x08: a sound's number in the archive with bit 4 of `flags` set, else one of the user's
                                  // groups; +0x0C is where a group of that number is, a sound's number too
     uint16_t flags = 0;          // +0x18
@@ -70,6 +80,10 @@ struct SoundCalls {
     std::vector<SoundSlot> slots;
     std::vector<SoundCall> calls;
     std::vector<SoundSlotCall> slotCalls;
+    // The same records as sound_ranges.h reads them, one a group, a call and a slot's call.
+    std::vector<sound::RangeName> rangeNames;
+    std::vector<sound::RangeEntry> ranges;
+    std::vector<sound::RangeEntryB> slotRanges;
 };
 
 // A user's part of the file, or none (0x24 bytes; +0x04 to +0x18 are its tables' places in the file).
@@ -118,8 +132,9 @@ struct SoundLinkArg {
 
 // One of a link's lists of the sounds that go (0xC bytes; 0x004A6510).
 struct SoundLinkList {
-    uint32_t m00 = 0;
-    int32_t m04 = -1, m08 = -1;
+    const SoundSlot* m00 = nullptr;   // +0x00: the slot that is going
+    int32_t m04 = -1;                 // +0x04: the frame it is at
+    int32_t m08 = -1;                 // +0x08: the frame it was stepped to
 };
 
 // Where one of a link's sounds is, for each that names a place (8 bytes).

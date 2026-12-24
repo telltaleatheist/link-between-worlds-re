@@ -564,20 +564,20 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0010F924	52	unmatched		unknown	no evidence	src/game/sead/thread.cpp sead::MessageQueue::MessageQueue	startup_chain				
 0010F958	24	honest	src/work7/gpt15/func_0010F958.cpp	unknown	no evidence	src/game/effect/effect_played.cpp albw::EffectLink::play	effect_played		layout		0010F970
 0010F970	60	honest	src/work7/gpt15/variants/0010F970/v0.cpp	unknown	no evidence	src/game/effect/effect_played.cpp albw::EffectLink::play	effect_played		layout		
-0010F9AC	412	unmatched		unknown	no evidence						
+0010F9AC	412	unmatched		unknown	no evidence	src/game/effect/sound_play.cpp playLinkSounds	startup_sound_play				
 0010FB48	100	unmatched		unknown	no evidence						
 0010FBAC	188	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/crt/c_string.cpp gameStrcmp (the host's strcmp)	startup_layout_archive				
 0010FC68	32	honest	src/work7/gpt15/variants/0010FC68/v0.cpp	unknown	no evidence				free		
 0010FC88	160	unmatched		engine	sdk: albw-native area 'framework'						
 0010FD28	116	honest	src/work7/ds1/func_0010FD28.cpp	engine	sdk: albw-native area 'math'	src/game/sead/random.cpp sead::Random::Random, init	startup_chain		free		
 0010FD9C	740	unmatched		unknown	no evidence	src/game/effect/effect_played.cpp albw::EffectLink::play	effect_played				
-00110080	76	honest	src/work7/gpt23/func_00110080.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout		
-001100CC	76	honest	src/work7/gpt15/variants/001100CC/v1.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout		
-00110118	196	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
-001101DC	104	honest	src/work8/lead/matched_1020/001101DC.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout		
-00110244	104	honest	src/work8/lead/matched_1020/00110244.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout		
+00110080	76	honest	src/work7/gpt23/func_00110080.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/sound_play.cpp startSlotCall	startup_sound_play		layout		
+001100CC	76	honest	src/work7/gpt15/variants/001100CC/v1.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/sound_play.cpp startSlotCall	startup_sound_play		layout		
+00110118	196	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/sound_play.cpp stopSlotCall	startup_sound_play				
+001101DC	104	honest	src/work8/lead/matched_1020/001101DC.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/sound_play.cpp startSlotCall	startup_sound_play		layout		
+00110244	104	honest	src/work8/lead/matched_1020/00110244.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/sound_play.cpp startSlotCall	startup_sound_play		layout		
 001102AC	108	honest	src/work7/ds1/func_001102AC.cpp	graphics-code	sandwich: 4 unlabelled between 00110244 and 0011038C	src/game/effect/effect_played.cpp albw::EffectUserFile::findSlot	effect_played		layout		
-00110318	108	honest	src/work7/ds1/func_00110318.cpp	graphics-code	sandwich: 4 unlabelled between 00110244 and 0011038C				layout		
+00110318	108	honest	src/work7/ds1/func_00110318.cpp	graphics-code	sandwich: 4 unlabelled between 00110244 and 0011038C	src/game/effect/sound_play.cpp findSlot	startup_sound_play		layout		
 00110384	4	honest	src/work8/lead/matched_1020/00110384.cpp	graphics-code	sandwich: 4 unlabelled between 00110244 and 0011038C	src/work8/lead/matched_1020/00110384.cpp (upstream source, built natively)	upstream_graphics_code_1		free		00110388
 00110388	4	honest	src/work7/ds7/hid_empty.cpp	graphics-code	sandwich: 4 unlabelled between 00110244 and 0011038C	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_graphics_code_1		free		
 0011038C	36	honest	src/work7/gpt15/variants/0011038C/v0.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				free		001103B0
@@ -590,18 +590,18 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00110778	96	unmatched		unknown	no evidence						
 001107D8	112	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_played.cpp albw::EffectLink::startValue	effect_played				
 00110848	104	honest	src/work8/lead/matched_1020/00110848.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_played.cpp albw::PoolEntry40::end	effect_played,effect_links		layout		
-001108B0	216	unmatched		graphics-code	sandwich: 1 unlabelled between 00110848 and 00110988						00110988
-00110988	312	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'						
-00110AC0	44	honest	src/work7/gpt15/variants/00110AC0/v4.cpp	graphics-code	sandwich: 1 unlabelled between 00110988 and 00110AEC				layout		
-00110AEC	88	honest	src/work7/ds1/func_00110AEC.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout		
+001108B0	216	unmatched		graphics-code	sandwich: 1 unlabelled between 00110848 and 00110988	src/game/effect/sound_play.cpp holdSound	startup_sound_play				00110988
+00110988	312	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/sound_play.cpp addSound	startup_sound_play				
+00110AC0	44	honest	src/work7/gpt15/variants/00110AC0/v4.cpp	graphics-code	sandwich: 1 unlabelled between 00110988 and 00110AEC	src/game/effect/sound_play.cpp stopEntry	startup_sound_play		layout		
+00110AEC	88	honest	src/work7/ds1/func_00110AEC.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/sound_play.cpp startOf	startup_sound_play		layout		
 00110B44	440	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/sound/sound_ranges.cpp findRange	sound_ranges				
 00110CFC	72	unmatched		unknown	no evidence						
 00110D44	116	unmatched		crt/runtime	sdk: albw-native area 'crt/libc'	src/game/common/mem_copy.cpp mem_copy	mem_copy_clear				
 00110DB8	36	honest	src/work7/gpt15/variants/00110DB8/v2.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/sound/sound_parts.h RingEntry::stop	startup_sound_commands		layout		00110DDC
 00110DDC	20	honest	src/work5/templater/gen/func_00110DDC.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/sound/sound_commands.cpp stopHandle	startup_sound_commands		layout		
 00110DF0	248	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_played.cpp albw::EffectLink::start	effect_played				
-00110EE8	184	unmatched		graphics-code	sandwich: 2 unlabelled between 00110DF0 and 00111008						
-00110FA0	104	unmatched		graphics-code	sandwich: 2 unlabelled between 00110DF0 and 00111008						
+00110EE8	184	unmatched		graphics-code	sandwich: 2 unlabelled between 00110DF0 and 00111008	src/game/effect/sound_play.cpp setUpEntry	startup_sound_play				
+00110FA0	104	unmatched		graphics-code	sandwich: 2 unlabelled between 00110DF0 and 00111008	src/game/effect/sound_play.cpp takeEntry	startup_sound_play				
 00111008	108	honest	src/work8/opus_tp2/func_00111008.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/effect_played.cpp albw::EffectUserFile::findGroup	effect_played		layout		
 00111074	72	unmatched		graphics-code	sandwich: 1 unlabelled between 00111008 and 001110BC						
 001110BC	204	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/sound/sound_library.h SoundLibrary::stopSound; src/platform/audio/game_sound_library.cpp albw_audio::GameSoundLibrary; src/platform/audio/sound_player.cpp albw_audio::SoundPlayer; src/platform/audio/sound_limits.h albw_audio::sinkPriority	startup_sound_commands,gamesound_play,gamesound_limits,gamesound_player_settings				
@@ -612,7 +612,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 001114C0	336	unmatched		graphics-code	sandwich: 1 unlabelled between 001113A0 and 00111610	src/game/sound/sound_ranges.cpp drawRange30	sound_ranges				
 00111610	340	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/sound/sound_ranges.cpp drawRange28	sound_ranges				
 00111764	340	unmatched		graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/sound/sound_ranges.cpp drawRange20	sound_ranges				
-001118B8	64	honest	src/work7/gpt23/func_001118B8.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'				layout		
+001118B8	64	honest	src/work7/gpt23/func_001118B8.cpp	graphics-code	sdk: albw-native area 'gfx-middleware'	src/game/effect/sound_play.cpp isHeld	startup_sound_play		layout		
 001118F8	252	unmatched		unknown	no evidence	src/game/sound/sound_ranges.cpp drawRange38	sound_ranges				
 001119F4	32	unmatched		engine	sdk: albw-native area 'math'	src/game/engine/camera_math.cpp mtx34_copy	leaf_ptr_mtx34_copy				
 00111A14	12	honest	src/work5/templater/gen/func_00111A14.cpp	unknown	no evidence				free		
@@ -3807,12 +3807,12 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0019A248	148	unmatched		unknown	no evidence	src/game/sound/sound_frame_end.cpp albw::sound::Entry109994::sendAll130	startup_sound_end				
 0019A2DC	16	honest	src/work5/templater/gen/func_0019A2DC.cpp	unknown	no evidence	src/game/sound/sound_parts.h Part109994::resetPosition	startup_sound_commands		layout		
 0019A2EC	120	honest	src/work8/lead/matched_1020/0019A2EC.cpp	unknown	no evidence	src/game/sound/sound_frame_end.cpp albw::sound::Entry109994::calc	startup_sound_end		layout		
-0019A364	40	honest	src/work7/gpt16/func_0019A364.cpp	unknown	no evidence				free		
+0019A364	40	honest	src/work7/gpt16/func_0019A364.cpp	unknown	no evidence	src/game/sound/sound_parts.h albw::sound::Entry109994::holdById	startup_sound_play		free		
 0019A38C	136	honest	src/work8/sol2/session4/0019A38C.cpp	unknown	no evidence	src/game/sound/sound_pause.cpp albw::sound::Entry109994::pauseSounds	startup_sound_pause		layout		
 0019A414	176	honest	src/work8/lead/matched_1020/0019A414.cpp	unknown	no evidence				layout		
 0019A4C4	16	honest	src/work5/templater/gen/func_0019A4C4.cpp	unknown	no evidence	src/game/sound/sound_parts.h Part109994::setPosition	startup_sound_commands		layout		
-0019A4D4	472	unmatched		unknown	no evidence						
-0019A6AC	16	honest	src/work5/templater/gen/func_0019A6AC.cpp	unknown	no evidence				layout		
+0019A4D4	472	unmatched		unknown	no evidence	src/game/effect/sound_play.cpp albw::sound::Entry109994::startById	startup_sound_play				
+0019A6AC	16	honest	src/work5/templater/gen/func_0019A6AC.cpp	unknown	no evidence	src/game/effect/sound_play.cpp placeEntry	startup_sound_play		layout		
 0019A6BC	12	honest	src/work5/templater/gen/func_0019A6BC.cpp	unknown	no evidence				layout		
 0019A6C8	20	honest	src/work7/gpt16/func_0019A6C8.cpp	unknown	no evidence	src/game/sound/sound_entries.cpp albw::sound::Entry109994::setUp3D	startup_root_enter		layout		
 0019A6DC	156	honest	src/work8/lead/matched_1020/0019A6DC.cpp	unknown	no evidence	src/game/sound/sound_entries.cpp albw::sound::Entry109994::stopSound	startup_placed_sounds		layout		
@@ -7767,7 +7767,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00297750	48	honest	src/work7/gpt25/best/func_00297750.cpp	unknown	no evidence	src/game/sound/sound_entries.cpp albw::sound::Pool1078C0::setUp3D	startup_root_enter		layout		
 00297780	72	honest	src/work7/ds3/func_00297780.cpp	unknown	no evidence	src/game/sound/world_sound.cpp Pool1078C0::resetVolumes	startup_world_sound		free		
 002977C8	196	unmatched		unknown	no evidence	src/game/sound/sound_frame_end.cpp albw::sound::Pool1078C0::calc	startup_sound_end				
-0029788C	96	honest	src/work8/lead/matched_1020/0029788C.cpp	unknown	no evidence				layout		
+0029788C	96	honest	src/work8/lead/matched_1020/0029788C.cpp	unknown	no evidence	src/game/effect/sound_play.cpp takeActorSoundObject	startup_sound_play		layout		
 002978EC	16	honest	src/work7/gpt17/func_002978EC.cpp	unknown	no evidence	src/work7/gpt17/func_002978EC.cpp (upstream source, built natively)	upstream_unknown_6		free		
 002978FC	56	honest	src/work8/game_re2/reach/pass/002978FC.cpp	unknown	no evidence	src/game/actor/actor.cpp albw::ActorSounds::ActorSounds	link_made		layout		
 00297934	20	honest	src/work8/lead/matched_1020/00297934_replace_prov1.cpp	unknown	no evidence				layout		
@@ -16772,15 +16772,15 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A5D48	52	honest	src/work7/gpt28/func_004A5D48_nw.cpp	game-ui	sandwich: 4 unlabelled between 004A5C8C and 004A5DD8				layout		
 004A5D7C	92	honest	src/work7/ds6/func_004A5D7C.cpp	game-ui	sandwich: 4 unlabelled between 004A5C8C and 004A5DD8				layout		
 004A5DD8	1404	unmatched		game-ui	string: P_ArrowT_00 (2)						
-004A6354	444	unmatched		unknown	no evidence						
+004A6354	444	unmatched		unknown	no evidence	src/game/effect/sound_play.cpp stepList	startup_sound_play				
 004A6510	24	honest	src/work7/ds7/hid/auto_004a6510_0.cpp	unknown	no evidence	src/work7/ds7/hid/auto_004a6510_0.cpp (upstream source, built natively)	upstream_unknown_14		free		
 004A6528	64	honest	src/work7/ds6/func_004A6528.cpp	unknown	no evidence	src/game/effect/sound_links.cpp albw::SoundLink::setUp	effect_links		layout		004A6568
 004A6568	300	unmatched		unknown	no evidence	src/game/effect/sound_links.cpp albw::SoundLink::findPlaces	effect_links				
-004A6694	104	honest	src/work8/sol2/bodies/004A6694_23.cpp	unknown	no evidence				layout		
+004A6694	104	honest	src/work8/sol2/bodies/004A6694_23.cpp	unknown	no evidence	src/game/effect/sound_play.cpp playLinkSoundOf	startup_sound_play		layout		
 004A66FC	20	honest	src/work7/gpt20/func_004A66FC.cpp	unknown	no evidence	src/game/common/state_mgr.h StateLogB::setFrame; src/game/effect/effect_links.cpp ActorEffects::logFrame	startup_layout_frame,link_motion_play		layout		
 004A6710	116	honest	src/work8/lead/matched_1020/004A6710_replace_retype.cpp	unknown	no evidence				layout		
-004A6784	72	honest	src/work7/ds6/func_004A6784.cpp	enemies	callers: all 2 callers are enemies				layout		004A67CC
-004A67CC	124	unmatched		unknown	no evidence						
+004A6784	72	honest	src/work7/ds6/func_004A6784.cpp	enemies	callers: all 2 callers are enemies	src/game/effect/sound_play.cpp stepLinkSounds	startup_sound_play		layout		004A67CC
+004A67CC	124	unmatched		unknown	no evidence	src/game/effect/sound_play.cpp stepLinkSounds	startup_sound_play				
 004A6848	32	honest	src/work7/gpt28/func_004A6848.cpp	unknown	no evidence	src/game/effect/sound_links.h albw::SoundLinkArg::SoundLinkArg	effect_links		free		
 004A6868	212	unmatched		unknown	no evidence	src/game/effect/sound_links.cpp albw::SoundLink::SoundLink	effect_links				
 004A693C	548	honest	src/work8/opus4/004A693C.c	unknown	no evidence	src/game/effect/sound_links.cpp albw::SoundUserFile::take	effect_links		layout		
@@ -16796,11 +16796,11 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A6CD4	80	honest	src/work8/nm1/b16_pB.cpp	unknown	no evidence	src/game/effect/effect_links.cpp albw::LinkFiles::add	effect_links		layout		
 004A6D24	68	honest	src/work8/lead/matched_1020/004A6D24.cpp	unknown	no evidence	src/game/effect/effect_links.cpp albw::LinkFiles::LinkFiles	startup_h_tasks		layout		
 004A6D68	120	unmatched		unknown	no evidence	src/game/effect/sound_links.cpp albw::SoundUser::SoundUser	effect_links				
-004A6DE0	96	honest	src/work8/lead/matched_1020/004A6DE0_replace_pragma1126.c	unknown	no evidence				casts		
-004A6E40	480	unmatched		unknown	no evidence						
+004A6DE0	96	honest	src/work8/lead/matched_1020/004A6DE0_replace_pragma1126.c	unknown	no evidence	src/game/effect/sound_play.cpp releaseSoundEntry	startup_sound_play		casts		
+004A6E40	480	unmatched		unknown	no evidence	src/game/effect/sound_play.cpp stepEntry	startup_sound_play				
 004A7020	56	honest	src/work7/gpt20/func_004A7020.cpp	unknown	no evidence				layout		
-004A7058	364	unmatched		unknown	no evidence						
-004A71C4	240	unmatched		unknown	no evidence						
+004A7058	364	unmatched		unknown	no evidence	src/game/effect/sound_play.cpp startEntry	startup_sound_play				
+004A71C4	240	unmatched		unknown	no evidence	src/game/effect/sound_play.cpp placeEntry	startup_sound_play				
 004A72B4	64	unmatched		unknown	no evidence	src/game/common/object_0070a500.cpp albw::PoolEntry48::PoolEntry48	startup_h_tasks				
 004A72F4	396	unmatched		unknown	no evidence	src/game/effect/sound_links.cpp albw::makeSoundLink	effect_links				
 004A7480	88	honest	src/work8/lead/matched_1020/004A7480_replace_pragma1126.c	unknown	no evidence	src/game/effect/sound_links.cpp albw::SoundLink::letGo	effect_links		casts		004A74D8
@@ -21148,7 +21148,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 005817F0	96	honest	src/work8/lead/matched_1020/005817F0_replace_pragma1126.c	unknown	no evidence	src/game/common/object_0070a500.cpp albw::NameList::find	effect_links		casts		
 00581850	212	honest	src/work8/lead/matched_1020/00581850.cpp	unknown	no evidence	src/game/effect/effect_links.cpp albw::LinkFiles::findSounds	effect_links,actor_life		layout		
 00581924	164	honest	src/work8/lead/matched_1020/00581924.cpp	unknown	no evidence	src/game/effect/sound_links.cpp albw::linkedSoundId	effect_links		layout		
-005819C8	64	honest	src/work7/ds7/probe_batch14.cpp	unknown	no evidence				layout		
+005819C8	64	honest	src/work7/ds7/probe_batch14.cpp	unknown	no evidence	src/game/effect/sound_play.cpp follows	startup_sound_play		layout		
 00581A08	16	honest	src/work5/templater/gen/func_00581A08.cpp	unknown	no evidence	src/work5/templater/gen/func_00581A08.cpp (upstream source, built natively)	upstream_unknown_17		free		
 00581A18	192	unmatched		unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::cellOf	actor_life				
 00581AD8	76	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070C8E0::serialTaken	stage_entries				

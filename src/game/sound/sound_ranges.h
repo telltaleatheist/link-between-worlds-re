@@ -22,6 +22,10 @@ struct RangeEntry {
     float range30[2] = {};       // +0x30: (0x001114C0)
     int16_t range38[2] = {};     // +0x38: (0x001118F8)
     uint8_t weighted = 0;        // +0x42: its weight counts in a random pick
+    // What the sounds' step reads of the same record (effect/sound_play.cpp).
+    uint32_t number = 0;         // +0x00: which of its user's calls it is, as the places name them
+    uint8_t held = 0;            // +0x40: held, not only started
+    uint8_t follows = 0;         // +0x41: its place follows its owner each step
 };
 
 // The second kind of entry an evaluator reads, its ranges four bytes earlier.
@@ -30,6 +34,8 @@ struct RangeEntryB {
     float range24[2] = {};       // +0x24
     float range2C[2] = {};       // +0x2C
     int16_t range34[2] = {};     // +0x34
+    uint16_t flags = 0;          // +0x18: bit 2 follows, bit 3 held
+    int16_t fade = 0;            // +0x1A: the frames it stops over
 };
 
 // What an evaluator is given (0x11 bytes copied by 0x00110EE8): one entry of each kind and which of them count.

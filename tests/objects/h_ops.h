@@ -142,22 +142,22 @@ inline void pool48(BlockImage& img, const albw::Pool48* p) {
     w.u32(0x14, cookieArray(img, p->entries, uint32_t(p->count), [](W e, const albw::PoolEntry48& x) {
         e.u32(0, x.node.prev ? 1 : 0);
         e.u32(4, x.node.next ? 1 : 0);
-        e.u32(8, x.m08);
-        e.u32(0xC, x.m0C);
-        e.u32(0x10, x.m10);
-        e.u32(0x14, uint32_t(x.m14));
-        e.u8(0x18, x.m18);
-        e.u32(0x1C, x.m1C);
-        e.u32(0x20, x.m20);
-        e.u8(0x24, x.m24);
-        e.u32(0x3C, x.m3C);
+        e.u32(8, x.start.m00);
+        e.u32(0xC, x.start.a ? 1u : 0u);   // the pool's entries are as they were made: none has been started
+        e.u32(0x10, x.start.b ? 1u : 0u);
+        e.u32(0x14, x.start.m0C);
+        e.u8(0x18, x.start.mode);
+        e.u32(0x1C, x.link ? 1u : 0u);
+        e.u32(0x20, x.object ? 1u : 0u);
+        e.u8(0x24, x.state);
+        e.u32(0x3C, x.serial);
         e.u32(0x40, x.m40);
-        e.u32(0x44, x.m44);
+        e.u32(0x44, x.handle.sound ? 1u : 0u);
     }));
     w.u32(0x18, uint32_t(p->count));
     w.u32(0x1C, p->m1C);
     w.u32(0x20, p3(p->files));
-    w.u32(0x24, p->m24);
+    w.u32(0x24, p->m24 ? 1u : 0u);
     linkFiles(img, p->files);
 }
 
