@@ -25,6 +25,7 @@ class UnitHeap;
 namespace albw {
 namespace sound {
 class Entry109994;
+class Part10A464;
 }
 namespace display {
 class ModelInstance;
@@ -161,6 +162,18 @@ public:
     // 0x0014E2A0: whether anything of the collision lists `mask` that is not itself touches `shape`. `reaction` is its +0x3A0
     // when null; `listener` and `first` as CollisionQuery's.
     bool touches(Shape* shape, LineListener* listener, uint32_t mask, LineListener* first, const ActorReaction* reaction);
+
+    // Its sounds by name (actor/placed_sound.cpp; docs/sound.md, "A placed actor's sounds").
+    // 0x00150A84: the sound `name` started for it as the sound's marks say, kept by `record` when one is given.
+    // Whether it started. A caller whose `name` is a fixed string makes its end sure first.
+    bool playSound(const sead::SafeString& name, sound::Part10A464* record);
+    // 0x0014F0F8: what the marks ask before a start. `name` is changed to the sound of its kind or of a material
+    // where the archive has one (`renamed` set then). False when it is not to be started.
+    bool readySound(sead::BufferedSafeString& name, bool& renamed);
+    // 0x0014E670: `name` started by the sound object that goes with it (+0x3F4); with `also`, the entry answering to
+    // `alsoName` too.
+    bool startFollowingSound(const sead::SafeString& name, const sead::SafeString& alsoName, bool also,
+                             sound::Part10A464* record);
 
     // 0x001507A8, by the delegate +0x3BC (what calls it is not traced): not ported.
     void call1507A8(const void* what);

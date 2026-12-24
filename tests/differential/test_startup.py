@@ -1856,6 +1856,127 @@ def _scmd_functions():
 POPEN = 'popen 1 1 %x 0 0 0 0 0'   # the library's answers (startup_soundprep.py): an archive, the id the name has
 
 
+# A placed actor's sounds by name (docs/sound.md, "A placed actor's sounds").
+PLACED_FUNCTIONS = [(0x0014E670, 252), (0x0014F0F8, 1012), (0x00150A84, 508), (0x0019A014, 12), (0x0019A020, 540),
+                    (0x0019A6DC, 156), (0x001DF624, 84), (0x001E02B4, 72), (0x00527794, 136), (0x00569834, 80),
+                    (0x005881C8, 92)]
+PLACED_DATA = (_runs(0x0014E768, 0x0014E768) + _runs(0x0014F4D8, 0x0014F4E8) + _runs(0x00150C74, 0x00150C7C) +
+               _runs(0x0019A18C, 0x0019A198) + _runs(0x0019A238, 0x0019A238) + _runs(0x001DF674, 0x001DF674) + _runs(0x001E02F8, 0x001E02F8) +
+               _runs(0x00527818, 0x00527818))
+# The object's virtual setPosition writes nothing of the actor's, so the pointer read again after it is the one the
+# test before it saw (0x0014E6CC, 0x00150BD8). The entry 0x0019A020 took is not null where it asks again (0x0019A0EC,
+# 0x0019A114), and a value that is not above 0x15 is at most 0x15 (0x0019A188). A scan that found a string's end has
+# counted at most 0x40000 (0x0014F194, 0x00150AF8).
+PLACED_WAIVE = [(0x0014E6CC, 'held'), (0x00150BD8, 'held'), (0x0019A0EC, 'held'), (0x0019A114, 'held'),
+                (0x0019A188, 'failed'), (0x0014F194, 'failed'), (0x00150AF8, 'failed'), (0x0019A0E4, 'failed'),
+                (0x0019A0E8, 'failed'), (0x0019A10C, 'failed'), (0x0019A110, 'failed')]
+
+
+@test('startup_placed_sounds', sources=startup_run.SOURCES + ME)
+def placed_sounds(c):
+    """A placed actor's sounds by name (0x00150A84, 0x0014F0F8, 0x0014E670, src/game/actor/placed_sound.cpp) and what
+    they ask of the sound system and its objects (0x0019A020, 0x0019A014, 0x00527794, 0x0019A6DC, 0x001DF624,
+    0x001E02B4, 0x00569834, 0x005881C8), each with names the archive has and ones it has not, on made-up actors,
+    objects and archive (tests/objects/startup_placed_sound.py): every call to the sound library in order with what it
+    is given, and the words of the entries, their ramps, the objects, the positions and the actors after."""
+    code = startup_run.arm_original.code_bin_path().read_bytes()
+    kind = startup_run.startup_soundcmd.startup_placed_sound.kind_name
+    one = lambda *ops: (NORMAL, list(ops))
+    own = kind(code, 1)
+    soil, wood = own + '_Soil', 'x_Wood'
+    start = [POPEN % 0xFFFFFFFF, 'sring 1', 'ssnd 0 0 1', 'sinfo 4000002 0 0', 'sworld 0', 'sactor 1 1 0 0 7',
+             'sactor 1 1 0 0 9', 'pskind 0 2 3', 'pskind 1 18 4', 'sid x 5', 'sid y 6',
+             'sapos 0 3f800000 40000000 40400000', 'sapos 1 c0800000 0 bf800000']
+    w = lambda *ops: one(*start, *ops)
+    play = lambda name, a=0, r=0: 'pscall play %x %s %x' % (a, name, r)
+    cases = []
+    # Placed once: the first (an object taken, placed, the entry begun and kept), again in the same frame (the object
+    # kept, placed where it was), another sound, another actor; moved between
+    cases.append(w(play('x', r=1), play('x'), play('y', r=1), play('x', 1), 'sapos 0 0 0 0', play('x')))
+    # Going with the actor (0x10000000): the same
+    cases.append(w('psup 5 10000000', 'psup 6 10000000', play('x', r=1), play('x'), play('y', r=1), play('x', 1),
+                   'sapos 0 41200000 0 0', play('x')))
+    # No such sound: the first start failing (the object given back), then with the object kept, both ways
+    for marks in ((), ('psup ffffffff 10000000',)):
+        cases.append(w(*marks, 'psup 5 %x' % (0x10000000 if marks else 0), play('zz', r=1), play('x'), play('zz', r=1),
+                       play('zz')))
+    # The objects run out, both ways
+    cases.append(w(*['soget ffffffff'] * 0x60, play('x'), 'psup 5 10000000', play('x')))
+    # Not while the actor plays it (1), not while it is played anywhere (4), every one stopped first (8), the actor's
+    # own stopped first (2): the first, again, and another actor's beside it
+    for u in (1, 4, 8, 2, 6, 5, 9, 3, 0x10000001, 0x10000008, 0x10000002):
+        cases.append(w('psup 5 %x' % u, play('x'), play('x'), play('x', 1), play('y'), play('x')))
+    cases.append(w('psup 5 4', 'sid zz ffffffff', 'psup ffffffff 4', play('zz')))
+    cases.append(w('psup ffffffff 2', play('x'), play('zz'), 'psup 6 2', 'sid zz ffffffff', play('zz')))
+    cases.append(w('psup 5 1', 'sringl 1 5', play('x'), play('x')))
+    # Its kind's own sound (0x8000): none in the archive, one there (its marks then, and the entry answering to both),
+    # there with marks of its own, one with no record
+    cases.append(w('psup 5 8000', play('x', r=1), 'sid x_%s 21' % own, play('x', r=1), play('x'), 'psup 21 1',
+                   play('x'), 'psup 21 10000000', play('x', r=1), 'psup 21 10000001', play('x')))
+    # A material's sound (0x4000 by +0x392, 0x2000 by +0x393): there and not; 0x4000 goes before 0x2000; the kind's
+    # first, then the material's; the last material of the table
+    for bits in (0x4000, 0x2000, 0x6000):
+        cases.append(w('psup 5 %x' % bits, play('x'), 'sid x_%s 22' % 'Soil', play('x', r=1), 'sid x_Wood 23',
+                       play('x', r=1), play('x', 1), 'sid x_Close2 24', play('x', 1)))
+    cases.append(w('psup 5 8000', 'sid x_%s 21' % own, 'psup 21 4000', play('x'), 'sid %s 22' % ('x_%s_Soil' % own),
+                   'psup 22 10000000', play('x', r=1)))
+    # The check alone, with what it leaves in the string: each mark, a long name, names that fill the string
+    ready = lambda name, a=0: 'pscall ready %x %s' % (a, name)
+    cases.append(w(ready('x'), 'psup 5 8000', ready('x'), 'sid x_%s 21' % own, ready('x'), 'psup 5 4000',
+                   'sid x_Soil 22', ready('x'), 'psup 5 2000', 'sid x_Wood 23', ready('x'), ready('*0'),
+                   ready('*3e'), ready('*3f'), 'psup ffffffff e000', ready('*3a'), ready('*3f')))
+    cases.append(w('psup ffffffff 8000', ready('*40001')))
+    # The name copied: cut at 63 letters, and one longer than sead counts (empty)
+    cases.append(w(play('*3f'), play('*40'), play('*80'), play('*40001')))
+    # 0x0014E670 alone: with and without the other name and the record
+    cases.append(w('pscall follow 0 x y 0 0', 'pscall follow 0 x y 1 1', 'pscall follow 0 x y 1 0',
+                   'pscall follow 0 x zz 1 0', 'pscall follow 1 zz y 1 1'))
+    # The object's start: refused (+0x49, +0x4B with each player), paused (+0x48), its volumes (+0x40, +0x44) given
+    # or held back (0x40000000), +0x4A not asked
+    o = 'soget ffffffff'
+    at = lambda name, h=0, v=0: 'pscall startat 0 %s %x %x' % (name, h, v)
+    go = 'pscall start 0 x'
+    cases.append(w(o, go, 'sobj 0 49 0', go, 'sobj 0 49 1', 'sobj 0 4a 0', go, 'sobj 0 4b 1',
+                   *[x for p in ('4000004', '4000005', '4000006', '4000007', '4000008', 'ffffffff')
+                     for x in ('sinfo %s 0 0' % p, go)]))
+    cases.append(w(o, 'sobj 0 40 3f000000', 'sobj 0 44 3e800000', go, 'sobj 0 48 1', go, 'psup 5 40000000', go,
+                   'pscall start 0 zz'))
+    # With a handle and an answer: the preparing's answers about 0x15, and no handle
+    cases.append(w(o, at('x', 1, 1), at('x', 1, 0), 'ssnd 3 0 1', at('x', 1, 1), 'ssnd 15 0 1', at('x', 1, 1),
+                   'ssnd 16 0 1', at('x', 1, 1), 'ssnd ff 0 1', at('x', 1, 1), 'ssnd 0 0 1', at('x', 0, 1),
+                   at('zz', 1, 1), at('zz', 0, 1)))
+    # The pool: an entry handed out while still in the ring's list is passed over; none left
+    cases.append(w(o, 'sringl 1 5', 'segive 0', go))
+    cases.append(w(o, *['setake'] * 0x80, go))
+    cases.append(w(o, 'sringl 1 5', 'segive 0', *['setake'] * 0x7F, go))
+    # Which of its entries is the sound, and stopping them: none, the first, the last, both of two, at once and over
+    # frames
+    plays = lambda name: 'pscall plays 0 %s' % name
+    stop = lambda i, n: 'pscall stop 0 %x %x' % (i, n)
+    cases.append(w(o, plays('x'), stop(5, 0), go, 'pscall start 0 y', go, plays('x'), plays('y'), plays('zz'),
+                   'sid q 30', plays('q'), stop(0x30, 0), stop(5, 8), plays('x'), stop(5, 0), plays('x'), plays('y'),
+                   stop(6, 0), plays('y')))
+    # 0x00569834 and 0x005881C8 alone, and an entry begun by name, on its own handle and another
+    cases.append(w('psup 5 12345678', 'pscall param x', 'pscall param zz', 'pscall has x 8', 'pscall has x 1',
+                   'pscall has x 80000000', 'pscall has zz 0'))
+    cases.append(w('setake', 'setake', 'pscall begin 0 x', 'pscall begin 1 zz', 'pscall beginat 1 y',
+                   'pscall beginat 0 zz', 'setake', 'sebyte 2 110 1', 'pscall begin 2 x'))
+    # A name of 64 letters in the caller's string, with a kind's sound asked for: cut at 63 as it is copied
+    cases.append(w('psup ffffffff 8000', ready('*40'), ready('*80')))
+    # made up: an entry handed out that is still in a list (its node's links set, both or one) is passed over; the
+    # last one is, and none is left
+    for links in ('1 1', '1 0', '0 1'):
+        cases.append(w(o, 'sering 0 %s' % links, go))
+    cases.append(w(o, *['setake'] * 0x7F, 'sering 7f 1 1', go))
+    # made up: an object with no part (the entry begun through no actor, on its own handle)
+    cases.append(w(o, 'pspoke part 0 0', go, at('x', 2, 1), 'pspoke part 0 1'))
+    # made up: a list that counts entries, or objects, it does not have
+    cases.append(w(o, 'pspoke count 0 1', plays('x'), stop(5, 0), 'pspoke count 0 0', 'psup 5 2',
+                   'pspoke actor 0 1', ready('x'), 'pspoke actor 0 0'))
+    startup_run.run(c, 'startup_placed_sounds', cases, waive=PLACED_WAIVE, functions=PLACED_FUNCTIONS,
+                    dead=PLACED_DATA)
+
+
 @test('startup_sound_commands', sources=startup_run.SOURCES + ME)
 def sound_commands(c):
     """The sound commands the event scripts run, through the dispatcher (0x0032178C) after main (tests/objects/

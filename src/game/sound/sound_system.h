@@ -275,6 +275,10 @@ public:
     uint32_t soundUserWord(uint32_t id);
     // 0x00588224: whether the sound `id`'s user parameter (0x00569884) has a bit of `mask`.
     bool soundUserParamHas(uint32_t id, uint32_t mask);
+    // 0x00569834 (falling into 0x00569884): the user parameter of the archive's sound `name`.
+    uint32_t userParamOf(const sead::SafeString& name);
+    // 0x005881C8: whether that has a bit of `mask`.
+    bool userParamHasNamed(const sead::SafeString& name, uint32_t mask);
     // 0x00297674 (falling into 0x0029767C): an actor's sound object taken from +0x38's first list (null when none), at
     // the end of its second, with its +0x14's reset (0x0019A2DC) and its +0x38 the actor's +0x2CC (when there is an
     // actor).

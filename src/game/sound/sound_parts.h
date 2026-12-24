@@ -302,6 +302,17 @@ public:
     void setUp3D();
     // 0x0019AA88: startSound with no handle and no answer.
     Entry109A64* startSound(uint32_t id, Part10A464* record) { return startSound(id, record, nullptr, nullptr); }
+    // 0x0019A020: an entry of its own begun for the archive's sound `name` (on `holder` when given) and joined to its
+    // list; `*out`, when given, is the preparing's answer, 0x15 at most. Null when no entry is free, there is no
+    // such sound, it may not start (as startSound, but +0x4A is not asked) or the beginning failed.
+    Entry109A64* startNamed(const sead::SafeString& name, SoundHandle* holder, int32_t* out);
+    // 0x0019A014 (falling into 0x0019A020): the same with no holder and no answer.
+    Entry109A64* startNamed(const sead::SafeString& name) { return startNamed(name, nullptr, nullptr); }
+    // 0x00527794: whether one of its entries is the sound `name`.
+    bool playsNamed(const sead::SafeString& name);
+    // 0x0019A6DC: each of its entries that is the sound `id` stopped over `frames`, and taken off its list when that
+    // is at once.
+    void stopSound(uint32_t id, int32_t frames);
     // 0x0019A848: with +0x48 set, its entries unpaused (0x001E05CC with 5), then each stopped over 5 frames; with it
     // clear, each entry whose sound's user parameter has 0x08000000, or that is in use with +0x10A set, stopped at
     // once; either way taken off its list when stopped at once. Then +0x38, +0x3C, +0x4C and +0x4D set back.
@@ -433,6 +444,11 @@ public:
     // group, the sound prepared on `handle` through `actor` when +0x110 is set and `handle` is not its own. False
     // for the id 0xFFFFFFFF, and when the preparing failed.
     bool begin(Part10C428* actor, uint32_t id, SoundHandle* handle = nullptr);
+    // 0x001E02B4: begin with the archive's sound `name`, on its own handle. False with no such sound.
+    bool beginNamed(Part10C428* actor, const sead::SafeString& name);
+    // 0x001DF624: +0x110 set, then begin with the sound `name` on `holder`, the sound prepared on it when it is not
+    // the entry's own.
+    bool beginNamed(Part10C428* actor, const sead::SafeString& name, SoundHandle* holder);
     // 0x001DFE74: the record `r` kept (+0x2C), the one kept before let go (0x0025B70C); none kept when the entry is
     // not in use.
     void keep(Part10A464* r);

@@ -292,7 +292,7 @@ struct TestLibrary final : albw::sound::SoundLibrary {
         return archive;
     }
     uint32_t itemId(const albw::sound::Part10CAAC&, const char* name) override {
-        gCalls.push_back("id:" + hex(objtest::soundprep_image::kArchive) + "," + name);
+        gCalls.push_back("id:" + hex(objtest::soundprep_image::kArchive) + "," + std::string(name).substr(0, 256));   // as the original's is read
         const auto own = ids.find(name);
         return own != ids.end() ? own->second : id;
     }
@@ -463,13 +463,15 @@ struct TestLibrary final : albw::sound::SoundLibrary {
     }
     // 'sinfo' (startup_soundcmd.py): any sound's player id and user parameter
     uint32_t playerId = 0xFFFFFFFFu, userParam = 0;
+    std::map<uint32_t, uint32_t> userParams;   // 'psup' (startup_placed_sound.py)
     uint32_t soundPlayerId(const albw::sound::Part10CAAC&, uint32_t item) override {
         gCalls.push_back("pi:" + hex(objtest::soundprep_image::kArchive) + "," + hex(item));
         return playerId;
     }
     uint32_t soundUserParam(const albw::sound::Part10CAAC&, uint32_t item) override {
         gCalls.push_back("up:" + hex(objtest::soundprep_image::kArchive) + "," + hex(item));
-        return userParam;
+        const auto own = userParams.find(item);
+        return own != userParams.end() ? own->second : userParam;
     }
     // 'swput' (startup_world_sound.py): whether a load works, and whether the data is loaded already
     bool loads = true, loadedAlready = false;
@@ -875,6 +877,7 @@ std::string sceneSoundAfter() {
 #include "sound_frame_ops.h"
 #include "sound_end_ops.h"
 #include "world_sound_ops.h"
+#include "placed_sound_ops.h"
 
 // The ops on the sound at a scene change and the buttons' sounds (startup_soundcmd.py's SCENE_OPS).
 bool sceneSoundOp(const std::string& op, const std::string& text, std::string& answer, std::string& blocks) {
@@ -2516,6 +2519,8 @@ int main() {
             // the sound system's work at the start of its frame (startup_sound_frame.py)
         } else if (sound_end_ops::op(op, text, answer, blocks)) {
             // and at its end (startup_sound_end.py)
+        } else if (placed_sound_ops::op(op, text, answer, blocks)) {
+            // a placed actor's sounds by name (startup_placed_sound.py)
         } else if (world_sound_ops::op(op, text, answer, blocks)) {
             // what the world tells the sound (startup_world_sound.py)
         } else if (sceneSoundOp(op, text, answer, blocks)) {

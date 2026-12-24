@@ -1624,6 +1624,42 @@ and the words the calls write. Every instruction of the functions runs, and ever
 the code rules out, listed in the test. gamesound_heap checks what our library answers to a load and to whether a group
 is there.
 
+## A placed actor's sounds
+
+An actor asks for a sound by name (`0x00150A84`, `src/game/actor/placed_sound.cpp`). What happens is written in the
+sound itself: the archive's user parameter for it (`0x00569834`) is a set of marks.
+
+| Mark | What it asks |
+|---|---|
+| `0x8000` | first try `<name>_<kind>`, with the actor's kind's name (its virtual +0x48) |
+| `0x4000` | then `<name>_<material>`, the material named by the actor's byte +0x392 (`0x004B070C`) |
+| `0x2000` | the same by its byte +0x393; not looked at with `0x4000` set |
+| `0x4` | not started while the game plays it anywhere (`0x0058791C`); `0x1` is then not looked at |
+| `0x1` | not started while one of this actor's sound objects plays it (`0x00527794`) |
+| `0x8` | every sound of that name in the game stopped first (`0x002DF0B0`); `0x2` is then not looked at |
+| `0x2` | this actor's own sounds of it stopped first (`0x0019A6DC`) |
+| `0x10000000` | the sound goes with the actor |
+
+The first part is `0x0014F0F8`. A name takes the place of the one asked for only when the archive has it, and then its
+own marks count: the kind's sound can ask for a material's, or for any of the rest. The entry started also answers to
+the name first asked for (`Entry109A64::alsoSound`), so a later stop or check by either name finds it.
+
+**Which object.** The actor keeps two of the game's sound objects. One for sounds that go with it (+0x3F4,
+`0x0014E670`): its position follows the actor each frame while it has sounds. One for sounds placed once (+0x3F0): put
+where the actor is, given that place again at the frame's end and then let go of, so the next frame's sound takes a new
+one where the actor is then. A second sound in the same frame uses the same object. An object is put at the actor's
+position (+0x3D0) when it is taken, joins the actor's list (+0x3F8) once a sound of its has started, and is given back
+when that first start fails.
+
+**The start on an object** (`0x0019A020`; `0x0019A014` with no handle and no answer) takes a free entry, begins it for
+the name (`0x001E02B4`, or with a handle `0x001DF624`, which prepares the sound on it), lists it on the object, pauses
+it when the object is paused (+0x48), and gives it the object's volumes (+0x40, +0x44) unless the marks have
+`0x40000000`. Unlike the start by id (`0x00199C7C`, above) it does not ask +0x4A and does not reuse an entry already
+playing the sound.
+
+**Tests.** startup_placed_sounds calls the eleven functions on made-up actors, objects and archive, with names there
+and not there, and compares every library call in order and the entries', objects' and actors' words.
+
 ## The library on the PC (ALBW-146)
 
 `src/platform/audio/game_sound_library.h`, `albw_audio::GameSoundLibrary`, answers every `SoundLibrary` call. The program

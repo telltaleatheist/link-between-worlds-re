@@ -158,7 +158,7 @@ public:
     void call4EB418(void*, int32_t, int32_t) override { notPorted(0x004EB418); }
     void call4EB5E8(void*) override { notPorted(0x004EB5E8); }
     void call14E500(void*, const sead::SafeString&, int32_t) override { notPorted(0x0014E500); }
-    void call150A84(void*, SoundArgs688F58*, int32_t) override { notPorted(0x00150A84); }
+    void call150A84(void*, SoundArgs688F58*, int32_t) override { notJoined(0x00150A84); }
     int32_t call53F958(StateMachine*) override { notPorted(0x0053F958); }
     void call2919DC(StateMachine*) override { notJoined(0x002919DC); }
     uint32_t call588BE4(FoundActor*) override { notJoined(0x00588BE4); }
@@ -222,7 +222,7 @@ public:
     void call1E4090(FoundActor*, int32_t) override { notPorted(0x001E4090); }
     void call3249B4(FoundActor*) override { notPorted(0x003249B4); }
     void call4A8304(void*, uint32_t) override { notJoined(0x004A8304); }
-    void call150A84Name(void*, const sead::SafeString&, int32_t) override { notPorted(0x00150A84); }
+    void call150A84Name(void*, const sead::SafeString&, int32_t) override { notJoined(0x00150A84); }
     void call1FE4C0(PlayerContacts*) override { notJoined(0x001FE4C0); }
     PointTriples*call2C1658(display::ModelInstance2*) override { notPorted(0x002C1658); }
     Object70BB80*object70BB80() override { notJoined(0x0070BB80); }

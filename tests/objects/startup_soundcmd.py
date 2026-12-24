@@ -203,6 +203,7 @@ import struct
 
 import arm_original
 import startup_first
+import startup_placed_sound
 import startup_sound_end
 import startup_sound_frame
 import startup_world_sound
@@ -237,7 +238,7 @@ OPS = ('saudion', 'ssysn', 'senter', 'sactors', 'scmd', 'smove', 'sm3', 'sm3h', 
        'ssysw', 'sm3x', 'sm3l', 'sm1x', 'slink14', 'smap1', 'smapb', 'sflagset', 'sflagof', 'srec', 'sentv', 'ssp30', 'sapos',
        'sobj', 'srecw', 'sebyte', 'sehold', 'sebegin', 'sring1', 'segive', 'setake', 'sostart', 'sostop', 'sopause',
        'sounpause', 'sostate', 'sogone', 'socount', 'soget', 'soback', 'sasnd', 'sname', 'srtake', 'srdrop', 'srcmd', 'sgmark', 'snext', 'slevels', 'slevel', 'sstart', 'schange',
-       'sm1st', 'sinfo3', 'sbutton', 'spstop', 'sobjs', 'sering', 'slcount', 'srstart', 'shas', 'sfmt', 'smto', 'sguard', 'schk', 'sfind') + startup_sound_frame.OPS + startup_sound_end.OPS + startup_world_sound.OPS
+       'sm1st', 'sinfo3', 'sbutton', 'spstop', 'sobjs', 'sering', 'slcount', 'srstart', 'shas', 'sfmt', 'smto', 'sguard', 'schk', 'sfind') + startup_sound_frame.OPS + startup_sound_end.OPS + startup_world_sound.OPS + startup_placed_sound.OPS
 INFO, USER_PARAM = 0x00569710, 0x00569884   # the archive's sound info and user parameter (startup_soundprep's ARCHIVE)
 USER_WORD = 0x005699DC                      # the archive's word for a sound (0x00588194 asks with 1)
 HOLD, SET_D8, SET_DC, TRACK2C, TRACK2D = 0x00409100, 0x0040D5EC, 0x0040E1B0, 0x0040EBA8, 0x0040EE34
@@ -321,6 +322,7 @@ class SoundCommands:
         self.frame = startup_sound_frame.SoundFrameOps(self)
         self.end = startup_sound_end.SoundEndOps(self)
         self.world = startup_world_sound.WorldSoundOps(self)
+        self.placed = startup_placed_sound.PlacedSoundOps(self)
         self.reset()
 
     def reset(self):
@@ -336,6 +338,7 @@ class SoundCommands:
         self.p30 = (0, 0)
         self.position = 0
         self.null_actors = set()
+        self.params = {}
         self.save_answer = 0
         self.actors = 0
 
@@ -521,7 +524,7 @@ class SoundCommands:
     def on_user_param(self, uc, pc, size, user):
         o = self.orig
         o.calls.append('up:%x,%x' % (o.reg(0), o.reg(1)))
-        o.ret(self.info[1])
+        o.ret(self.params.get(o.reg(1), self.info[1]))
 
     def on_user_word(self, uc, pc, size, user):   # (archive, id, index, out): the word in out, found
         o = self.orig
@@ -1033,6 +1036,8 @@ class SoundCommands:
             return self.frame.op(kind, args)
         if kind in startup_sound_end.OPS:
             return self.end.op(kind, args)
+        if kind in startup_placed_sound.OPS:
+            return self.placed.op(kind, args)
         if kind in startup_world_sound.OPS:
             return self.world.op(kind, args)
         if kind in SCENE_OPS:

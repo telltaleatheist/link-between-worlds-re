@@ -200,6 +200,19 @@ bool Entry109A64::begin(Part10C428* through, uint32_t id, SoundHandle* on) {
     return m10B == 0 || m30 == 0;
 }
 
+// 0x001E02B4
+bool Entry109A64::beginNamed(Part10C428* through, const sead::SafeString& name) {
+    const uint32_t id = system(0x00587FE8).itemId(name);   // 0x00587FCC
+    return id != 0xFFFFFFFFu && begin(through, id);
+}
+
+// 0x001DF624
+bool Entry109A64::beginNamed(Part10C428* through, const sead::SafeString& name, SoundHandle* holder) {
+    m110 = 1;
+    const uint32_t id = system(0x00587FE8).itemId(name);   // 0x00587FCC
+    return id != 0xFFFFFFFFu && begin(through, id, holder);
+}
+
 // 0x001DFE74
 void Entry109A64::keep(Part10A464* r) {
     if (record)
@@ -600,6 +613,16 @@ bool SoundSystem::soundUserParamHas(uint32_t id, uint32_t mask) {
     return (library.soundUserParam(*data, id) & mask) != 0;   // 0x00569884
 }
 
+// 0x00569834, falling into 0x00569884.
+uint32_t SoundSystem::userParamOf(const sead::SafeString& name) {
+    return soundUserParam(itemId(name));
+}
+
+// 0x005881C8
+bool SoundSystem::userParamHasNamed(const sead::SafeString& name, uint32_t mask) {
+    return (userParamOf(name) & mask) != 0;
+}
+
 // 0x00297674, falling into 0x0029767C.
 Entry109994* SoundSystem::takeSoundObject(Actor* actor) {
     if (!pool38)
@@ -797,6 +820,72 @@ Entry109A64* Entry109994::startSound(uint32_t id, Part10A464* record, SoundHandl
     }
     e->owner = this;
     return e;
+}
+
+// 0x0019A020
+Entry109A64* Entry109994::startNamed(const sead::SafeString& name, SoundHandle* holder, int32_t* out) {
+    SoundSystem& sys = system(0x002DEB34);
+    Entry109A64* e = sys.takeEntry();
+    if (!e)
+        return nullptr;
+    while (linked(e->node00)) {
+        sys.giveBackEntry(e);
+        e = sys.takeEntry();
+        if (!e)
+            return nullptr;
+    }
+    const uint32_t id = sys.itemId(name);
+    bool may = id != 0xFFFFFFFFu && m49 != 0;
+    if (may && m4B != 0)
+        may = sys.soundPlayerId(id) - 0x04000005u <= 2;
+    if (may) {
+        Part10C428* through = part ? &part->part : nullptr;
+        const bool begun = holder ? e->beginNamed(through, name, holder) : e->beginNamed(through, name);
+        if (out)
+            *out = int32_t((e->m30 & 0xFF) > 0x15 ? 0x15 : e->m30 & 0xFF);
+        if (begun) {
+            list28.pushBack(&e->node00);
+            if (m48 != 0)
+                e->pause(0);   // 0x001E01A8
+            if (!sys.userParamHasNamed(name, 0x40000000)) {
+                e->set128(m40);
+                e->set130(m44, 0);
+            }
+            e->owner = this;
+            return e;
+        }
+    }
+    sys.giveBackEntry(e);
+    return nullptr;
+}
+
+// 0x00527794
+bool Entry109994::playsNamed(const sead::SafeString& name) {
+    if (list28.count == 0)
+        return false;
+    const uint32_t id = system(0x00587FE8).itemId(name);   // 0x00587FCC
+    if (id == 0xFFFFFFFFu)
+        return false;
+    for (sead::ListNode* n = list28.startEnd.next; n != &list28.startEnd; n = n->next)
+        if (Entry109A64::entryOf(n)->isSound(id))
+            return true;
+    return false;
+}
+
+// 0x0019A6DC. Each entry's next is read before the entry is looked at.
+void Entry109994::stopSound(uint32_t id, int32_t frames) {
+    if (list28.count == 0)
+        return;
+    for (sead::ListNode* n = list28.startEnd.next; n != &list28.startEnd;) {
+        sead::ListNode* next = n->next;
+        Entry109A64* e = Entry109A64::entryOf(n);
+        if (e->isSound(id)) {
+            e->stop(frames);
+            if (frames == 0)
+                list28.erase(n);
+        }
+        n = next;
+    }
 }
 
 // 0x0019A848. Each entry's next is read before the entry is looked at.
