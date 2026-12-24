@@ -63,7 +63,7 @@ def at3(name, *v):
 
 
 SCREEN = pf('screen', 0.2, 40.0, math.radians(25.0), 400 / 240)   # as the play camera's view has it
-START = STANDS + [me(), wall()]
+START = STANDS + ['fsstart', me(), wall()]   # 'fsstart': the numbers the held views have from start-up
 
 
 def angle_ops(rng):

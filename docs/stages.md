@@ -363,7 +363,7 @@ What the original does that a reader should know:
 
 `StageRoom::forgetCamera` (`0x0016E87C`), which entering a room calls (`0x002769DC`, docs/world-frame.md, "Into the next room"), makes a ring and a path forget the last place.
 
-**Who asks**: `0x003517A4`, a part of the camera that follows Link. With the place the camera had last it goes by `0x005820C8`, without one by `0x00581DF8`; the original was run through both, in a room with a box (`FieldDark10`) and in one of the Tower of Hera's rings. It is called by `0x0034F96C` and `0x0034F5B8`; `0x0034F96C` and `0x00120FBC` also call `0x00581DF8` themselves. `0x003517A4` and `0x0034F5B8` are ported (below), the other two are not, and nothing in our program makes the play camera yet, so no camera is held in it.
+**Who asks**: `0x003517A4`, a part of the camera that follows Link. With the place the camera had last it goes by `0x005820C8`, without one by `0x00581DF8`; the original was run through both, in a room with a box (`FieldDark10`) and in one of the Tower of Hera's rings. It is called by `0x0034F96C` and `0x0034F5B8`; `0x0034F96C` and `0x00120FBC` also call `0x00581DF8` themselves. `0x003517A4`, `0x0034F5B8` and `0x0034F96C` are ported (below).
 
 **The floors visited last** (`Object0070C8E0::visitFloor`, `0x004AD1F4`): in a dungeon the loader gives it the entered room's floor (`ARG` 2), and it is put in a ring at +0x7684. A floor that is not in the ring yet, when two or more are, drops the oldest, and what the
 game remembers of that floor's places is cleared (`0x004ACBA0`, L10's). **That call stops by name**, and what follows it, the oldest taken out, is ported and not run. Coming back to one of the two oldest puts it after the other. How many places the ring has was not found: what makes its memory was not traced.
@@ -375,7 +375,7 @@ game remembers of that floor's places is cleared (`0x004ACBA0`, L10's). **That c
 
 ### The play camera
 
-`src/game/common/play_camera.cpp` has the camera the player sees a stage through (`PlayCamera`, the object at `0x00708998`) and `follow_view.cpp` the views it goes through: the one that follows Link, as far as putting it where a stage starts it, and one that looks at one place. The parts its frame is made of are in `follow_parts.cpp` ("The view that follows Link", below); the frame itself is not ported.
+`src/game/common/play_camera.cpp` has the camera the player sees a stage through (`PlayCamera`, the object at `0x00708998`) and `follow_view.cpp` the views it goes through: the one that follows Link, as far as putting it where a stage starts it, and one that looks at one place. Its frame is in `follow_step.cpp` and the parts of that in `follow_parts.cpp` ("The view that follows Link", below).
 
 | part | bytes | what it is |
 |---|---|---|
@@ -421,7 +421,7 @@ What the original does that a reader should know:
 
 #### How far ahead the camera looks
 
-`FollowView::Lead` (+0x44 of the view, 0x4C bytes), in `follow_lead.cpp`. The camera looks at a place ahead of Link: the lead is that place less his own, before the height is added. `0x0036FA58` works it out each frame. `0x0034F96C` calls it when Link's +0x00 (`CameraSubject::m00`, what he does as the camera sees it) is 0, 4, 5, 6 or 8, and `0x0036FA1C` (nothing ahead) for any other. It takes where the target was in the last frame (less the view's height +0x24 and, with +0x22 set, less what held it in the room, +0x290) and whether the first box of what must be kept in the picture (+0xB8) is empty; that counts only for 8. Nothing of ours calls it yet.
+`FollowView::Lead` (+0x44 of the view, 0x4C bytes), in `follow_lead.cpp`. The camera looks at a place ahead of Link: the lead is that place less his own, before the height is added. `0x0036FA58` works it out each frame. `0x0034F96C` calls it when Link's +0x00 (`CameraSubject::m00`, what he does as the camera sees it) is 0, 4, 5, 6 or 8, and `0x0036FA1C` (nothing ahead) for any other. It takes where the target was in the last frame (less the view's height +0x24 and, with +0x22 set, less what held it in the room, +0x290) and whether the first box of what must be kept in the picture (+0xB8) is empty; that counts only for 8.
 
 **How far, at most**: upright, an ellipse on the ground, 2 along x and 2.5 along z (up and down the picture), so it looks farther ahead when he walks up or down. Flat on a wall 1.25 either way. Each is times his speed (`m08`), which past 1 reaches farther and below 1 less far.
 
@@ -458,19 +458,19 @@ Their `ARG` 0 and 1 are the offset along x and z in hundredths. The player's fil
 
 **Off the picture's middle** (`0x00588F20`, and `0x00588F28` with a number for each way): Link's place through the top cameras' view and projection, from -1 to 1 each way, against a bound: bit 0 over it, 1 under it, 2 left, 3 right. `0x0034F96C` asks with 0.667.
 
-What else changes what the camera looks at (the height of the ground, jumps, the edges of the room, doors and scenes) is in `0x0034F96C`, not here: the lead's own height is only ever other than 0 after it starts over (0.5 at most), and goes to 0 as he walks.
+What else changes what the camera looks at (the height of the ground, jumps, the edges of the room, doors and scenes) is in `0x0034F96C`, not here ("The view that follows Link: its frame", below): the lead's own height is only ever other than 0 after it starts over (0.5 at most), and goes to 0 as he walks.
 
 **Tests**: `lead_parts` calls each of these by itself; `lead_step` runs `0x0036FA58` frame by frame on made-up walks and at each bound, with what is no number among them; `lead_stages` on the rooms of the player's 9 stages with the two actors, with their entries' own numbers. The actors' makers are not run: the test writes what they would.
 
-**Stops, by name**: the step of the view that follows Link (`0x0034F96C`), what it does when it touches or crosses something (`0x0034F760`, `0x003516F4`), and the eye for a flat Link (`0x00670D14`, and `0x0066FA50`, each over 4,500 bytes): **a stage entered with Link flat on a wall stops there**. The world's scene makes the camera (`0x004EE6C8`, docs/world-frame.md).
+**Stops, by name**: what the view that follows Link does when it touches or crosses something (`0x0034F760`, `0x003516F4`), and the eye for a flat Link (`0x00670D14`, and `0x0066FA50`, each over 4,500 bytes; what else its frame has not is under "The view that follows Link: its frame"): **a stage entered with Link flat on a wall stops there**. The world's scene makes the camera (`0x004EE6C8`, docs/world-frame.md).
 
 **Who reads it**: the post-effect filter's scroll (`0x0016D47C`: whether the view's +0x10C is 0 or more) and the 3D sounds (`0x002569FC`: whether there is a camera at all) read this object. Link's states read the view's +0x188 and +0x1BC through his own host (`src/game/player/state_machine.h`), as they do all the world's objects.
 
-**Test**: `play_camera` makes the camera and puts it, with made-up numbers for a stage, for each kind of place and of row, and at the edges of every number, and compares every byte of the four objects and of what the camera set is given; at a stop, what was done up to it. `play_camera_step` runs the frame some hundreds of times in a row, with and without shakes and changes of view, and at the edges of every number, and compares the same and what the picture and the listener are given after each. A stand-in on both sides takes the step of the view that follows Link. It writes the fields of a change of view itself. `play_camera_look` lays views on, moves them and lets go of them, as many as there can be and in every order, frame by frame.
+**Test**: `play_camera` makes the camera and puts it, with made-up numbers for a stage, for each kind of place and of row, and at the edges of every number, and compares every byte of the four objects and of what the camera set is given; at a stop, what was done up to it. `play_camera_step` runs the frame some hundreds of times in a row, with and without shakes and changes of view, and at the edges of every number, and compares the same and what the picture and the listener are given after each. A stand-in on both sides takes the step of the view that follows Link, which `follow_step_walks` runs with the rest of the frame. It writes the fields of a change of view itself. `play_camera_look` lays views on, moves them and lets go of them, as many as there can be and in every order, frame by frame.
 
 ### The view that follows Link: which way it looks and what it keeps in sight
 
-`src/game/common/follow_parts.cpp` has what the frame of that view (`0x0034F96C`, not ported) is made of beside the area's edges. **Only `0x003517A4` knows a room's edges**: it holds the target in the room's camera area ("The camera held in its area", above), and what a room smaller than the picture or a corner does is decided there. The functions here never look at a room. They work out three other things: a box of places the target is drawn to, how far from the picture's middle Link may get, and the angle the view stands at.
+`src/game/common/follow_parts.cpp` has what the frame of that view (`0x0034F96C`, below) is made of beside the area's edges. **Only `0x003517A4` knows a room's edges**: it holds the target in the room's camera area ("The camera held in its area", above), and what a room smaller than the picture or a corner does is decided there. The functions here never look at a room. They work out three other things: a box of places the target is drawn to, how far from the picture's middle Link may get, and the angle the view stands at.
 
 **The box** (`FollowView::Bounds`; the view has two, +0xB8 and +0xDC) is in the world's space. It holds the places that ask to be in sight in this frame.
 
@@ -491,7 +491,7 @@ What else changes what the camera looks at (the height of the ground, jumps, the
 
 *Link stands* and there is no tower: it goes back to 0, by 0.15 of the way each frame, or by up to 90 degrees when the stage's row has its +0x25.
 
-*Link stands and goes round a tower* (+0x264, the actor `TagTowerCamera`; `0x00541190` gives its numbers, one of two rows at `0x00712818`, while its first flag is set and its second is not). The angle wanted is the way from Link to +0x23C, which the frame puts the row's distance out from the tower's middle (read only), plus the row's +0x30: nothing in the first row and half a turn in the second, so the two look from opposite sides. It turns by the row's most, times how fast Link goes over the row's full pace, times +0x254. With +0x250 not set he is too low (the row's +0x34) or within 1 of the middle. Too low, the row's own angle is wanted, at half the most; else the angle stays, as it does while there is no +0x23C (+0x248). A share of the turn (+0x25C, from -1 to 1) grows by the row's +0x24 each frame in the way it turns, so it starts softly; turned the other way, it first runs on the old way until the share is through 0. Within 100 degrees of the angle wanted the turn gets smaller with what is left.
+*Link stands and goes round a tower* (+0x264, the actor `TagTowerCamera`; `0x00541190` gives its numbers, one of two rows at `0x00712818`, while its first flag is set and its second is not). The angle wanted is the way from Link to +0x23C, which the frame puts the row's distance out from the tower's middle, plus the row's +0x30: nothing in the first row and half a turn in the second, so the two look from opposite sides. It turns by the row's most, times how fast Link goes over the row's full pace, times +0x254. With +0x250 not set he is too low (the row's +0x34) or within 1 of the middle. Too low, the row's own angle is wanted, at half the most; else the angle stays, as it does while there is no +0x23C (+0x248). A share of the turn (+0x25C, from -1 to 1) grows by the row's +0x24 each frame in the way it turns, so it starts softly; turned the other way, it first runs on the old way until the share is through 0. Within 100 degrees of the angle wanted the turn gets smaller with what is left.
 
 | | row 0 | row 1 |
 |---|---|---|
@@ -505,13 +505,68 @@ What else changes what the camera looks at (the height of the ground, jumps, the
 
 *Link is flat on a wall, or the view is held*: the angle is three added up: the way straight out of the wall, +0x40 and +0x3C. When the wall's way changes, +0x40 is changed by as much against it, so the picture does not jump, and then goes toward the turn wanted. The way out of the wall is halfway to the next wall's on the side Link looks to. The turn wanted is 0.4 or 0.7 of the way from there to a goal (`0x005549BC`: by +0x29C the angle he is told by, the wall's, 0, or half a turn). It goes there by 0.04 of the way each frame when he looks within 89 degrees of the goal, 0.15 from 91 degrees on, 0.065 or 0.04 between, times the +0x08 of what Link tells the camera, 1 degree at least and 2.1 at most. After 10 frames in his state 0x62 it is a side view, a quarter turn to one side or the other. With +0x137 it looks at a place (+0x158) and with +0x2A1 it is seen from one (+0x2A4). +0x3C always goes toward 0 by 0: what it was for is switched off by its own numbers. What these states are in play is not checked.
 
-The distance, the height and the pitch are left alone by all of this; `0x0034F96C` reads the tower's from the row itself.
-
-**How `0x0034F96C` uses them** (read only): it calls `0x0034CE10` with the subject and the pose's target. While +0x134 is set the first box is drawn to with its `ease` as told. Without a tower the control pad then fills the second box. When that holds something, the target goes to it whole, the eye is placed for it, `0x002E12C0` corrects the target for Link (0.8 or 1.5 up, by `0x00542350`), and the box is emptied and takes the corrected target: the next draw, eased and forgetting, moves the view there. When it holds nothing the same draw brings the view back.
+The distance, the height and the pitch are left alone by all of this; `0x0034F96C` reads the tower's from the row itself. A view held from a place (+0x29E and +0x2A1) turns with him by 0.9 degrees a frame at most, a number set at start-up (`0x00708A24`).
 
 **Small helpers** in `src/game/common/angle_leaves.cpp`: an angle that goes to another the shorter way by so much (`0x0051D27C`) or by a part of the way between two bounds (`0x0051D2F4`), one between two others (`0x0051D0B0`), and an angle's size (`0x0058E2B8`).
 
 **Test**: `follow_parts` calls each on made-up views, on both sides of every bound, at corners, and with numbers that are none or endless; and with the camera areas of three of the player's stages and Link going round the places where the Turtle Rock's own `TagTowerCamera` actors stand.
+
+### The view that follows Link: its frame
+
+`src/game/common/follow_step.cpp` has `0x0034F96C`, the frame of that view, whole: one function of 7,560 bytes there, cut into parts here (`FollowView::step`) in its own order. What it calls goes through a table (`gFollowParts`, `follow_step.h`), so the tests can answer in its place. It is given Link as the camera is told of him (`CameraSubject`) and the pose of the last frame, and moves the pose on.
+
+1. **What is laid on the height and the pitch.** Whoever wants the camera farther off or steeper for a frame writes it on the play camera (+0x80, +0x8C). When either is new, or whether the view is steady, it goes there in 30 frames, in a straight line; in the first frame of a view at once.
+2. **A flat Link: which way he is looked at from** (+0x29C, `0x00589170`; not ported). **Round a tower** the target of the last frame is put over its middle.
+3. **The room's floor** (+0x104) goes to that of the room he is in, by a tenth of the way a frame, 0.01 at least; at once in the frame after the view was taken up again (+0x22).
+4. **Another view's place** (+0x10) takes its share (+0x1C) of the target, for this one frame.
+5. **How far down it looks.** Upright, the stage's own angle and what is laid on it, 89.9 degrees at most, reached by 2.5 degrees a frame. Round a tower the row's. Flat, 20 degrees after 30 frames in his state 0x62 and in some views from the side; else one of three numbers of the view's, 20 degrees less for a view held from a place.
+6. **Which way it looks** (`0x0034CE10`, above), **how far ahead** (`0x0036FA58`, above) and a change of distance (`0x0029FA1C`).
+7. **The target's height over his feet** goes to 1.5, flat to 0.8, by a fortieth of the way.
+8. **How much of its way the target goes** (+0x108, from 0 to 1): see below.
+9. **Where the target is to be**: his place, the lead and that height; round a tower its middle, at the row's height.
+10. **How far off**: the row's distance. In a steady view it is counted from the room's floor, so the camera does not rise and sink with him; the change from one to the other takes the 30 frames of step 1. Round a tower the row's own, reached by 0.2 a frame.
+11. **What else is to be in sight** draws the target (`0x002E15CC`, the first box). Upright, Link must then still be in the picture (`0x0036F874`; not ported); if not, the target is worked out once more.
+12. **The room's edges and the control pad**, upright only: the target is held in the room's area, moved by the pad (the second box), Link kept in the picture, and held once more from where it was. Bit 2 of the subject's +0x1C leaves the area out.
+13. **The target goes there**: a part of the way, by what he does (below), times +0x108.
+14. **The eye** is put for that target (`0x0034DF14`). When the area moved the target, the eye is held in it too, and the target moves by as much. Round a tower the target is put so far from the eye that it is at the row's height.
+15. **What is over**: a view of a flat Link that was held where it was (+0x164) ends when he moves by more than 0.003. When no event runs the tower is forgotten, and must be told again in each frame.
+
+**How fast the target follows** (`0x00710CD0`). `m00` is what he does as the camera sees it; the share is how much of the way it goes in a frame at 60 frames a second. The table has the numbers of the second column: the share is 1 less the root of 1 less that, so two frames make the table's number.
+
+| `m00` | in two frames | in one |
+|---|---|---|
+| 0 | 0.8 | 0.553 |
+| 1, 4, 5 | 0.4 | 0.225 |
+| 2 | 0 | 0: it stays |
+| 3 | 1 | all of it |
+| 6 | 0.12 | 0.062 |
+| 7, and a flat Link in a view held where it was | 0.15 | 0.078 |
+| 8 | 0.2 | 0.106 |
+
+While something is laid on the pitch and on its way, it is 0.2 at least. Each entry has a least and a most length too, 0 and endless.
+
+**After an event that brings him in** the camera does not swing to him: the event sets +0x108 to 0 (`0x001E8B28`; docs/world-frame.md, W7), and it gets more only as he moves. A frame in which he comes more than 0.02 adds 0.3 times that way, 0.2 at most. In the first five frames it always gets more, as if he had come 0.039 at least. After them, standing or slow, it gets a fiftieth *less* each frame, but in two cases: he stands on something of the kinds 0, 1, 2 or 5 (the first of the actor profiles), or he is past two thirds of the way to the picture's edge and goes farther out. The edges are asked left, right, then up, down, and up or down only when neither side said yes. While the player looks about, it is at least as much of the way as the pad moved the target.
+
+**What the frame meets that is not ported**, each a stop by its address. An upright Link who walks through a room meets none.
+
+| | what it does | when it is asked |
+|---|---|---|
+| `0x0034D780` | the view set for a Link who just went flat, or came off a wall | +0x21 is set: once each time, in the frame after `0x0034E344` |
+| `0x00589170` | which way he is looked at from: 0 to 3 | flat, each frame while +0x22A is 1, or +0x22A is neither 1 nor 2 and +0x228 is below 10. With +0x22A at 1 once along the way he looks (6.76 far), and when that gives 0 or 1 once more the other way (13.25); else once, with the way out of the wall. Never with +0x22A at 2 |
+| `0x0034EFB0` | the pitch eased | flat with none of step 5's 20 degrees (+0x228 below 30, +0x22A not 1, nor 2 with +0x22B below 5), +0x137, +0x139 and +0x164 all 0, while the angle at +0x174 is new or its change still runs |
+| `0x0034E038` | the pose of a view held where it was | +0x164 is set: from the frame he goes flat until he moves along the wall |
+| `0x0036F6C8` | the lead taken back before a wall, by a line through the collision (`0x004A8030`) | flat, each frame with +0x164 and +0x22A both 0, after the eye |
+| `0x0036F874` | whether he is in the picture, and the lead moved if not | upright, while the first box (+0xB8) has something in it: some actor asks to be kept in sight (`0x002E11AC`) |
+| `0x00670D14`, `0x0066FA50` | the eye for a flat Link (over 4,500 bytes each) | flat, in each frame with +0x164 at 0, through `0x0034DF14`: the first in the frame +0x21 was set in, the second in every other |
+
+`0x0034E344` and `0x0012217C`, of the same part, are ported. So the rest of W13 (docs/world-frame.md) is a flat Link's view, all but `0x0036F874`.
+
+**Two slips of the original's, kept**:
+
+- What he does (`m00`) picks a row of the table with no look at whether there is one. There are nine, and nothing found gives more. Ours stops past them (docs/fixes.md).
+- The compare that ends a held view (step 15) is one of whole numbers on a float's bits, as many here are: a way that is no number counts as far.
+
+**Tests**: `follow_step_first` and `follow_step_second` run it with every call answered with drawn numbers, the same on both sides, at the edges of all it goes by: each call in order with what it is given and a check sum of the view and the pose at that moment, then every byte of the camera. `follow_step_drawn` draws whole views, subjects and rows. `follow_step_stops` has each read through null and each stop. `follow_step_walks` answers nothing: drawn walks with jumps, stops and looks about in a room of the player's with a box, three with a ring and one with a tower, and in a made-up room with a path, as no room of the game's has one; then the play camera's whole frame.
 
 ### The actors made, ported
 
@@ -679,8 +734,8 @@ stories can take it further:
 - The rest of what happens when Link takes an exit. The actor `AreaChangeScene` (359) reads its room from its entry with `0x0052138C` (ported: docs/map.md, "What lies in a cave or a house"), and on touch `0x005416A0` hands it to `0x004EF418`, which writes the next stage's three words. What happens from there is in docs/world-frame.md; the fades and sounds on the way are not traced.
 - What the numbers of a room's and a rail's `ARG` mean beyond the uses named above, and what the rooms' layer numbers are for.
 - Leaving a room, a demo's slow queue and a taken serial: read only. (Stepping over into the next stage ran since: docs/world-frame.md.)
-- Which of the camera's callers a room with a box goes through in play: the camera that follows Link (`0x0034F96C`) does not run in the tests, as it reads the play mode's object, which nothing here makes yet. What sets the byte +0x7ABC of the object at `0x0070C8E0`, without which no camera is held, was not traced.
-- What a ring turned the other way (six of the Tower of Hera's) has on its stack when the camera moves along its first edge: `0x003A16F0` reads a place there that it did not write (docs/fixes.md). Ours reads 0. Putting the camera for a stage does not go there (`0x0034F5B8` gives `0x003517A4` no last place); only `0x0034F96C` does.
+- What sets the byte +0x7ABC of the object at `0x0070C8E0`, without which no camera is held, was not traced.
+- What a ring turned the other way (six of the Tower of Hera's) has on its stack when the camera moves along its first edge: `0x003A16F0` reads a place there that it did not write (docs/fixes.md). Ours reads 0. Putting the camera for a stage does not go there (`0x0034F5B8` gives `0x003517A4` no last place); only `0x0034F96C` does. In 72 frames of a drawn walk in one of the six rooms both sides did the same (`follow_step_walks`); whether that edge was ever the one missed there was not looked at.
 - What sets the byte +0x29D, +0x29C, +0x22A and +0x137 of the view that follows Link, and what each looks like in play. Which stage has a tower whose actor is of the second row.
 - The play camera with a stage's real numbers, and what the numbers named only by their offset are for.
 - What the constructors under the makers do, but for the ported kinds'.

@@ -98,6 +98,7 @@
 #include "link_door_ops.h"
 #include "link_touch_ops.h"
 #include "link_corner_ops.h"
+#include "follow_step_ops.h"
 #include "link_good_place_ops.h"
 #include "link_step_ops.h"
 #include "link_made_ops.h"
@@ -1765,7 +1766,8 @@ Heap* root() { return HeapMgr::sRootHeaps.count > 0 ? HeapMgr::sRootHeaps.items[
 // At a stop inside 'rpwire', its line: what the prepare made up to it (render_ops.h), then the state as after any op.
 void wireStop(uint32_t address, bool faults) {
     std::string answer, blocks;
-    if (objtest::wireStopLine(address, faults, answer, blocks) || objtest::playCameraStopLine(answer, blocks))
+    if (objtest::wireStopLine(address, faults, answer, blocks) || objtest::followStepStopLine(address, answer, blocks) ||
+        objtest::playCameraStopLine(answer, blocks))
         std::cout << answer << " | " << state({}, nullptr) << (blocks.empty() ? "" : " | BL " + blocks) << "\n"
                   << std::flush;
 }
@@ -1862,6 +1864,8 @@ int main() {
             // the rooms' camera areas (tests/objects/camera_read.py)
         } else if (objtest::followOp(text, answer, blocks, heaps)) {
             // the parts of the view that follows Link (tests/objects/follow_read.py)
+        } else if (objtest::followStepOp(text, answer, blocks, heaps)) {
+            // the frame of that view (tests/objects/follow_step_read.py)
         } else if (objtest::playCameraOp(text, answer, blocks, heaps)) {
             // the play camera (tests/objects/play_camera_read.py)
         } else if (objtest::cameraTourOp(text, answer)) {

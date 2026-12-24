@@ -386,7 +386,7 @@ def step_cases():
         case(STEPS + OVER + ['pvis %x %s' % (i, kind) for i in order for kind in ('placed', 'follow', 'base')])
 
     # where it stops
-    case(STEPS + ['pvwatch', 'pvstep'], 'notported@34f96c')
+    case(STEPS + ['pvwatch', 'pvstep'], 'fault@2e1440')   # the first of the following view's frame that nothing here makes
     ready = STEPS + OVER + ['pvwatch']
     case(ready + ['pvlink no link', 'pvstep'], 'fault@52e94c')
     for name, at in (('view', '1221a8'), ('states', '1e8c98'), ('shakes', '394e74')):

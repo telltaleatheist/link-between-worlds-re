@@ -2410,6 +2410,7 @@ address	upstream_source	left_out	ours	story
 00552FDC	src/work8/lead/matched_1020/00552FDC.cpp	yes	src/game/player/link_walk.cpp	ALBW-475
 0055326C	src/work7/gpt21/func_0055326C.cpp	yes	src/game/player/player_model.cpp	ALBW-422
 0055365C	src/work8/lead/matched_1020/0055365C_replace_pragma1126.c	yes	src/game/player/link_walk.cpp	ALBW-475
+00553E4C	src/work8/lead/matched_1020/00553E4C_replace_flags_1128.c	yes	src/game/common/follow_step.cpp	ALBW-485
 005548EC	src/work8/lead/matched_1020/005548EC_replace_rauto_1211.c	yes	src/game/common/follow_view.cpp	ALBW-356
 005549BC	src/work8/lead/matched_1020/005549BC.cpp	yes	src/game/common/follow_parts.cpp	ALBW-405
 00554DC0	src/work7/ds7/chain2base.cpp	no	src/game/common/play_camera.cpp	ALBW-357
@@ -2420,6 +2421,7 @@ address	upstream_source	left_out	ours	story
 0055693C	src/work7/gpt21/func_0055693C.cpp	yes	src/game/common/world_objects.cpp	ALBW-319
 0055696C	src/work7/gpt21/func_0055696C.cpp	yes	src/game/player/link_models.cpp	ALBW-410
 00556984	src/work5/templater/gen/func_00556984.cpp	yes	src/game/common/world_objects.cpp	ALBW-439
+005569A4	src/work7/gpt21/func_005569A4.cpp	yes	src/game/common/follow_step.cpp	ALBW-485
 005569BC	src/work5/templater/gen/func_005569BC.cpp	yes	src/game/common/world_objects.cpp	ALBW-332
 005569EC	src/work5/templater/gen/func_005569EC.cpp	yes	src/game/sound/link_steps.cpp	ALBW-475
 005569F8	src/work5/templater/gen/func_005569F8.cpp	yes	src/game/common/world_objects.cpp	ALBW-439
@@ -2427,6 +2429,7 @@ address	upstream_source	left_out	ours	story
 00556A44	src/work7/gpt21/func_00556A44.cpp	yes	src/game/common/world_objects.cpp	ALBW-406
 00556A74	src/work5/templater/gen/func_00556A74.cpp	yes	src/game/common/action_prompt.cpp	ALBW-449
 00556A80	src/work5/templater/gen/func_00556A80.cpp	yes	src/game/common/world_objects.cpp	ALBW-356
+00556A90	src/work5/templater/gen/func_00556A90.cpp	yes	src/game/common/follow_step.cpp	ALBW-485
 00556D48	src/work7/gpt21/func_00556D48.cpp	yes	src/game/common/world_objects.cpp	ALBW-363
 00556E64	src/work5/templater/gen/func_00556E64.cpp	yes	src/game/common/world_objects.cpp	ALBW-177
 00556E7C	src/work7/gpt21/func_00556E7C.cpp	yes	src/game/common/world_objects.cpp	ALBW-179

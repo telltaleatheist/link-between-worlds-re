@@ -57,7 +57,7 @@ the two it was is not checked.
 
 **The camera's step** works out where Link is, moves the current view (`0x0012219C`), and hands it to the picture and to the sound's
 listener. The view itself comes from one of several kinds by its handle (`0x001E8C8C`). Two ran. The title's tour is a short one (`0x002E19EC`).
-The camera that follows Link is `0x0034F96C`, 7,560 bytes in one piece. It also ran on the title: for the first 661 calcs, before the
+The camera that follows Link is `0x0034F96C`, 7,560 bytes in one piece. It is ported (`src/game/common/follow_step.cpp`; docs/stages.md, "The view that follows Link: its frame"). It also ran on the title: for the first 661 calcs, before the
 tour begins, and for two after a change of room. With it the camera's step comes to about 21 KB, without it to about 4.4 KB.
 
 **The Culling thread reads what the step writes, but never at the same time.** For each model with a slot it works from copies of the
@@ -356,7 +356,9 @@ answered on both sides and what it is given compared. `title_made` runs the titl
 and what only the main game needs (`0x004C6668`, the layouts' archive 8) is left out.
 
 **W12**, in `src/game/common/follow_parts.cpp` and `angle_leaves.cpp` (and, from before, `follow_view.cpp` and `world_objects.cpp`): what the camera's frame asks for beside its own work: the angle it stands at, the places it keeps in sight, the look about with
-the control pad, Link kept in the picture, and the target held in the room's area. docs/stages.md, "The view that follows Link", says what each works out and how `0x0034F96C` uses them. Nothing in the game calls those of `follow_parts.cpp` until W10 is ported. `follow_parts` and `play_camera` run them.
+the control pad, Link kept in the picture, and the target held in the room's area. docs/stages.md, "The view that follows Link", says what each works out and how `0x0034F96C` uses them. `follow_parts` and `play_camera` run them.
+
+**W10**, in `src/game/common/follow_step.cpp`: that frame itself, `0x0034F96C`, with `0x00553E4C`, `0x005569A4` and `0x00556A90`; the other three were ported with the views (`follow_view.cpp`). docs/stages.md, "The view that follows Link: its frame", says what it does in its order, and **when it asks for each of W13's**: they are a flat Link's view, but for `0x0036F874`. `follow_step_first`, `follow_step_second`, `follow_step_stops`, `follow_step_drawn` and `follow_step_walks` compare it with the original's.
 
 ## Into the next room
 
@@ -541,7 +543,7 @@ In porting order. Where "ran" is less than "bytes", the rest is reached only by 
 | W7 (ported) | The event that brings Link into a place, or over into the next stage | 3,220 | 17 | 1,464 | the short walk in, and the glide when you cross an edge | the event run from its start to its end on a made-up path | W6, W9, P2 |
 | W8 | The camera made, and put where a stage wants it | 4,432 | 23 | 4,432 | the view is right on the first frame | the maker, then a stage of each camera kind with Link at a door | L7 (ported) |
 | W9 | The camera's step | 5,076 | 19 | 4,308 | the view moves and shakes, and the picture and the sound follow it | a camera moved by hand for some hundred frames, with and without a shake and a fade between two views | W8 |
-| W10 | The camera that follows Link, 1 of 4: the function itself | 7,968 | 7 | 7,932 | the camera follows Link | `0x0034F96C` with what it calls answered; then whole, in a room | W9, W11 (ported), W12 (ported), Link's state |
+| W10 (ported) | The camera that follows Link, 1 of 4: the function itself | 7,968 | 7 | 7,932 | the camera follows Link | `0x0034F96C` with what it calls answered; then whole, in a room | W9, W11 (ported), W12 (ported), Link's state |
 | W11 (ported) | The camera that follows Link, 2 of 4: `0x0036FA58` and what it calls | 5,076 | 18 | 4,596 | the same | direct calls for made-up places and speeds of Link | W9 |
 | W12 (ported) | The camera that follows Link, 3 of 4: `0x0034CE10`, `0x002E15CC` and the smaller ones | 6,432 | 17 | 4,740 | the same | each called on made-up views, at the edges of a room and off them | W9 |
 | W13 | The camera that follows Link, 4 of 4: what never ran | 7,988 | 21 | 0 | the camera in the cases the runs did not meet | direct calls; first find which cases these are | W10 |
@@ -594,7 +596,7 @@ call in the code. So the unseen half of a function that ran is counted, but a cl
 - So the HUD's, StreetPass's and the race's work in a frame, a cutscene, and an open message were read only.
 - A door used by Link: the asking came from the file select, the step over from the test. The delegate at `0x006947EC` (`0x004EF2E4`), which sends Link on after a step over and
   starts a warp chosen on the map (+0x64), ran in the tests alone, on places given to it.
-- What each function of the camera that follows Link works out, but for W12's (docs/stages.md, "The view that follows Link"): W10 to W13 are cut by who calls whom. Which cases W13's are for, too.
+- What each of W13's functions works out inside; docs/stages.md, "The view that follows Link: its frame", has when each is asked.
 - `0x004C40E8`, called for one stage of kind 8, was not looked into.
 - What fills the list at `0x00706CC8`.
 - Real saves (every slot was empty or just made), and a real console: the threads' order here is the harness's.

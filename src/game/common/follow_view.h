@@ -1,6 +1,6 @@
 // The views the play camera goes through (docs/stages.md, "The play camera"): the one that follows Link, as far as
-// putting it for a stage and taking it up again go, with parts of how it follows him each frame (follow_parts.cpp; the frame
-// itself, 0x0034F96C, is not ported), and one that looks at one place. The binary has no type names; these names are ours.
+// putting it for a stage and taking it up again go, with how it follows him each frame (follow_step.cpp, and its parts in
+// follow_parts.cpp and follow_lead.cpp), and one that looks at one place. The binary has no type names; these names are ours.
 #ifndef ALBW_GAME_COMMON_FOLLOW_VIEW_H
 #define ALBW_GAME_COMMON_FOLLOW_VIEW_H
 
@@ -149,6 +149,7 @@ public:
 
     // 0x002E1588 (0x24 bytes): a box of nothing. Places are added to it in a frame, and the target is drawn over to them.
     struct Bounds {
+        bool empty() const;   // follow_step.cpp: a least above a most
         // 0x002E11AC: `at` in the box too. The target may be moved by `most`; the higher `rank`, the faster it starts.
         void add(const float at[3], float most, uint32_t rank);
         // 0x002E15CC: `target` drawn over to the middle of the box and itself, and `distance` made more when that is far.
@@ -165,7 +166,7 @@ public:
 
     FollowView(int32_t id_, uint8_t cameraToo_);   // 0x00351964
 
-    void step(CameraPose& pose, const CameraSubject& subject) override;   // 0x0034F96C: not ported, stops
+    void step(CameraPose& pose, const CameraSubject& subject) override;   // 0x0034F96C, in follow_step.cpp
     void resume() override;                        // 0x0034F534
     void flatLook(float place[3], int32_t& turn) override;   // 0x0034F08C: PlaceParts::flatLook
     float ownDistance() const override { return flat ? m1BC : -1.0f; }   // 0x00554E74
@@ -182,6 +183,8 @@ public:
     // 0x0034DF14: the eye for the pose's target. Flat on a wall stops: 0x00670D14 with `first`, else 0x0066FA50.
     void putEye(CameraPose& pose, bool first, float distance);
     float heightMore(bool moving) const;   // 0x005548EC: added to a steady view's height
+    // 0x00553E4C (follow_step.cpp): an angle added to the pitch, the play camera's own +0x8C. `moving`: on its way there.
+    int32_t pitchMore(bool moving) const;
 
     // Parts of the frame (follow_parts.cpp; docs/stages.md, "The view that follows Link: which way it looks and what it keeps
     // in sight").
@@ -199,6 +202,32 @@ public:
                               const float at[3], const float* moved);
 
 private:
+    // What the parts of a frame tell each other.
+    struct Frame {
+        float at[3];         // where the target goes
+        float distance;      // how far the eye is from there
+        int32_t first;       // +0x21 as the frame began: he went flat or came off a wall
+        bool from14C;        // the target goes to +0x14C instead
+        float fov;           // the pose's as the frame began
+        float ratio, least, most;   // how the target goes there
+    };
+    // The parts of `step`, in its order.
+    bool steadyNow() const;
+    void stepHeight();
+    void stepFlatWay(CameraPose& pose, const CameraSubject& subject);
+    void stepFloor(const CameraSubject& subject);
+    void stepPitch(const CameraPose& pose);
+    void stepLead(const CameraPose& pose, const CameraSubject& subject);
+    void stepRatio(const CameraSubject& subject);
+    void findTarget(Frame& frame, const CameraSubject& subject);
+    void roundTower(float at[3], const CameraSubject& subject);
+    void findDistance(Frame& frame);
+    void lookAround(Frame& frame, const CameraSubject& subject);
+    void stepTarget(CameraPose& pose, Frame& frame, const CameraSubject& subject);
+    void stepEye(CameraPose& pose, const Frame& frame, const CameraSubject& subject);
+    void eyeOfTower(CameraPose& pose) const;
+    void eyeHeld(CameraPose& pose);
+    void stepOver(CameraPose& pose, const Frame& frame, const CameraSubject& subject);
     // The parts of `turn`: for a Link flat on a wall, and round a tower.
     void turnFlatView(const Object0070FB60& link, const player::WallWay& wall, const CameraSubject& subject,
                       const float target[3], bool heldFrom);
@@ -223,19 +252,30 @@ public:
     float heightFrom = 0.0f;             // +0x114
     float m118 = 0.0f, m11C = 0.0f;      // +0x118
     float heightSteps = 0.0f;            // +0x120
-    int32_t m124[3] = {};                // +0x124
+    int32_t m124[3] = {};                // +0x124: where the pitch's `more` started; `pitchMore` there, and on its way
     uint8_t m131 = 0, m132 = 0;          // +0x131
     uint8_t cameraToo;                   // +0x133: the play camera's distanceMore and free95 count
-    uint8_t m134 = 0, m135 = 0, m136 = 0, m137 = 0, m139 = 0;   // +0x134
+    uint8_t m134 = 0, m135 = 0, m136 = 0, m137 = 0;   // +0x134: a frame was done
+    uint8_t m138 = 0, m139 = 0;          // +0x138
     int32_t m13C = 0, m144 = 0;          // +0x13C, +0x144
     uint8_t m148 = 0;                    // +0x148
     float m14C[3] = {};                  // +0x14C
     float m158[3] = {};                  // +0x158: a place a flat Link is seen from
     uint8_t m164 = 0, m165 = 0, m166 = 0, m167 = 0;   // +0x164
-    int32_t m174 = 0, m180 = 0, m18C = 0, m190 = 0;   // +0x174, +0x180, +0x18C, +0x190
+    float m168[3] = {};                  // +0x168
+    int32_t m174 = 0;                    // +0x174: the pitch for a flat Link
+    uint8_t m178[5] = {};                // +0x178
+    // A change of that pitch: where it started; the frame it did, the one it ends in, by how much it changed in the last frame of the
+    // one before and in this one's, and the frame now.
+    int32_t m180 = 0;                    // +0x180
+    float m184 = 0.0f, m188 = 0.0f;      // +0x184
+    int32_t m18C = 0, m190 = 0;          // +0x18C
+    float m194 = 0.0f;                   // +0x194
     float held[3] = {};                  // +0x198: what `hold` adds with no last place
-    float m1BC = 20.0f;                  // +0x1BC
-    // FIX (A): docs/fixes.md: +0x1C0 to +0x1D4, +0x29E, +0x2A0 and +0x2A1 are the memory's until they are set
+    float m1A4[3] = {};                  // +0x1A4: where Link was
+    float m1BC = 20.0f;                  // +0x1BC: the distance
+    // FIX (A): docs/fixes.md: +0x168 to +0x170, +0x178 to +0x17C, +0x184, +0x188, +0x194, +0x1A4 to +0x1AC, +0x1C0 to +0x1D4, +0x22B,
+    // +0x230 to +0x238, +0x29E, +0x2A0, +0x2A1 and +0x2BC to +0x2C4 are the memory's until they are set
     float flatDistance = 0.0f, flatHeight = 0.0f, flatFov = 0.0f;   // +0x1C0
     float m1CC[3] = {};                  // +0x1CC
     sead::Delegate1<FollowView, const CameraContact&> onTouched;    // +0x1D8
@@ -243,7 +283,8 @@ public:
     uint8_t m220 = 0;                    // +0x220
     int32_t m224 = 0;                    // +0x224
     int16_t m228 = -1;                   // +0x228
-    uint8_t m22A = 0, m22C = 0, m22D = 0, m22E = 0xFF;   // +0x22A
+    uint8_t m22A = 0, m22B = 0, m22C = 0, m22D = 0, m22E = 0xFF;   // +0x22A
+    float m230[3] = {};                  // +0x230: the target of the last frame, with +0x22C and +0x22D
     float m23C[3] = {};                  // +0x23C: with a tower: a place its distance out from the middle
     uint8_t m248 = 0, m249 = 1;          // +0x248: +0x23C is set
     uint8_t aboveTarget = 1;             // +0x24A: a steady eye is only raised over the target, not lowered to its height
@@ -264,8 +305,18 @@ public:
     float m2A4[3] = {};                  // +0x2A4: with +0x29E: the place it is held from
     int32_t m2B0 = 0, m2B4 = 0;          // +0x2B0
     uint8_t m2B8 = 0;                    // +0x2B8
-    float m2C8 = 0.0f, m2CC = 0.0f;      // +0x2C8
+    float m2BC[3] = {};                  // +0x2BC: with +0x2B8: a place, seen from +0x2A4
+    float m2C8 = 0.0f, m2CC = 0.0f;      // +0x2C8; +0x2CC: how far looking about moved the target
 };
+
+// For a view that is held (+0x29E, whose one number is 0): its row at 0x00708A18, set at start-up (0x005EBBFC).
+struct HeldView {
+    uint32_t pitch;    // +0x00: an angle: laid on the pitch
+    float m04, m08;    // +0x04
+    int32_t turn;      // +0x0C: an angle: by how much it turns in a frame at most
+    uint32_t wide;     // +0x10: an angle: how far to the side it goes with him by half
+};
+constexpr HeldView kHeldViews[1] = {{0xF1C71C70u, 12.0f, 45.0f, 0x00A3D70A, 0x35555580u}};   // 20 degrees up; 0.9; 75
 
 }  // namespace albw
 

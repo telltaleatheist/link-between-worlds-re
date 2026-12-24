@@ -79,7 +79,7 @@ GO, RESET, FLAT, HOLD, LEAD, EYE, MORE = 0x0034F5B8, 0x0034CC9C, 0x0034E344, 0x0
 SHOW_PROJECTION, SHOW_LOOK, AROUND, NEAR, ANGLE, LEAVE_ALL = 0x0013080C, 0x0012FD38, 0x004D7FBC, 0x004D838C, 0x004904CC, 0x001E89AC
 # the words at 0x00708948, 0x00708920, 0x00710DA8, 0x00709A38 and 0x0070B968: stores only
 INITIALIZERS = (0x005A3F14, 0x005EE298, 0x005E32F8, 0x005F3414, 0x005A5A6C)
-STOPS = (0x0034F96C, 0x0034F760, 0x003516F4, 0x00670D14, 0x0066FA50)
+STOPS = (0x0034F760, 0x003516F4, 0x00670D14, 0x0066FA50)
 SIZES = {'camera': 0x100, 'view': 0x1F8, 'shakes': 0x44, 'states': 0xF0C}
 STATE_SIZE = 0x2D0
 ROWS = {'now': 0x10, 'own': 0x538, 'flat': 0x560, 'field': 0x588}
@@ -162,7 +162,7 @@ class PlayCameraOps:
         """The camera and what it made, and what the top camera set was given."""
         o = self.orig
         u, read = o.u32, o.o.read
-        pieces = [(SET + 0x10, read(SET + 0x10, 0x58)), (SET + 0x68, read(SET + 0x68, 0xB8)), (SET + 0x2C8, read(SET + 0x2C8, 4)),
+        pieces = [(SET + 0x10, read(SET + 0x10, 0x58)), (SET + 0x68, bytes(4) + read(SET + 0x6C, 0xB4)), (SET + 0x2C8, read(SET + 0x2C8, 4)),
                   (SET + 0x7F8, read(SET + 0x7F8, 0x14)), (SINGLETON + 0x2B68, read(SINGLETON + 0x2B68, 0x40)),
                   (SINGLETON + 0x2C10, read(SINGLETON + 0x2C10, 0x10))]
         if u(SOUND_PTR) == SOUND:

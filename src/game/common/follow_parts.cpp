@@ -27,9 +27,6 @@ constexpr float kUp[3] = {0.0f, 1.0f, 0.0f};   // 0x007A923C
 constexpr uint32_t kQuarter = 0x40000000u;
 constexpr uint32_t k89Degrees = 0x3F49F49Fu, k91Degrees = 0x40B60B60u;
 
-// For a held view (+0x29E, whose one number is 0): by how much it turns in a frame at most: +0x0C of its row at 0x00708A18.
-constexpr int32_t kHeldTurn[1] = {0};
-
 bool isOne(float f) { return albw_f32_bits(f) == 0x3F800000u; }
 
 // FIX (A), here and at each originalFaults below: a read through null stops (docs/fixes.md).
@@ -44,23 +41,6 @@ int8_t placeKind(uint32_t reader) { return at(Object00709DF8::sInstance, reader,
 
 float squares(const float v[3]) { return albw_vfp_mla(albw_vfp_mla(v[0] * v[0], v[1], v[1]), v[2], v[2]); }
 float positive(float f) { return albw_fcmp_le(f, 0.0f) ? -f : f; }
-
-// `v` goes to `goal` by `step`.
-void stepFloat(float& v, float goal, float step) {
-    float next;
-    if (!albw_fcmp_hs(v, goal)) {
-        next = v + step;
-        if (albw_fcmp_ls(goal, next) || !albw_fcmp_le(v, next))
-            next = goal;
-    } else {
-        if (albw_fcmp_le(v, goal))   // there, or not a number
-            return;
-        next = v - step;
-        if (albw_fcmp_ls(next, goal) || !albw_fcmp_le(next, v))
-            next = goal;
-    }
-    v = next;
-}
 
 // The way from `b` to `a`, seen from above.
 uint32_t wayTo(const float a[3], const float b[3]) {
@@ -96,7 +76,7 @@ void FollowView::Bounds::draw(float target[3], float& distance, bool ease, bool 
             step = 0.005f;
         else if (albw_fcmp_gt(step, FLT_MAX))
             step = FLT_MAX;
-        stepFloat(share, goal, step);
+        step_toward(share, goal, step);
     }
     if (whole)
         share = 1.0f;
@@ -339,7 +319,7 @@ void FollowView::turnFlatView(const Object0070FB60& link, const player::WallWay&
             m2B0 = m2B4 = int32_t(m38);
         } else {
             uint32_t held_ = uint32_t(m2B4);
-            step_angle(held_, uint32_t(m2B0), kHeldTurn[m29E]);
+            step_angle(held_, uint32_t(m2B0), kHeldViews[m29E].turn);
             m2B4 = int32_t(held_);
             m38 = held_;
         }

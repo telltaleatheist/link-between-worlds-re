@@ -220,8 +220,8 @@ void follow(const Writer& w, const FollowView& f) {
     w.f32(0x120, f.heightSteps);
     for (uint32_t i = 0; i < 3; ++i)
         w.u32(0x124 + 4 * i, uint32_t(f.m124[i]));
-    const uint8_t bytes131[] = {f.m131, f.m132, f.cameraToo, f.m134, f.m135, f.m136, f.m137};
-    w.bytes(0x131, bytes131, 7);
+    const uint8_t bytes131[] = {f.m131, f.m132, f.cameraToo, f.m134, f.m135, f.m136, f.m137, f.m138};
+    w.bytes(0x131, bytes131, 8);
     w.u8(0x139, f.m139);
     w.u32(0x13C, uint32_t(f.m13C));
     w.u32(0x144, uint32_t(f.m144));
@@ -230,6 +230,15 @@ void follow(const Writer& w, const FollowView& f) {
     floats(w, 0x158, f.m158, 3);
     const uint8_t bytes164[] = {f.m164, f.m165, f.m166, f.m167};
     w.bytes(0x164, bytes164, 4);
+    floats(w, 0x168, f.m168, 3);
+    w.bytes(0x178, f.m178, 5);
+    w.f32(0x184, f.m184);
+    w.f32(0x188, f.m188);
+    w.f32(0x194, f.m194);
+    floats(w, 0x1A4, f.m1A4, 3);
+    w.u8(0x22B, f.m22B);
+    floats(w, 0x230, f.m230, 3);
+    floats(w, 0x2BC, f.m2BC, 3);
     w.u32(0x174, uint32_t(f.m174));
     w.u32(0x180, uint32_t(f.m180));
     w.u32(0x18C, uint32_t(f.m18C));
@@ -618,6 +627,22 @@ bool playCameraStopLine(std::string& answer, std::string& blocks) {
 }
 
 void playCameraImage(BlockImage& img) { image(img); }
+
+std::vector<uint8_t> followViewBytes(const CameraStates& s, const FollowView& f, const CameraPose& at) {
+    BlockImage img;
+    const uint32_t start = slotAddress(s, &f);
+    const Writer w = img.at(start);
+    clear(w, kSlotSize + 0x1C);
+    follow(w, f);
+    pose(w.sub(kSlotSize), at);
+    std::ostringstream out;
+    img.print(out);
+    const std::string text = out.str();   // "B<address>:<bytes>:<marks>"
+    std::vector<uint8_t> bytes;
+    for (size_t i = text.find(':') + 1; bytes.size() < kSlotSize + 0x1C; i += 2)
+        bytes.push_back(uint8_t(std::stoul(text.substr(i, 2), nullptr, 16)));
+    return bytes;
+}
 
 bool playCameraOp(const std::string& text, std::string& answer, std::string& blocks, std::vector<const sead::Heap*>& heaps) {
     std::istringstream in(text);

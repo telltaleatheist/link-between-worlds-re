@@ -178,7 +178,6 @@ FollowView::FollowView(int32_t id_, uint8_t cameraToo_) : CameraState(id_), came
     onCrossed = {this, &FollowView::crossed};
 }
 
-void FollowView::step(CameraPose&, const CameraSubject&) { notPorted(0x0034F96C); }
 void FollowView::touched(const CameraContact&) { notPorted(0x0034F760); }
 void FollowView::crossed(const CameraContact&) { notPorted(0x003516F4); }
 
