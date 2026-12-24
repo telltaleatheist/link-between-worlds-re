@@ -16,6 +16,7 @@ namespace albw {
 
 class StageObject;
 struct ActorReaction;
+struct LineQuery;
 
 // A shape tried against the lists (0x24 bytes on the 3DS; 0x004331A0). Link's own code gives it by the addresses it
 // knows (HitQuery, src/game/player/state_machine.h).
@@ -116,12 +117,27 @@ public:
     // any did; then the query's place is moved.
     static bool query(CollisionMgr* mgr, const CollisionQuery& query, uint32_t mask);
 
+    // 0x004A8030: each collider in the lists `layers` has a bit for asked whether the line meets it, until one ends the asking (`stop`): those of
+    // the rooms that are asked, then of the squares about the line. Whether any was met; then the query's place is moved.
+    static bool line(CollisionMgr* mgr, const LineQuery& query, uint32_t layers);
+
+    // Lists of colliders that are asked one after the other.
+    struct CellLists {
+        static constexpr int32_t kMost = 100;
+        int32_t count = 0;                     // +0x00
+        const sead::ListImpl* lists[kMost];    // +0x08
+    };
+    static CellLists sLineCells;               // 0x007342FC: the line's, once made: one that is asked within another writes over them
+    static Collider* sAsked;                   // 0x00709D30: the collider that is asked now
+    // 0x004A97F8: the lists `layer` (6 or more: the first) of the squares about a line in the room Link is in, put last in `out`, 99 at most.
+    static void gatherCells(CollisionMgr* mgr, const float from[3], const float to[3], CellLists& out, uint32_t layer);
+
     sead::SingletonDisposer<CollisionMgr> singletonDisposer;   // +0x00
     sead::ListImpl targets[kTargetLists];      // +0x10: those of every room
     sead::ListImpl everywhere[kLayers];        // +0xC4: the colliders of every room
     int32_t m10C = -1;                         // +0x10C
     uint8_t m110 = 0;                          // +0x110
-    sead::ListNode node114;                    // +0x114: the place of what every room shares in the list at +0xBF3C, as a room's node504
+    sead::TListNode<sead::ListImpl> node114{everywhere};   // +0x114: the place of what every room shares in the list at +0xBF3C, as a room's node504
     sead::ListImpl cells[kCells][kLayers];     // +0x11C
     sead::ListImpl mBF3C;                      // +0xBF3C: whose lists are asked: every room's own (node114), then those Link has been near (StageRoom::node504)
     int32_t mBF48 = 0x104;                     // +0xBF48: how far such a node lies past the lists of its room
@@ -136,6 +152,7 @@ public:
 
 private:
     bool ask(const sead::ListImpl& list, float push[6], const CollisionQuery& query);
+    bool askLine(const sead::ListImpl& list, float push[6], const LineQuery& query);
 };
 
 }  // namespace albw

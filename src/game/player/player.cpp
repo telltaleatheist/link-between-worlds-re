@@ -4,6 +4,7 @@
 #include <new>
 
 #include "game/actor/actor_shadow.h"
+#include "game/collision/collision_mgr.h"
 #include "game/graphics/model_instance.h"
 #include "game/common/not_ported.h"
 #include "game/player/effect_slots.h"
@@ -108,7 +109,7 @@ PlayerParts gPlayerParts = {
     [](Player& player) { player.ready(); },
     [](float*, const float*, const float*, float, float, int32_t) { notPorted(0x004D891C); },
     [](Player& player, const float* place, float reach, int32_t more) -> bool { return player.nothingUnder(place, reach, more != 0); },
-    [](const LineQuery&, int32_t) -> int32_t { notPorted(0x004A8030); },
+    [](const LineQuery& query, int32_t layers) -> int32_t { return CollisionMgr::line(CollisionMgr::sInstance, query, uint32_t(layers)); },
 };
 
 // --- his small parts ---

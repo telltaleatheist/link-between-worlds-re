@@ -1,6 +1,6 @@
 # Collision: walls, floors, and who touches whom
 
-Written 2026-12-23. The reading of the collision files, the shapes made of them, the way down to the faces near a point or a box, a line against those faces, the collision's start and its end, and what an actor's own file says of its shapes and reactions are ported ("What is ported"); the rest is a survey, cut into stories.
+Written 2026-12-23. The reading of the collision files, the shapes made of them, the way down to the faces near a point or a box, a line against those faces and against everything, the collision's start and its end, and what an actor's own file says of its shapes and reactions are ported ("What is ported"); the rest is a survey, cut into stories.
 
 "**Compared**" means run on both sides, the original and ours, and compared by a test. "**Read**" means read in the code and never seen running. Unless it says "compared", what follows was **read**. Sizes are bytes of the original's code. The names are ours: the binary has none for
 these, but for the names of the lists and of the hits.
@@ -10,7 +10,7 @@ these, but for the names of the lists and of the hits.
 - **Walls and floors come from files** (`.kcl`), the player's own: triangles, sorted into cubes so that few have to be looked at. The rooms' and those of doors, blocks and platforms are the same kind of file.
 - **One object asks everything**, the one at `0x00709D28`. It answers three questions: where does this **line** meet something, how far must this **ball** be moved out of what it touches, and **who is hit** by this shape.
 - **What asks**: 58 functions for a line, 18 and 21 for a ball, and 23, 4 and 1 for who is hit. Link, the enemies, the camera and what is thrown all go through these.
-- **What is left is 51,492 bytes in 75 functions, 9 stories**: all of the table below but C1 to C5. After the first six a line finds walls in the world, which is what Link's start at his door and the camera wait for; after nine, things walk and fall; after eleven, hits land.
+- **What is left is 45,660 bytes in 65 functions, 8 stories**: all of the table below but C1 to C6. A line finds walls in the world now, which is what Link's start at his door and the camera wait for; after nine, things walk and fall; after eleven, hits land.
 - **Where Link can go into a wall, and how he looks flat on it, is one function of 80,724 bytes** (`0x001EA96C`) with 17 helpers of its own, 182,316 bytes in all. It isn't in these stories: docs/link.md, "Link's own frame", has it.
   It is asked at every step he stands or walks, not only when he is flat.
 
@@ -143,9 +143,9 @@ As the code reads it. It begins with 0x3C bytes, then four parts, each at the pl
 
 `0x004A8030` (object, question, layers) gives the first thing between two points. 58 functions call it, 69 times.
 
-1. `0x004A97F8` gathers the lists of the squares the line's box covers, 100 at most.
-2. Each collider in them, then each of the rooms asked and those of every room, is asked by its slot +0x0C, `0x00589A8C`, layer after layer from 0. None that is met makes the line shorter for the next: each says how far back it takes the line's end, the box of all of these is kept, and its two corners are added to the end when all were asked (`0x004A82D0`).
-3. A plain shape is tried by `0x0042AFC4`: a plane, a ball, a box or a capsule.
+1. The layers are gone through from 0 to 5, those the question has a bit for.
+2. In each, the colliders in the lists of every room and of the rooms asked, in the order of the list at +0xBF3C; then those in the squares about the line, which `0x004A97F8` gathers. Each is asked by its slot +0x0C, `0x00589A8C`, unless it is off or the asker's own. None that is met makes the line shorter for the next: each says how far back it takes the line's end, the box of all of these is kept, and its two corners are added to the end when all were asked (`0x004A82D0`).
+3. A plain shape is tried by `0x0042AFC4`: a plane, a ball, a turned box or a capsule. **A cylinder that stands (7) and a point (1) are never met by a line.**
 4. A shape from a file: `0x00434558` brings the line into the file's own space (moved, turned or stretched), or `0x00431F44` for one that stands still. The faces near it (`0x0042E990`, `0x0042EFB0`) are tried by `0x0043033C`.
 
 ### A line against a file
@@ -163,7 +163,45 @@ As the code reads it. It begins with 0x3C bytes, then four parts, each at the pl
 - **A number that does not compare**, or without end, in either end: nothing is met. The place on the face comes out as no number, and the first two sides are compared as whole numbers (`0x00430504`, `0x00430520`), where that is above all others. The other sort, below all, can't come up: the 3DS's own arithmetic makes only the first. For the third side, compared as a float, such a number passes, but only a file's own could be one.
 - **A quirk**: the way back is brought out of the file's space with the matrix for directions (+0x84), not the one for places. For a turned shape they are the same. For one stretched by 2 it comes out a quarter as long as it should, so the line ends too far on. What the listener is told is right. Whether anything a line meets is stretched was not looked at.
 
-`0x0049EE84` says whether a line goes through a box and from where to where along it, with `0x0049F090`: a line that runs along a side, within 2^-23, is in it when it starts between the two. `0x0068B2DC` makes the box between two corners. Both are for C6.
+`0x0049EE84` says whether a line goes through a box and from where to where along it, with `0x0049F090`: a line that runs along a side, within 2^-23, is in it when it starts between the two. `0x0068B2DC` makes the box between two corners. Both are asked of a plain shape's box before the shape itself.
+
+### A line against everything
+
+`CollisionMgr::line`, `Collider::line`, compared.
+
+- **It ends early** when the byte at +0xBF4C is set, by whoever was told: then no other collider and no other layer is asked. What was gathered till then still moves the end.
+- **Of two equally near neither is the nearest**: all are told, in the order above, and the end is moved by the box of all their pushes.
+- **Which squares** (`0x004A97F8`): it takes the numbers of the squares of both ends, x + 26 z, and from the lower on goes row by row, one before and one past, as wide as what is left of their difference after whole rows. That is right when both x and z grow, or both shrink, and only a long line is cut by the 99 then: from 8 squares across and 8 along, or 3 and 15. **When one grows and the other shrinks** what is left is
+  nearly a whole row: 27 squares in each, going on in the next. As it ends at 99, the squares about the end with the higher z are left out once the ends are three rows or more apart: for a line one or two squares across and four along z none of the nine about that end is asked. What is wide or deep by more than 2, and all that was put in a room's list, is asked all the same.
+- **The list of squares is one for all lines** (`0x007342FC`). A line asked by who is told of another leaves its own in it. Whether anyone does that was not looked at.
+- **The collider that is asked now** is at `0x00709D30`; who reads it was not looked for.
+
+**A collider** (`0x00589A8C`): its shape from a file first, when its box meets the line's, then the plain one, when the mask has the bit of its flags' low five (+0x28). So the plain one's box must have been made; one that has none yet (its least above its largest) is asked anyway.
+- What is told of a plain shape: its flags as the kind, its own number at +0x2C, its actor, and the collider's +0x24.
+- **One that is refused takes back the file's too**: when the listener doesn't want the plain shape, the answer is that nothing was met, though a face counted. The push that face gave stays.
+- Whoever is at the collider's +0x28 is told of a line that was met, with whose it was and 0 (a ball gives 1, `0x00589A28`, read).
+
+### A line against a plain shape
+
+`src/game/collision/shape_line.h`, compared: each function by itself and through the collider.
+
+| shape | met when | what is told | the end is moved |
+|---|---|---|---|
+| plane | the line goes through it, or runs along it (`0x0042CF00`) | where, and its direction | not |
+| ball | the nearest place on the line is no further than its radius | that place, brought out to the ball's edge, and the way out | aside, out of the ball |
+| turned box | it goes in by a side that faces it | where, and that side's direction | not |
+| capsule | it is nearer to the middle line than the radius | see below | see below |
+
+- **The end isn't brought back to a box or a plane**: they give a push of 0. Only who listens knows where they were met.
+- **A line that starts inside** a box doesn't meet it, wherever it ends. In a ball or a capsule it does.
+- **Of no length**: it meets no box; a ball or a capsule when it is in it; a plane as one that runs along it. The original doesn't write the direction then and reads what lies there, which is the difference of the two ends that `0x0049EE84` left a moment before. Ours takes that (docs/fixes.md).
+- **A line along a side of a box** is in it, the side counts. A box that is flat (0 in some way) is met; one with a size below 0 as its numbers say.
+- **The ball's depth is the whole line's**: when the nearest place is one of the ends, how deep it is still comes from the line as if it went on (`0x0042D3EC`), so it is told as deeper than it is.
+- **A slip with capsules** (`0x0042D464`): the two nearest places are taken each from the start of its own line and not from 0, 0, 0. So the place that is told is near the middle of the world, and direction and push are wrong unless both start in one place. That it is met is right. Whether the game has a capsule that a line meets is not checked.
+- **A number that does not compare**: a ball and a capsule count as met, as a rule; a box mostly not.
+
+**For the next stories**, all in `shape_line.h`: C8 takes `lineMeetsTurnedBox` (`0x0042BD5C`), whose last number is how thick the line is: a ball's radius, moved along its way; `distanceToLine` (`0x0042D8F4`), a place and a line; and `turnAnswer` (`0x004363B4`), which turns an answer round for the other of a pair. Its answers are `LineAnswer`s. C9's `0x004A8930` gathers squares about a ball
+by itself, but has the rooms' lists, `stop` and `sAsked` in common with `CollisionMgr::line`, and its two corners are added the same way; `0x005896AC` tells a `ColliderWatcher` with true. `CollisionMgr::gatherCells` is C12's and C13's too (`0x004AAD4C`, `0x004AAF44`). `distanceOfLines` (`0x0042DA98`) is for C10's capsules.
 
 ## A ball
 
@@ -228,7 +266,7 @@ In the order the game reaches them. The points are for size and difficulty toget
 | C3 | Which faces of a file are near a point | 7,468 | 3 | 5 | nothing to see yet; every question below starts here | the tree walked for drawn points in every one of the player's files, and for made-up trees: the lists of faces compared | C2. **Ported** ("What is ported") |
 | C4 | Which faces of a file are near a box | 4,872 | 1 | 4 | the same for what moves far in a step | as C3, with drawn boxes, thin, wide and outside the file | C3. **Ported** ("What is ported") |
 | C5 | A line against faces | 4,048 | 7 | 5 | the first wall between two points | drawn lines through the player's files as still and as turned shapes: where each ends, and at which face | C4. **Ported** ("What is ported") |
-| C6 | A line against everything | 5,832 | 10 | 7 | Link stands on the floor at his door, the camera isn't behind a wall, and what flies or looks finds what is in its way | `0x004A8030` on a made-up room with every kind of shape in it, then on the player's stages; the answer and the collider compared | C5 |
+| C6 | A line against everything | 5,832 | 10 | 7 | Link stands on the floor at his door, the camera isn't behind a wall, and what flies or looks finds what is in its way | `0x004A8030` on a made-up room with every kind of shape in it, then on the player's stages; the answer and the collider compared | C5. **Ported** ("What is ported") |
 | C7 | A ball against faces | 5,980 | 4 | 7 | Link and the enemies are kept out of walls and on the floor | drawn balls, at rest and moved, against the player's files; how far each is pushed out | C4; `0x00433ABC` of C5 |
 | C8 | A ball against plain shapes | 5,696 | 7 | 6 | the same for pots, signs, people and blocks | each pair with drawn places, sizes and turns, touching, apart, one inside the other, numbers that do not compare | `0x0042BD5C`, `0x0042D8F4` and `0x004363B4` of C6 |
 | C9 | A ball moved through the world | 6,752 | 5 | 7 | **things walk, fall and slide along walls**: the step of everything that moves | `0x004A7620` and `0x004A9F98` on the player's stages with drawn moves, short and long, with and without a room; the place each ends at | C7, C8 |
@@ -239,9 +277,9 @@ In the order the game reaches them. The points are for size and difficulty toget
 | C14 | Corners that lie together joined | 2,636 | 4 | 4 | he goes round a corner without a gap | drawn sets of triangles, corners a little apart, the numbers at `0x00733E3C` compared | C13 |
 | **all** | | **77,800** | **111** | **83** | | | |
 
-- **C1 is done.** Part of it is not collision: what else the file says of an actor went with it. **So are C2 to C5. Next C6**: a line is what the way into a stage asks for, before anything moves.
-- **C7 and C8 can go side by side** once C6 is there; so can C10 beside C9.
-- **C6 is W13's `0x004A8030` and `0x004A97F8`**: whoever comes first ports them.
+- **C1 is done.** Part of it is not collision: what else the file says of an actor went with it. **So are C2 to C6. Next C7 and C8.**
+- **C7 and C8 can go side by side**; so can C10 beside C9.
+- **C6 was W13's `0x004A8030` and `0x004A97F8` too.**
 - **Floats decide it.** Every one of these is long chains of multiplying and adding whose order shows in the last bit, and compares that tell a number from no number. A face touched or missed by one bit is a clip that works or doesn't.
 
 ## Left out, with why
@@ -269,6 +307,8 @@ In the order the game reaches them. The points are for size and difficulty toget
 | which faces of a file are near a place: in its cube, in a whole cube, in the part of one a box covers, in all a box reaches | `0x0042E990`, `0x004317D4`, `0x0043081C`, `0x0042EFB0` | `file_tree.cpp`, `visitCubeAt`, `visitWholeCube`, `visitCubePart`, `visitBox` |
 | a line against a shape from a file: one that stands still, one that can be turned and stretched; against one face; a face taken out of the file | `0x00431F44`, `0x00434558`, `0x0043033C`, `0x00433ABC` | `line.cpp`, `FileShape::line`, `MovedFileShape::line`, `FaceLine`; `file_face.cpp`, `FileFace` |
 | a line and a box, the box between two corners | `0x0049EE84`, `0x0049F090`, `0x0068B2DC` | `line.cpp`, `lineMeetsBox`, `wayMeetsBox`, `boxBetween` |
+| a line against everything; the squares about it; against one collider | `0x004A8030`, `0x004A97F8`, `0x00589A8C` | `CollisionMgr::line`, `gatherCells`, `Collider::line` |
+| a line against a plain shape: which, a ball, a capsule, a turned box; a place and a line, two lines, an answer turned round | `0x0042AFC4`, `0x0042D218`, `0x0042D464`, `0x0042BD5C`, `0x0042D8F4`, `0x0042DA98`, `0x004363B4` | `shape_line.cpp` |
 | what someone flat needs | `0x0043283C`, `0x001E8E70`, `0x00435920`, `0x00434E18` | `wall_shapes.cpp` |
 
 **A file that ends too soon** stops ours with the address of the instruction that would read past it (docs/fixes.md). The original reads on in the archive. The numbers of the kinds are not looked at here.
@@ -291,6 +331,9 @@ In the order the game reaches them. The points are for size and difficulty toget
   the faces gathered; listeners that take some, want no more, or straighten the shape meanwhile. After each: every answer told, how far back the end goes, what is written of the question, and the shape.
 - `collision_line_drawn`: more of the same, and files whose words lead out. `collision_line_box`: a line and a box, the box between two corners.
 - `collision_line_files_0` to `_3`: every collision file in the player's archives, still and as a moved one.
+- `collision_line_shapes`, `collision_line_shapes_drawn` (`tests/differential/test_collision_shapes.py`): each plain shape's own function, and each through its collider: drawn sizes, places and turns, flat ones, lines that start inside, just touch, run along a side, of no length, each number a step of a float at a time or one that does not compare; a collider with a file and a ball.
+- `collision_line_world`: every kind of plain shape in a room of one of the player's stages, in its lists and squares, some off or the asker's own: what is told, of which collider, in which order, where the end lies; and the squares about lines from all sides.
+- `collision_line_water`, `collision_line_ice`: the player's collision files of two dungeons, still and turned, put in a room of each with plain shapes among them. Where the game itself puts them is not used: the places are drawn.
 
 ## Not checked
 

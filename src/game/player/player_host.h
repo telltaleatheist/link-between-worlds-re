@@ -1,12 +1,13 @@
 // What the game gives Link's state machine for what it calls (player.h's gameHost). Joined: its buttons, what makes the machine and
-// its events, what moves his model, and the event of a way in. Every other call stops, at the function's address when that is not
-// ported, and else as one that is there and not joined (docs/link.md, "How he is made in our code").
+// its events, what moves his model, the event of a way in, and a line through the world. Every other call stops, at the function's
+// address when that is not ported, and else as one that is there and not joined (docs/link.md, "How he is made in our code").
 #ifndef ALBW_GAME_PLAYER_PLAYER_HOST_H
 #define ALBW_GAME_PLAYER_PLAYER_HOST_H
 
 #include <new>
 
 #include "game/actor/actor_profile.h"
+#include "game/collision/collision_mgr.h"
 #include "game/common/angle_leaves.h"
 #include "game/common/float_leaves.h"
 #include "game/common/game_tables.h"
@@ -141,10 +142,12 @@ public:
     void call28D7A4(LinkModel::Motion*, float) override { notPorted(0x0028D7A4); }
     float call2900EC(StateMachine*, int32_t) override { notPorted(0x002900EC); }
     Object70BB18*object70BB18() override { notJoined(0x0070BB18); }
-    void*object709D28() override { notJoined(0x00709D28); }
+    void*object709D28() override { return CollisionMgr::sInstance; }
     void call4A8F40(void*, const HitQuery*, uint32_t) override { notJoined(0x004A8F40); }
     void sortHits(HitReceiver*) override { notJoined(0x0048C258); }
-    int32_t call4A8030(void*, const LineQuery*, int32_t) override { notPorted(0x004A8030); }
+    int32_t call4A8030(void* mgr, const LineQuery* query, int32_t layers) override {
+        return CollisionMgr::line(static_cast<CollisionMgr*>(mgr), *query, uint32_t(layers));
+    }
     bool isActorType726A64(FoundActor*) override { notJoined(0x00726A64); }
     bool isActorType726954(FoundActor*) override { notJoined(0x00726954); }
     bool isActorType7260C8(FoundActor*) override { notJoined(0x007260C8); }

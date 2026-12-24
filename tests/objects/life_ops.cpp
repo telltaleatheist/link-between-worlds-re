@@ -236,7 +236,7 @@ void collider(BlockImage& img, const albw::Collider* c) {
     w.u32(0x1C, c->layer);
     w.u32(0x20, c->actor);
     w.u32(0x24, c->m24);
-    w.u32(0x28, c->m28);
+    w.u32(0x28, c->watcher ? 1 : 0);
     w.u32(0x2C, uint16_t(c->room));
     listMember(img, w.sub(0x30), c->node, w.address());
     w.u32(0x40, c->m40);

@@ -599,7 +599,9 @@ and the mask 0x2000; with more than one found it sorts them (0x0048C258, the com
 order: the actor by its number (0x0052FBA0), of the type at 0x00726A64; its kind is what its vtable +0x4C answers.
 The first whose kind 0x00553720 allows is taken, unless the kind is 1, 4, 5, 0xC or 0x14 (0xB only in room 0x10)
 and 0x004A8030 finds something (mask 0x38) on the line from half a unit above Link to half a unit ahead of that
-point, along the way he faces (0x004D80A4 with y zeroed).
+point, along the way he faces (0x004D80A4 with y zeroed). In the game's own host that line is the world's (`CollisionMgr::line`,
+docs/collision.md), but the button stops before it: at 0x004A8F40, which is ported and not joined (its targets' answer, 0x004EDD4C, isn't
+ported), and with something found at the sorting, the actor by its number and its kind, none of them joined.
 
 **0x00553720**, may Link do kind k: 0 never; 8 as 0x0052E620 answers, 9 as 0x0052E83C answers; the rest by the word
 at 0x00710E10 + 12k + 8 (28 rows; only kind 7's, 0x18, and kind 9's, 1, are nonzero), three checks in turn: the
@@ -1402,7 +1404,7 @@ slots, model and shapes, the camera, the title, the places' data) reads this cla
 are the real `StateMachine::update` and `updateCE`, and the others stop at their address; the tests answer them.
 
 **His machine and his slots call through two hosts** (`player_host.*`). `gameSlotHost` is the ports themselves. `gameHost` has what makes the
-machine and its seven events, what its buttons ask, how his model is moved, and the event of a way in; every other call of the machine's stops: at the address where the function isn't ported, and with "not joined" where it is
+machine and its seven events, what its buttons ask, how his model is moved, the event of a way in, and a line through the world; every other call of the machine's stops: at the address where the function isn't ported, and with "not joined" where it is
 (docs/native-objects.md, "Stops and their exit codes"). Joining them is what lets him move.
 
 **His frame** (`0x001DE420`, slot +0x1C) is ported ("Link's own frame"). **His other calls stop**: being told to go (`0x001DB544`), the events he is told of (`0x001DD334`) and `0x001DC804`.

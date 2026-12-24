@@ -18,9 +18,12 @@
 #include "game/collision/file_shape.h"
 #include "game/collision/file_tree.h"
 #include "game/collision/line.h"
+#include "game/collision/shape_line.h"
 #include "game/collision/wall_shapes.h"
 #include "game/common/stage_object.h"
 #include "game/common/world_objects.h"
+#include "game/player/player.h"
+#include "game/player/state_machine.h"
 #include "game/sead/resource_mgr.h"
 #include "sound_image.h"
 
@@ -290,7 +293,7 @@ void collider(BlockImage& img, const albw::Collider& c) {   // as it is made: in
     w.u32(0x1C, c.layer);
     w.u32(0x20, c.actor);
     w.u16(0x24, c.m24);
-    w.u32(0x28, c.m28);
+    w.u32(0x28, c.watcher ? 1 : 0);
     w.u16(0x2C, uint16_t(c.room));
     w.u32(0x30, c.node.prev ? 1 : 0);
     w.u32(0x34, c.node.next ? 1 : 0);
@@ -408,17 +411,88 @@ std::string hexOf(const float* v, size_t n) {
 struct Listener final : albw::LineListener {
     bool met(const albw::LineAnswer& a) override {
         out += "<" + hexOf(a.normal, 3) + "," + hexOf(a.place, 3) + "," + hexOf(&a.m1C, 1) + "," + hex(a.kind) + "," + hex(a.m24) + "," + hex(a.number) + "," + hex(a.part)
-             + "," + hex(a.m34) + "," + hex(a.m38) + ">";
+             + "," + hex(a.m34) + "," + hex(a.m38) + (named ? "," + nameOf(CollisionMgr::sAsked) : "") + ">";
         if (--left == 0)
             *flag = 1;
         const bool reply = replies & 1;
         replies = replies >> 1 | replies << 31;
         return reply;
     }
+    static std::string nameOf(const albw::Collider* c) {
+        const auto at = std::find(gColliders.begin(), gColliders.end(), c);
+        return c && at != gColliders.end() ? hex(uint32_t(at - gColliders.begin())) : "-";
+    }
     std::string out;
     uint32_t left = 0, replies = 0;
     uint8_t* flag = nullptr;
+    bool named = false;   // with the collider that is asked
 };
+
+struct Watcher final : albw::ColliderWatcher {
+    void touched(const uint32_t& number, bool byBall) override { out += "(" + hex(number) + "," + hex(byBall) + ")"; }
+    std::string out;
+};
+Watcher gWatcher;
+
+// The world, or with `only` one collider, asked whether lines meet something: once for each group of numbers in `w` from `from` on.
+std::string metOf(albw::Collider* only, uint32_t how, uint32_t layers, uint32_t number, const std::vector<std::string>& w, size_t from) {
+    CollisionMgr* const m = CollisionMgr::sInstance;
+    std::string out;
+    for (; from < w.size(); from += 8) {
+        float start[3], end[3], place[3], push[6] = {};
+        for (size_t i = 0; i < 3; ++i) {
+            start[i] = real(w.at(from + 2 + i));
+            end[i] = place[i] = real(w.at(from + 5 + i));
+        }
+        Listener told;
+        told.named = true;
+        told.replies = uint32_t(std::stoul(w.at(from + 1), nullptr, 16));
+        told.left = how >> 8;
+        told.flag = how & 0x80 ? reinterpret_cast<uint8_t*>(&CollisionMgr::sLineCells.count) : m ? &m->stop : nullptr;
+        gWatcher.out.clear();
+        albw::LineQuery query;
+        query.listener = how & 2 ? &told : nullptr;
+        query.number = number;
+        query.mask = uint32_t(std::stoul(w.at(from), nullptr, 16));
+        query.from = how & 0x20 ? nullptr : start;
+        query.to = how & 0x40 ? nullptr : end;
+        query.gathered = how >> 2 & 1;
+        query.place = how & 1 ? how & 0x10 ? end : place : nullptr;
+        if (only && m)
+            m->stop = how >> 3 & 1;
+        albw::player::StateMachineHost& host = albw::player::gameHost();
+        const bool met = only ? only->line(how & 1 ? push : nullptr, query)
+            : how & 8 ? host.call4A8030(host.object709D28(), &query, int32_t(layers)) != 0 : CollisionMgr::line(m, query, layers);
+        out += " " + hex(met) + ";" + hexOf(push, 6) + ";" + hexOf(place, 3) + ";" + hexOf(end, 3) + ";" + told.out + gWatcher.out + ";" + hex(m ? m->stop : 0) + ","
+            + Listener::nameOf(CollisionMgr::sAsked);
+    }
+    return out;
+}
+
+// What a plain shape's own numbers are, from +0x58 on.
+std::vector<float*> numbersOf(albw::Shape& s) {
+    std::vector<float*> out;
+    const auto add = [&](float* v, size_t n) {
+        for (size_t i = 0; i < n; ++i)
+            out.push_back(v + i);
+    };
+    if (auto* const plane = dynamic_cast<albw::PlaneShape*>(&s)) {
+        add(plane->normal, 3);
+        add(&plane->distance, 1);
+    } else if (auto* const ball = dynamic_cast<albw::BallShape*>(&s)) {
+        add(&ball->half, 1);
+    } else if (auto* const turned = dynamic_cast<albw::TurnedShape*>(&s)) {
+        add(turned->size, 3);
+    } else if (auto* const box = dynamic_cast<albw::BoxShape*>(&s)) {
+        add(box->size, 3);
+        add(box->matrix, 9);
+    } else if (auto* const capsule = dynamic_cast<albw::CapsuleShape*>(&s)) {
+        add(capsule->ends[0], 3);
+        add(capsule->ends[1], 3);
+        add(&capsule->radius, 1);
+    }
+    return out;
+}
 
 // A line asked of the shape, once for each group of numbers in `w` from `from` on.
 std::string lineOf(albw::Collider& c, uint32_t how, const std::vector<std::string>& w, size_t from) {
@@ -662,6 +736,85 @@ bool collisionOp(const std::string& text, std::string& answer, std::string& bloc
         if ((x(2) & 4) == 0) {
             forget(*c.fileShape, 0);
             shapesWhole(img, c);
+        }
+    } else if (verb == "plain") {
+        sead::ScopedCurrentHeapSetter current(heap);
+        albw::Collider& c = *gColliders.at(x(0));
+        if (!c.shape || c.shape->type != int16_t(x(1)))
+            c.shape = albw::makeShape(int32_t(x(1)));
+        albw::Shape& s = *c.shape;
+        s.flags = uint16_t(x(2));
+        s.m2C = x(3);
+        for (size_t i = 0; i < 3; ++i) {
+            s.boxMin[i] = real(w.at(5 + i));
+            s.boxMax[i] = real(w.at(8 + i));
+            s.position[i] = real(w.at(11 + i));
+        }
+        const std::vector<float*> numbers = numbersOf(s);
+        for (size_t i = 0; i < numbers.size() && 14 + i < w.size(); ++i)
+            *numbers[i] = real(w[14 + i]);
+        if (x(4) == 0)
+            s.updateBox();
+        answer = hexOf(s.boxMin, 3) + "." + hexOf(s.boxMax, 3);
+        heaps = {heap};
+    } else if (verb == "bare+") {
+        gColliders.at(x(0))->shape = nullptr;
+    } else if (verb == "as") {
+        albw::Collider& c = *gColliders.at(x(0));
+        c.actor = x(1);
+        c.on = uint8_t(x(2));
+        c.m24 = uint16_t(x(3));
+        c.watcher = x(4) ? &gWatcher : nullptr;
+    } else if (verb == "meet") {
+        albw::Collider& c = *gColliders.at(x(0));
+        answer = metOf(&c, x(1), 0, 7, w, 2);
+        shapesWhole(img, c);
+    } else if (verb == "world") {
+        answer = metOf(nullptr, x(0), x(1), x(2), w, 3);
+    } else if (verb == "pair") {
+        const albw::Shape& s = *gColliders.at(x(0))->shape;
+        for (size_t g = 2; g < w.size(); g += 8) {
+            float v[8];
+            for (size_t i = 0; i < 8; ++i)
+                v[i] = real(w.at(g + i));
+            albw::LineAnswer a;
+            albw::LineAnswer* const given = x(1) ? &a : nullptr;
+            const bool met = s.type == albw::Shape::Ball ? albw::lineMeetsBall(static_cast<const albw::BallShape&>(s), v, v + 3, v[6], given)
+                : s.type == albw::Shape::Capsule ? albw::lineMeetsCapsule(static_cast<const albw::CapsuleShape&>(s), v, v + 3, v[6], given)
+                                                 : albw::lineMeetsTurnedBox(static_cast<const albw::BoxShape&>(s), v, v + 3, v[6], v[7], given);
+            answer += " " + hex(met) + "," + hexOf(a.normal, 3) + "," + hexOf(a.place, 3) + "," + hexOf(&a.m1C, 1);
+        }
+    } else if (verb == "apart" || verb == "lines") {
+        const size_t each = verb == "apart" ? 9 : 12;
+        for (size_t g = 1; g < w.size(); g += each) {
+            float v[12], out[5] = {-5.0f, -5.0f, -5.0f, -5.0f, -5.0f};
+            for (size_t i = 0; i < each; ++i)
+                v[i] = real(w.at(g + i));
+            out[0] = verb == "apart" ? albw::distanceToLine(v, v + 3, v + 6, x(0) & 1 ? out + 1 : nullptr, x(0) & 2 ? out + 2 : nullptr)
+                                     : albw::distanceOfLines(v, v + 3, v + 6, v + 9, x(0) & 1 ? out + 1 : nullptr, x(0) & 2 ? out + 2 : nullptr);
+            answer += " " + hexOf(out, 5);
+        }
+    } else if (verb == "round") {
+        albw::LineAnswer a;
+        for (size_t i = 0; i < 3; ++i) {
+            a.normal[i] = real(w.at(i));
+            a.place[i] = real(w.at(3 + i));
+        }
+        a.m1C = real(w.at(6));
+        albw::turnAnswer(a);
+        answer = hexOf(a.normal, 3) + "," + hexOf(a.place, 3) + "," + hexOf(&a.m1C, 1);
+    } else if (verb == "squares") {
+        for (size_t g = 2; g < w.size(); g += 6) {
+            float v[6];
+            for (size_t i = 0; i < 6; ++i)
+                v[i] = real(w.at(g + i));
+            static CollisionMgr::CellLists out;
+            CollisionMgr& m = *CollisionMgr::sInstance;
+            out.count = int32_t(x(1));
+            CollisionMgr::gatherCells(&m, v, v + 3, out, x(0));
+            answer += " " + hex(uint32_t(out.count));
+            for (int32_t i = int32_t(x(1)); i < out.count; ++i)
+                answer += "." + hex(uint32_t(out.lists[i] - m.cells[0]));
         }
     } else if (verb == "line") {
         albw::Collider& c = *gColliders.at(x(0));

@@ -53,6 +53,19 @@ A line, asked of the shape of the collider i:
   face i n        0x00433ABC on the face n
   between f*6     0x0068B2DC;  through o f*12..  0x0049EE84 for each line and box; o: 1 where it goes in is wanted, 2 where it goes out
 
+A plain shape, and lines asked of a collider or of the world:
+
+  plain i t g m w f*6 f*3 f..  the collider i has a shape of the type t (made, unless its last was one) at its +0x18, with g at +0x28, m at +0x2C, its place
+                  and its own numbers from +0x58 on; its box is the six, or with 0 for w what its slot +0x10 makes;  bare+ i: none
+  as i n o p w    whose the collider is, whether it is on, its +0x24, and with 1 for w someone told of what touches it
+  meet i how n..  its slot +0x0C (0x00589A8C), the groups as for 'line'. how: 1 the end is moved, 2 there is a listener, 4 the faces gathered are asked,
+                  8 no more are wanted before it begins, 0x20 there is no start, 0x40 no end, and from 8 on: at the listener's so manieth no more are wanted
+  world how l n n..  0x004A8030 on the lists l has bits for, for the actor n. how: as 'meet'; 8 ours asks as Link's state machine does, 0x10 what is moved is the line's end itself, 0x80 it is
+                  the count of the squares that is made 1 then
+  pair i a n..    the shape's own function (0x0042D218, 0x0042D464, 0x0042BD5C) for each start, way, length and thickness; a: with an answer
+  apart o n..     0x0042D8F4, a place and a line's ends;  lines o n..: 0x0042DA98, two lines' ends;  round f*7: 0x004363B4
+  squares l c n.. 0x004A97F8 for the list l with c gathered before, for each line's two ends
+
 Each group answers with the faces told, those gathered, a sum over the room for them, the touched from both ends, the last face and the
 list looked at by where in the file they are, the mask, and whether there are enough. The visitor is code of the test's own.
 
@@ -102,10 +115,16 @@ def some(v):
 
 
 LINE_FACE, BOX_BETWEEN, LINE_MEETS_BOX = 0x00433ABC, 0x0068B2DC, 0x0049EE84
-LISTENER, LISTENER_TABLE, LISTENER_CODE, ANSWER = AT + 0x2C0, AT + 0x2E0, AT + 0x2F0, 0x3C
+LISTENER, LISTENER_TABLE, LISTENER_CODE, ANSWER = AT + 0x2C0, AT + 0x2E0, AT + 0x3C0, 0x3C
 # r0: {its table, the next place in the list, how many are left, where to write 1 then, its replies}; r1: the answer, of 0x3C bytes
-LISTEN = struct.pack('<19I', 0xE5902004, 0xE3A0303C, 0xE2533004, 0xE791C003, 0xE782C003, 0x1AFFFFFB, 0xE282203C, 0xE5802004,
-                     0xE5902008, 0xE2522001, 0xE5802008, 0x0590300C, 0x03A02001, 0x05C32000, 0xE5901010, 0xE1A020E1, 0xE5802010, 0xE2010001, 0xE12FFF1E)
+ASKED = 0x00709D30   # the collider that is asked now: put where the answer's +0x2C is, which nobody sets
+LISTEN = struct.pack('<23I', 0xE5902004, 0xE3A0303C, 0xE2533004, 0xE791C003, 0xE782C003, 0x1AFFFFFB, 0xE282203C, 0xE59F3034, 0xE5933000, 0xE5023010, 0xE5802004,
+                     0xE5902008, 0xE2522001, 0xE5802008, 0x0590300C, 0x03A02001, 0x05C32000, 0xE5901010, 0xE1A020E1, 0xE5802010, 0xE2010001, 0xE12FFF1E, ASKED)
+WATCHER, WATCHER_TABLE, WATCHER_CODE, WATCHED = AT + 0x440, AT + 0x450, AT + 0x460, AT + 0x480
+# r0: {its table, the next place in the list}; r1: whose touched it; r2: by what
+WATCH = struct.pack('<6I', 0xE5903004, 0xE591C000, 0xE483C004, 0xE4832004, 0xE5803004, 0xE12FFF1E)
+WORLD_LINE, SQUARES, TO_LINE, OF_LINES, TURN_ROUND, LINE_CELLS = 0x004A8030, 0x004A97F8, 0x0042D8F4, 0x0042DA98, 0x004363B4, 0x007342FC
+PAIR = {6: 0x0042D218, 9: 0x0042D464, 8: 0x0042BD5C}
 
 
 class CollisionOps:
@@ -184,7 +203,7 @@ class CollisionOps:
         o = self.orig
         c = self.colliders[i]
         pieces = [(self._shape(i), self._size(i))] if self._shape(i) else []
-        if o.u32(c + 0x18):
+        if o.u32(c + 0x18) and o.o.read(o.u32(c + 0x18) + 0x54, 1)[0] == 6:   # the others' numbers are only read
             pieces.append((o.u32(c + 0x18), BALL_SIZE))
         self._as_ours(i, lambda: self._whole(pieces))
 
@@ -296,11 +315,7 @@ class CollisionOps:
             write(query + 0x28, bytes([how >> 2 & 1]))
             put(shape + 0x70, 0)
             met = o.call(u(u(shape) + 0x18), [shape, push if how & 1 else 0, query], budget=BUDGET)
-            told = ''
-            for at in range(TOLD, u(LISTENER + 4), ANSWER):
-                kind, = struct.unpack('<H', read(at + 0x20, 2))
-                told += '<%s,%s,%s,%x,%x,%x,%x,%x,%x>' % (words(at + 4, 3), words(at + 0x10, 3), words(at + 0x1C, 1), kind, u(at + 0x24), u(at + 0x28), u(at + 0x30), u(at + 0x34),
-                                                         read(at + 0x38, 1)[0])
+            told = self._told(words)
             q, face = QUESTION, u(shape + 0x70)
             flags = read(q + 0x6C, 4)
             out += ' %x;%s;%s;%s,%s,%s,%s,%s,%x,%x%x%x;%s' % (met, words(push, 6), told, words(q + 0x18, 3), words(q + 0x24, 3), words(q + 0x48, 3), words(q + 0x38, 1),
@@ -309,7 +324,119 @@ class CollisionOps:
             write(m + 0xBF4C, b'\0')
         return out
 
+    def _told(self, words, named=False):
+        """What the listener was told."""
+        u, read, out = self.orig.u32, self.orig.o.read, ''
+        for at in range(TOLD, u(LISTENER + 4), ANSWER):
+            kind, = struct.unpack('<H', read(at + 0x20, 2))
+            out += '<%s,%s,%s,%x,%x,%x,%x,%x,%x%s>' % (words(at + 4, 3), words(at + 0x10, 3), words(at + 0x1C, 1), kind, u(at + 0x24), u(at + 0x28), u(at + 0x30), u(at + 0x34),
+                                                       read(at + 0x38, 1)[0], ',' + self._name(u(at + 0x2C)) if named else '')
+        return out
+
+    def _name(self, c):
+        return '%x' % self.colliders.index(c) if c in self.colliders else '-'
+
+    def _met(self, only, how, layers, number, w):
+        o = self.orig
+        u, write, read = o.u32, o.o.write, o.o.read
+        m = u(MGR)
+        words = lambda at, n: '.'.join('%x' % v for v in struct.unpack('<%dI' % n, read(at, 4 * n)))
+        push, query, ends, place = AT + 0x340, AT + 0x360, AT + 0x3A0, AT + 0x4C0
+        out = ''
+        for g in range(0, len(w), 8):
+            v = [int(n, 16) for n in w[g:g + 8]]
+            write(push, bytes(0x18))
+            write(ends, struct.pack('<6I', *v[2:]))
+            write(place, struct.pack('<3I', *v[5:]))
+            write(LISTENER, struct.pack('<5I', LISTENER_TABLE, TOLD, how >> 8, LINE_CELLS if how & 0x80 else m + 0xBF4C, v[1]))
+            write(WATCHER, struct.pack('<2I', WATCHER_TABLE, WATCHED))
+            at = ends + 12 if how & 0x10 else place
+            write(query, struct.pack('<9I', at if how & 1 else 0, LISTENER if how & 2 else 0, 0, number, 0xFFFF, v[0], 0, 0 if how & 0x40 else ends + 12, 0 if how & 0x20 else ends))
+            write(query + 0x24, struct.pack('<IBB', 0, how >> 2 & 1, 1))
+            if only and m:
+                write(m + 0xBF4C, bytes([how >> 3 & 1]))
+            if only:
+                met = o.call(u(u(only) + 0xC), [only, push if how & 1 else 0, query], budget=BUDGET)
+            else:
+                met = o.call(WORLD_LINE, [m, query, layers], budget=BUDGET)
+            watched = struct.unpack('<%dI' % ((u(WATCHER + 4) - WATCHED) // 4), read(WATCHED, u(WATCHER + 4) - WATCHED))
+            told = self._told(words, True) + ''.join('(%x,%x)' % watched[i:i + 2] for i in range(0, len(watched), 2))
+            out += ' %x;%s;%s;%s;%s;%x,%s' % (met, words(push, 6), words(place, 3), words(ends + 12, 3), told, read(m + 0xBF4C, 1)[0] if m else 0, self._name(u(ASKED)))
+        return out
+
+    def _plain_op(self, verb, w):
+        """What is asked of plain shapes, or None for another verb."""
+        o = self.orig
+        u, write, put = o.u32, o.o.write, o.put
+        x = lambda i: int(w[i], 16)
+        words = lambda at, n: '.'.join('%x' % v for v in struct.unpack('<%dI' % n, o.o.read(at, 4 * n)))
+        if verb == 'plain':
+            c = self.colliders[x(0)]
+            shape = u(c + 0x18)
+            if not shape or o.o.read(shape + 0x54, 2)[0] != x(1):
+                put(AT + 0x4C, x(1))
+                shape = o.course._in_heap(lambda: o.call(NEW_SHAPE, [AT + 0x4C]))
+                put(c + 0x18, shape)
+            write(shape + 0x28, struct.pack('<H', x(2)))
+            put(shape + 0x2C, x(3))
+            write(shape + 0x34, struct.pack('<6I', *(x(k) for k in range(5, 11))))
+            write(shape + 4, struct.pack('<3I', *(x(k) for k in range(11, 14))))
+            write(shape + 0x58, struct.pack('<%dI' % len(w[14:]), *(x(k) for k in range(14, len(w)))))
+            if x(4) == 0:
+                o.call(u(u(shape) + 0x10), [shape])
+            return words(shape + 0x34, 6), [o.course.heap], False
+        if verb == 'bare+':
+            put(self.colliders[x(0)] + 0x18, 0)
+            return '-', [], False
+        if verb == 'as':
+            c = self.colliders[x(0)]
+            put(c + 0x20, x(1))
+            write(c + 0x44, bytes([x(2)]))
+            write(c + 0x24, struct.pack('<H', x(3)))
+            put(c + 0x28, WATCHER if x(4) else 0)
+            return '-', [], False
+        if verb == 'meet':
+            line = self._met(self.colliders[x(0)], x(1), 0, 7, w[2:])
+            self._shape_whole(x(0))
+            return line, [], False
+        if verb == 'world':
+            return self._met(0, x(0), x(1), x(2), w[3:]), [], False
+        line = '-'
+        if verb == 'pair':
+            shape = u(self.colliders[x(0)] + 0x18)
+            for g in range(2, len(w), 8):
+                write(AT + 0x40, struct.pack('<6I', *(x(g + k) for k in range(6))))
+                write(AT + 0x60, bytes(ANSWER))
+                met = o.call(PAIR[o.o.read(shape + 0x54, 1)[0]], [shape, AT + 0x40, AT + 0x4C, AT + 0x60 if x(1) else 0], [x(g + 6), x(g + 7)])
+                line += ' %x,%s,%s,%s' % (met, words(AT + 0x64, 3), words(AT + 0x70, 3), words(AT + 0x7C, 1))
+            return line, [], False
+        if verb in ('apart', 'lines'):
+            each = 9 if verb == 'apart' else 12
+            for g in range(1, len(w), each):
+                write(AT + 0x40, struct.pack('<%dI' % each, *(x(g + k) for k in range(each))) + bytes(48 - 4 * each) + struct.pack('<5f', *[-5] * 5))
+                one, two = AT + 0x74 if x(0) & 1 else 0, AT + 0x78 if x(0) & 2 else 0
+                o.call(TO_LINE if verb == 'apart' else OF_LINES, [AT + 0x40, AT + 0x4C, AT + 0x58] + ([one, two] if verb == 'apart' else [AT + 0x64, one, two]))
+                line += ' %x.%s' % (o.uc.reg_read(o.A.UC_ARM_REG_S0), words(AT + 0x74, 4))
+            return line, [], False
+        if verb == 'round':
+            write(AT + 0x40, bytes(4) + struct.pack('<7I', *(x(k) for k in range(7))))
+            o.call(TURN_ROUND, [AT + 0x40])
+            return '%s,%s,%s' % (words(AT + 0x44, 3), words(AT + 0x50, 3), words(AT + 0x5C, 1)), [], False
+        if verb == 'squares':
+            m = u(MGR)
+            for g in range(2, len(w), 6):
+                write(AT + 0x40, struct.pack('<6I', *(x(g + k) for k in range(6))))
+                write(AT + 0x60, struct.pack('<3I', x(1), 100, AT + 0x600))
+                o.call(SQUARES, [m, AT + 0x40, AT + 0x4C, AT + 0x60, x(0)])
+                n = u(AT + 0x60)
+                line += ' %x' % n + ''.join('.%x' % ((u(AT + 0x600 + 4 * i) - m - 0x11C) // 12) for i in range(x(1), n))
+            return line, [], False
+        return None
+
     def _world_op(self, verb, w):
+        plain = self._plain_op(verb, w)
+        if plain:
+            return plain
         o = self.orig
         u, write, put = o.u32, o.o.write, o.put
         x = lambda i: int(w[i], 16)
@@ -443,6 +570,8 @@ class CollisionOps:
             write(VISITOR_CODE, VISIT)
             write(LISTENER_TABLE, struct.pack('<I', LISTENER_CODE))
             write(LISTENER_CODE, LISTEN)
+            write(WATCHER_TABLE, struct.pack('<I', WATCHER_CODE))
+            write(WATCHER_CODE, WATCH)
             self.loaded, self.colliders = set(), []
             for at in INITIALIZERS:
                 o.call(at, [])

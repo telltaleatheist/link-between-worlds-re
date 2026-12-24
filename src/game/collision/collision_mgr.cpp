@@ -1,9 +1,12 @@
 // The object at 0x00709D28 (collision_mgr.h), decompiled by hand.
 #include "game/collision/collision_mgr.h"
 
+#include <algorithm>
+#include <cstdlib>
 #include <cstring>
 
 #include "crt/arm_arith.h"
+#include "game/collision/line.h"
 #include "game/collision/wall_shapes.h"
 #include "game/common/actors.h"
 #include "game/common/not_ported.h"
@@ -17,6 +20,8 @@ namespace albw {
 CollisionMgr* CollisionMgr::sInstance;
 sead::SingletonDisposer<CollisionMgr>* CollisionMgr::sSingletonDisposer_;
 CollisionFileFactory* CollisionMgr::sLoader;
+CollisionMgr::CellLists CollisionMgr::sLineCells;
+Collider* CollisionMgr::sAsked;
 
 namespace {
 
@@ -222,6 +227,90 @@ bool CollisionMgr::query(CollisionMgr* mgr, const CollisionQuery& query, uint32_
         if (m.stop != 0)
             break;
     }
+    if (any && query.place) {
+        vec3_add(query.place, query.place, push);
+        vec3_add(query.place, query.place, push + 3);
+    }
+    return any;
+}
+
+// 0x004A97F8. From the square before the lower of the two numbers on, row by row: as wide as what is left of their difference past whole rows,
+// so a line toward lower x and higher z has all but whole rows (docs/collision.md, "Which squares").
+void CollisionMgr::gatherCells(CollisionMgr* mgr, const float from[3], const float to[3], CellLists& out, uint32_t layer) {
+    constexpr int32_t kRow = 26;
+    const Object0070C8E0* const map = Object0070C8E0::sInstance;
+    if (!map)   // FIX (A): docs/fixes.md
+        originalFaults(0x004A9818, "no object at 0x0070C8E0");
+    if (!map->stage)   // FIX (A): docs/fixes.md
+        originalFaults(0x004A981C, "no stage");
+    if (!from)   // FIX (A): docs/fixes.md
+        originalFaults(0x00581A24, "a line without a start: read through null");
+    const int32_t a = int32_t(cellOf(from, map->stage->room)), b = int32_t(cellOf(to, map->stage->room));
+    const int32_t first = std::min(a, b), rows = std::abs((b - a) / kRow) + 2, columns = std::abs((b - a) % kRow) + 2;
+    int32_t taken = 0;
+    for (int32_t row = -1; row < rows; ++row) {
+        const int32_t start = first + kRow * row;
+        if (start < 0 || start >= int32_t(kCells))
+            continue;
+        for (int32_t cell = start - 1; cell < start + columns; ++cell) {
+            if (cell < 0 || cell >= int32_t(kCells))
+                continue;
+            if (++taken >= CellLists::kMost)
+                return;
+            if (out.count < CellLists::kMost)
+                out.lists[out.count++] = &mgr->cells[cell][layer < kLayers ? layer : 0];
+        }
+    }
+}
+
+bool CollisionMgr::askLine(const sead::ListImpl& list, float push[6], const LineQuery& query) {
+    bool any = false;
+    for (const sead::ListNode* node = list.front(); node != list.end(); node = node->next) {
+        Collider& collider = *static_cast<const sead::TListMember<Collider>*>(node)->data;
+        sAsked = &collider;
+        if (query.number != collider.actor && collider.on != 0) {
+            if (collider.line(query.place ? push : nullptr, query))
+                any = true;
+            if (stop != 0) {
+                sAsked = nullptr;
+                break;
+            }
+        }
+        sAsked = nullptr;
+    }
+    return any;
+}
+
+// 0x004A8030
+bool CollisionMgr::line(CollisionMgr* mgr, const LineQuery& query, uint32_t layers) {
+    float push[6] = {};   // 0x0068B2DC on zeros
+    CollisionMgr& m = there(mgr, 0x004A80B4);
+    m.stop = 0;
+    bool any = false;
+    const auto ask = [&](const sead::ListImpl& list) {
+        if (m.askLine(list, push, query))
+            any = true;
+        return m.stop == 0;
+    };
+    const auto askLayer = [&](uint32_t layer) {
+        for (const sead::ListNode* node = m.mBF3C.front(); node != m.mBF3C.end(); node = node->next)
+            if (!ask(static_cast<const sead::TListNode<sead::ListImpl>*>(node)->data[layer]))
+                return false;
+        sLineCells.count = 0;
+        if (query.to)
+            gatherCells(mgr, query.from, query.to, sLineCells, layer);
+        const int32_t count = sLineCells.count;
+        for (int32_t i = 0; i < count; ++i) {
+            if (i >= sLineCells.count)   // FIX (A): docs/fixes.md
+                originalFaults(0x004A8228, "a line asked within another left fewer squares: a list read through null");
+            if (!ask(*sLineCells.lists[i]))
+                return false;
+        }
+        return true;
+    };
+    for (uint32_t layer = 0; layer < kLayers; ++layer)
+        if ((layers >> layer & 1) != 0 && !askLayer(layer))
+            break;
     if (any && query.place) {
         vec3_add(query.place, query.place, push);
         vec3_add(query.place, query.place, push + 3);

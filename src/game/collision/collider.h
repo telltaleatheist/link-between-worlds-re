@@ -11,6 +11,17 @@
 
 namespace albw {
 
+struct LineQuery;
+
+// Told that something touched a collider (its +0x28).
+class ColliderWatcher {
+public:
+    virtual void touched(const uint32_t& number, bool byBall) = 0;   // +0x00: whose it was; a line's is false
+
+protected:
+    ~ColliderWatcher() = default;
+};
+
 // 0x48 bytes on the 3DS, vtable 0x006ED880. A disposer: the heap it is in takes it out of its list as it goes.
 class Collider final : public sead::IDisposer {
 public:
@@ -31,6 +42,10 @@ public:
     void setPlace(const float place[3]);   // 0x004EDAB0: of the shape from a file
     void setPart(uint16_t part);           // 0x004EDB1C: its FileShape::part
 
+    // +0x0C (0x00589A8C): whether the line meets one of its shapes, and the line's listener takes it (line.h). `push`, when not null, is made
+    // to hold how far each moves the line's end.
+    bool line(float push[6], const LineQuery& query);
+
     // The shape it goes by: +0x10 when there, else +0x18.
     Shape* first() const { return fileShape ? static_cast<Shape*>(fileShape) : shape; }
 
@@ -40,7 +55,7 @@ public:
     uint32_t layer = 1;                  // +0x1C
     uint32_t actor = 0;                  // +0x20: its actor's number
     uint16_t m24 = 0;                    // +0x24
-    uint32_t m28 = 0;                    // +0x28
+    ColliderWatcher* watcher = nullptr;  // +0x28
     int16_t room = 0xFF;                 // +0x2C
     sead::TListMember<Collider> node{this};   // +0x30
     uint32_t m40 = 0;                    // +0x40

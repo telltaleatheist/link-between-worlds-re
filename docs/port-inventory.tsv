@@ -14536,25 +14536,25 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0042A9F0	808	unmatched		unknown	no evidence						
 0042AD18	196	unmatched		unknown	no evidence						
 0042ADDC	488	unmatched		unknown	no evidence						
-0042AFC4	356	unmatched		unknown	no evidence						
+0042AFC4	356	unmatched		unknown	no evidence	src/game/collision/shape_line.cpp albw::lineMeetsShape	collision_line_shapes,collision_line_shapes_drawn				
 0042B128	1204	unmatched		unknown	no evidence						
 0042B5DC	600	unmatched		unknown	no evidence						
 0042B834	404	unmatched		unknown	no evidence						
 0042B9C8	356	unmatched		unknown	no evidence						
 0042BB2C	560	unmatched		unknown	no evidence						
-0042BD5C	1408	unmatched		unknown	no evidence						
+0042BD5C	1408	unmatched		unknown	no evidence	src/game/collision/shape_line.cpp albw::lineMeetsTurnedBox	collision_line_shapes,collision_line_shapes_drawn				
 0042C2DC	1244	unmatched		unknown	no evidence						
 0042C7B8	1068	unmatched		unknown	no evidence						
 0042CBE4	796	unmatched		unknown	no evidence						
 0042CF00	356	unmatched		unknown	no evidence	src/game/engine/camera_math.cpp albw::ray_meets_plane	camera_hold				
 0042D064	436	unmatched		unknown	no evidence						
-0042D218	588	unmatched		unknown	no evidence						
-0042D464	332	unmatched		unknown	no evidence						
+0042D218	588	unmatched		unknown	no evidence	src/game/collision/shape_line.cpp albw::lineMeetsBall	collision_line_shapes,collision_line_shapes_drawn				
+0042D464	332	unmatched		unknown	no evidence	src/game/collision/shape_line.cpp albw::lineMeetsCapsule	collision_line_shapes,collision_line_shapes_drawn				
 0042D5B0	184	unmatched		unknown	no evidence						
 0042D668	284	unmatched		unknown	no evidence						
 0042D784	368	unmatched		unknown	no evidence						
-0042D8F4	420	unmatched		unknown	no evidence						
-0042DA98	672	unmatched		unknown	no evidence						
+0042D8F4	420	unmatched		unknown	no evidence	src/game/collision/shape_line.cpp albw::distanceToLine	collision_line_shapes,collision_line_shapes_drawn				
+0042DA98	672	unmatched		unknown	no evidence	src/game/collision/shape_line.cpp albw::distanceOfLines	collision_line_shapes,collision_line_shapes_drawn				
 0042DD38	1080	unmatched		unknown	no evidence						
 0042E170	376	unmatched		unknown	no evidence						
 0042E2E8	484	unmatched		unknown	no evidence						
@@ -14619,7 +14619,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0043625C	32	honest	src/work7/ds5/func_0043625C.cpp	unknown	no evidence	src/game/collision/file_shape.cpp albw::ShapeTransform::setPlace	collision_shape		layout		
 0043627C	264	unmatched		unknown	no evidence						
 00436384	48	honest	src/work7/gpt19/func_00436384.cpp	unknown	no evidence	src/work7/gpt19/func_00436384.cpp (upstream source, built natively)	upstream_unknown_13		free		
-004363B4	116	unmatched		unknown	no evidence						
+004363B4	116	unmatched		unknown	no evidence	src/game/collision/shape_line.cpp albw::turnAnswer	collision_line_shapes,collision_line_shapes_drawn				
 00436428	16	honest	src/work7/ds7/hid/_bulk_0016a4f8.cpp	unknown	no evidence	src/work7/ds7/hid/_bulk_0016a4f8.cpp (upstream source, built natively)	upstream_unknown_13		free		
 00436438	12	honest	src/work8/auto/var/v_00436438_from_00101F74.cpp	unknown	no evidence	src/game/collision/wall_shapes.h albw::WallMemory::FaceSide	collision_start		free		
 00436444	108	honest	src/work8/lead/matched_1020/00436444.c	unknown	no evidence	src/game/collision/wall_shapes.h albw::WallMemory::Face	collision_start		casts		
@@ -16811,7 +16811,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A7600	32	honest	src/work7/ds7/hid/init10.cpp	unknown	no evidence	src/work7/ds7/hid/init10.cpp (upstream source, built natively)	upstream_unknown_14		free		
 004A7620	2272	unmatched		unknown	no evidence						
 004A7F00	304	unmatched		graphics-code	symbol: ModelMgr(*data_00709D28)::regist(Model*, s32)	src/game/collision/collision_mgr.cpp albw::CollisionMgr::addToRoom	actor_life				
-004A8030	724	unmatched		unknown	no evidence						
+004A8030	724	unmatched		unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::line	collision_line_world,collision_line_water,collision_line_ice				
 004A8304	48	honest	src/work7/gpt28/func_004A8304.cpp	unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::remove	read_ahead_strip		layout		
 004A8334	560	unmatched		unknown	no evidence						
 004A8564	172	honest	src/work8/lead/matched_1020/004A8564.cpp	unknown	no evidence				layout		
@@ -16828,7 +16828,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 004A9178	920	unmatched		unknown	no evidence						
 004A9510	304	unmatched		unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::addToRoomFirst	collision_lists				
 004A9640	440	unmatched		unknown	no evidence						
-004A97F8	336	unmatched		unknown	no evidence						
+004A97F8	336	unmatched		unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::gatherCells	collision_line_world,collision_line_water,collision_line_ice				
 004A9948	100	honest	src/work8/lead/matched_1020/004A9948.cpp	unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::addTarget	world_start		layout		
 004A99AC	80	honest	src/work8/lead/matched_1020/004A99AC_replace_prov1.cpp	unknown	no evidence	src/game/common/world_start.cpp albw::CollisionMgr::deleteSingleton_	world_start,collision_start		layout		
 004A99FC	224	unmatched		unknown	no evidence	src/game/collision/collision_mgr.cpp albw::CollisionMgr::askRoom	actor_life				
@@ -21348,7 +21348,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00589A58	12	honest	src/work5/templater/gen/func_00589A58.cpp	unknown	no evidence				layout		
 00589A64	16	honest	src/work5/templater/gen/func_00589A64.cpp	unknown	no evidence	src/game/collision/collider.h albw::Collider::first (whether it has a shape of its own)	actor_life		layout		
 00589A74	24	honest	src/work7/gpt21/func_00589A74.cpp	unknown	no evidence				layout		
-00589A8C	880	unmatched		unknown	no evidence						
+00589A8C	880	unmatched		unknown	no evidence	src/game/collision/collider.cpp albw::Collider::line	collision_line_shapes,collision_line_shapes_drawn,collision_line_world,collision_line_water,collision_line_ice				
 00589DFC	252	honest	src/work8/lead/matched_1020/00589DFC_replace_audit_1210.cpp	unknown	no evidence				layout		
 00589EF8	32	honest	src/work7/gpt21/func_00589EF8.cpp	unknown	no evidence				layout		
 00589F18	16	honest	src/work7/gpt21/func_00589F18.cpp	unknown	no evidence				layout		
