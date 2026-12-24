@@ -16,6 +16,7 @@
 #include "game/common/stage_object.h"
 #include "game/common/world_objects.h"
 #include "game/enemies/enemy.h"
+#include "game/enemies/reactions.h"
 #include "game/graphics/model_instance.h"
 #include "game/player/player.h"
 #include "game/sdk/h3d_model.h"
@@ -216,7 +217,7 @@ void set(std::istringstream& in) {
 
 std::string state() {
     World& w = *gWorld;
-    std::string out = " m5a0=" + hex(w.actor->m5A0) + " m4dc=" + hex(w.actor->m4DC) + " gone=" + hex(w.actor->m2D7) + " rand=";
+    std::string out = " m5a0=" + hex(w.actor->m5A0) + " m4dc=" + hex(w.actor->m4DC) + " gone=" + hex(w.actor->m2D7) + " leaves=" + hex(uint8_t(w.actor->leaves)) + " rand=";
     for (const uint32_t s : w.input->random.state)
         out += hex(s) + ",";
     for (int i = 0; i < 7; ++i) {
@@ -256,6 +257,13 @@ void call(std::istringstream& in, std::string& answer) {
     w.log.clear();
     if (what == "die") {
         ret = actor.die(int32_t(x(0)), int32_t(x(1)), int32_t(x(2)));
+    } else if (what == "leaving") {
+        actor.dieLeaving(uint8_t(x(0)));
+    } else if (what == "again") {
+        actor.dieAgainLeaving(uint8_t(x(0)));
+    } else if (what == "first" || what == "second") {
+        const en::Color& c = what == "first" ? en::Reactions::tintFirst() : en::Reactions::tintSecond();
+        ret = uint32_t(c.a) | uint32_t(c.b) << 8 | uint32_t(c.g) << 16 | uint32_t(c.r) << 24;
     } else if (what == "dying") {
         actor.dyingFrame(int32_t(x(0)));
     } else if (what == "effect") {

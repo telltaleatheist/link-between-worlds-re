@@ -59,6 +59,7 @@ struct ActorProfile {
     // The actor made in the current heap from its record, or null (0x004C4884 calls it). None: not ported.
     Actor* (*make)(const Placement& record) = nullptr;   // +0x04
     uint32_t id = 0;                                // +0x08
+    const float* modelSize = nullptr;               // +0x14: how big its model is (GameTables::actorModelSizes)
     uint8_t m20 = 1;                                // +0x20 (0x003250B4): 1, an entry of a room file is made at all
     // +0x21 (0x003250B8): how an entry with a serial waits for its room: 1 or 2 in the stage's list, else it does not
     // (the player's files set it to 2 for eight kinds, 0x00324AC4)

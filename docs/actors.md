@@ -37,14 +37,15 @@ profile:
 | +0x04 | the actor's create function (the initializer's second argument) |
 | +0x08 | the id |
 | +0x0C | a SafeString |
-| +0x14 | a pointer (`0x0069305C` when given null) |
+| +0x14 | a pointer to how big the kind's model is, a float (`0x0069305C`, 1, when given null) |
 | +0x18 | an object `0x00325094` makes from `0x002E0180`'s answer (which reads `0x00729028[id]`) |
 | +0x1C8 | 0x20 words, the loaded model files, cleared |
 
 The constructor then puts the profile in the table at `0x00727C28` (`[id]`) and a float in `0x00728628[id]`.
 Running the 388 initializers gives exactly one profile per id, each with its id at +8 (the test checks it every run).
 
-The port's `albw::ActorProfile` (src/game/actor/actor_profile.h) holds the id, the 0x20 model slots and what the actor's
+The port's `albw::ActorProfile` (src/game/actor/actor_profile.h) holds the id, how big the model is (`tools/gen_actor_model_sizes.py` lists where
+each kind's number is in code.bin), the 0x20 model slots and what the actor's
 own file sets (docs/stages.md, "The player's profiles"), one per id in a table of 0x280 made in place of the initializers. It has no create function: the
 actor stories give each profile a native one, in place of the original's code address at +4.
 

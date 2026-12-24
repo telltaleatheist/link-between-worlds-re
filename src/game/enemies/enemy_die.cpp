@@ -3,6 +3,7 @@
 
 #include "game/actor/left_things.h"
 #include "game/common/not_ported.h"
+#include "game/enemies/reactions.h"
 #include "game/engine/vec_math.h"
 #include "game/graphics/bch_model.h"
 #include "game/graphics/model_instance.h"
@@ -12,8 +13,6 @@ namespace enemies {
 
 namespace {
 
-constexpr Color kTintFirst{0xFF, 0x7F, 0x3F, 0x7F};    // 0x0070AEE8
-constexpr Color kTintSecond{0xFF, 0xFF, 0xCC, 0x93};   // 0x0070AEEC
 constexpr uint32_t kRows = 25;   // the rows 0x004F499C takes from the enemy's own byte
 
 // 0x004D00E4 for each of the model's materials: its color `which` given `to`'s red, green and blue; how solid it was
@@ -55,6 +54,18 @@ void Enemy::dyingFrame(int32_t drop) {
     if (record.arg0 == 1)
         markTaken(record);
     m2D7 = 1;
+}
+
+// 0x004F8638
+void Enemy::dieLeaving(uint8_t what) {
+    leaves = what;
+    die(0, 0, 0);
+}
+
+// 0x004F864C, which runs on into 0x004F8660
+void Enemy::dieAgainLeaving(uint8_t what) {
+    leaves = what;
+    die(0, 0, 1);
 }
 
 // 0x004F8660
@@ -137,11 +148,11 @@ void Enemy::tint() {
     for (uint32_t i = 0; i < parts.modelCount; ++i) {
         if (display::ModelInstance* const model = parts.models[i].model) {
             model->flags |= 0x80000u;
-            colorMaterials(*model, 0, kTintFirst, 0x004FD2DC);
+            colorMaterials(*model, 0, Reactions::tintFirst(), 0x004FD2DC);
         }
     }
     m5A0 |= 0x200000u;
-    parts.color(kTintSecond, 0);
+    parts.color(Reactions::tintSecond(), 0);
 }
 
 // 0x004FD348

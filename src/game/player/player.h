@@ -468,6 +468,12 @@ public:
     // 0x001DDAF0: the first of them that has it, or null.
     ButtonSlot* slotOf(int32_t item);
 
+    // 0x001DDDF0 (player_frame.cpp): something at `place` would have him look at it, his head pulled round by `pull`. He does when it is
+    // nearer than what he looks at, no more than about 95 degrees from ahead, and he may by `how`: 1, he has stood still for a quarter
+    // of a second; 2, he stands or walks; for both not when he stands with few hearts; 0, never; else always, but in the states 2 and 7.
+    // FIX (A): without his machine it is read through null.
+    void offerLook(const float place[3], uint32_t how, float pull);
+
     // 0x001DCE44: his machine asked to take him into the wall before him, or out of the one he is in; `empty`: the gauge puts him
     // out. Whether it was asked.
     bool askWall(bool empty, int32_t anyway);

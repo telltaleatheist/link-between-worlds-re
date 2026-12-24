@@ -24,6 +24,10 @@ public:
 
     // 0x004356B4: moved to its place: the place it last came from becomes +0x10, then its box is made anew.
     void update();
+    // 0x006824D4: put at `at` and made `size` big, as its type has a size: of a ball and a capsule x is how wide it is, and a capsule goes
+    // y along the up of `matrix` both ways. A box is turned as `matrix`; a plane is only turned. Then its update. FIX (A): a plane, a box or
+    // a capsule with no matrix.
+    void place(const float size[3], const float* matrix, const float at[3]);
 
     float position[3] = {};    // +0x04
     float from[3] = {};        // +0x10: where it was at the update before

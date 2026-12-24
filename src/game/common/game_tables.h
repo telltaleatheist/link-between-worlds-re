@@ -202,6 +202,8 @@ struct GameTables {
     uint8_t actorModelCounts[0x280];
     uint16_t actorModelFirst[0x280];
     char actorModelNames[kActorModelNames][64];
+    // How big each kind's model is, as a share of what its entry says: what its profile's +0x14 points at. 0 counts as 1.
+    float actorModelSizes[0x280];
     // Which actor a stage file's entry is (docs/stages.md, "How an entry becomes an actor"): the IDs at 0x0069E248, and at
     // the same places the actors' numbers, as 0x003C5604 fills the table at 0x0070C998. The places it gives no actor are 0.
     uint16_t entryIds[kEntryPlaces];
@@ -227,6 +229,8 @@ bool loadGameTables(const uint8_t* code, std::size_t size);
 // The tables; with none loaded the program stops (a set-up error, not the game's).
 const GameTables& gameTables();
 bool gameTablesLoaded();
+// Where the size of a kind's model is, before the tables are loaded too: 0 until then.
+const float* actorModelSize(uint32_t kind);
 
 }  // namespace albw
 

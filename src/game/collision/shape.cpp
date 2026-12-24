@@ -6,6 +6,7 @@
 
 #include "crt/arm_arith.h"
 #include "game/actor/actor_profile.h"
+#include "game/common/not_ported.h"
 #include "game/common/stage_file.h"
 #include "game/engine/geometry_leaves.h"
 #include "game/engine/mtx_math.h"
@@ -33,6 +34,55 @@ void Shape::update() {
     copy3(from, last);
     updateBox();
     copy3(last, position);
+}
+
+// 0x006824D4
+void Shape::place(const float size[3], const float* matrix, const float at[3]) {
+    const auto turnedBy = [matrix](uint32_t address) {
+        if (!matrix)   // FIX (A): docs/fixes.md
+            originalFaults(address, "a shape turned as a model that is not there");
+        return matrix;
+    };
+    switch (type) {
+    case Point:
+        copy3(position, at);
+        break;
+    case Plane: {
+        const float* const m = turnedBy(0x00682544);
+        const float up[3] = {m[1], m[5], m[9]};
+        copy3(static_cast<PlaneShape*>(this)->normal, up);
+        break;
+    }
+    case Ball:
+        copy3(position, at);
+        static_cast<BallShape*>(this)->half = size[0] * 0.5f;
+        break;
+    case Cylinder:
+        copy3(position, at);
+        copy3(static_cast<CylinderShape*>(this)->size, size);
+        break;
+    case Box: {
+        auto& box = *static_cast<BoxShape*>(this);
+        copy3(position, at);
+        mtx33_from_mtx34(box.matrix, turnedBy(0x001151D8));
+        copy3(box.size, size);
+        break;
+    }
+    case Capsule: {
+        auto& capsule = *static_cast<CapsuleShape*>(this);
+        const float* const m = turnedBy(0x006825F4);
+        const float up[3] = {m[1], m[5], m[9]};
+        float along[3];
+        vec3_scale(along, up, size[1]);
+        vec3_add(capsule.ends[0], at, along);
+        vec3_sub(capsule.ends[1], at, along);
+        capsule.radius = size[0] * 0.5f;
+        break;
+    }
+    default:
+        break;
+    }
+    update();
 }
 
 // 0x0043244C. A small square about it, and all heights.

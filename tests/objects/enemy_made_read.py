@@ -59,8 +59,8 @@ VTABLE, SIZE = 0x006EDB00, 0x8BC
 MAKE, SHOW, SCALE_ATTACK, HIT_AS, CHANGE, START, ADD, OUT_OF, ADD_MODEL, ADD_SHADOW, GROUND, SPHERE, COLOR = (
     0x004FD464, 0x004F5174, 0x0058A6B0, 0x004F88A0, 0x0014EE44, 0x0014EB8C, 0x004A8BFC, 0x004A9120, 0x004FC798, 0x004FC8D8, 0x001501C8,
     0x004CFF28, 0x004FA000)
-# What the class calls that is not ported: what the reactions' None does each frame, its model where it is, and its targets that hurt no one
-NOT_PORTED = (0x002AB3E0, 0x004F5BD8, 0x004FAD90)
+# What the class calls that is not ported: what the reactions' None does each frame, and its targets that hurt no one
+NOT_PORTED = (0x002AB3E0, 0x004FAD90)
 SHAPES, SHADOW_ROW, HAS_SHADOW, MODEL_NUMBER, MAKE_MODEL, INSERT = 0x004F9A2C, 0x0054DD3C, 0x0054DD54, 0x005330BC, 0x0014E428, 0x0010F1DC
 SHOW_PARTS = 0x004FCD5C, 0x004FCDF4, 0x004FD038, 0x004FD238
 # What only sets its fields, and how many of what each is given are floats
@@ -86,13 +86,11 @@ class EnemyMadeOps:
         from unicorn import UC_HOOK_CODE
         self.orig, self.on = orig, False
         self.enemy, self.left, self.log, self.tell, self.times = 0, [], [], None, 0
-        life_run.OWN_PARTS[VTABLE] = life_run.OWN_PARTS[TABLE] = self.parts
-        life_run.SIZES[VTABLE] = life_run.SIZES[TABLE] = SIZE
+        self.told = False   # life_run.py knows of enemies
         for at in (SCALE, POSED, TOLD, STARTS, ENDS, PLAY, PLAY_SOUNDS):
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._answer, None, at, at))
         for at in NOT_PORTED:
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._stop, None, at, at))
-        orig.life.more.append(self._pieces)
 
     def _stop(self, uc, pc, size, user):
         if self.on:
@@ -192,8 +190,17 @@ class EnemyMadeOps:
                 first = None
         return ' '.join(out)
 
+    def _tell(self):
+        """life_run.py told how an enemy is compared, by the first operation: done as the module starts, it would count for every start-up test."""
+        self.told = True
+        life_run.OWN_PARTS[VTABLE] = life_run.OWN_PARTS[TABLE] = self.parts
+        life_run.SIZES[VTABLE] = life_run.SIZES[TABLE] = SIZE
+        self.orig.life.more.append(self._pieces)
+
     def op(self, kind, rest):
         o = self.orig
+        if not self.told:
+            self._tell()
         u, put, write = o.u32, o.put, o.o.write
         verb, *w = rest.split()
         x = lambda i: int(w[i], 16)

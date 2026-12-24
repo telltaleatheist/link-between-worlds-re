@@ -28,6 +28,7 @@ struct ActorShadow {
     int32_t isShown() const;               // 0x00521380
     void giveSize(const float size[3]);    // 0x00151150: the same as giveSize, with a size of the asker's
     void moveTo(const float place[3]);     // 0x001512B4: `offset` from there
+    void turn(const float to[9]);          // 0x0015133C: `shadow` turned as the 3x3 `to`
 
     Actor* actor;                           // +0x00
     float offset[3] = {0.0f, 0.0f, 0.0f};   // +0x04: from the actor

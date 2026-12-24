@@ -387,6 +387,44 @@ void Player::look() {
     body.lookAt(true, at, m718, 0.5f);
 }
 
+// 0x001DDDF0. It answers 0 whatever it does.
+void Player::offerLook(const float place[3], uint32_t how, float pull) {
+    if (place[0] != place[0] || place[1] != place[1] || place[2] != place[2])   // not numbers
+        return;
+    const player::StateMachine& machine = there(m614, 0x001DDE34);
+    const int16_t state = machine.current;
+    if (state == 2 || state == 7 || how == 0)
+        return;
+    const bool still = state == 0 || state == 0x31 || state == 0x32;
+    if (how == 1 && (!still || machine.frames <= 15))
+        return;
+    if (how == 2 && !still && state != 1)
+        return;
+    if ((how == 1 || how == 2) && state == 0 && heartsLow(*this))
+        return;
+
+    const bool looks = m6BF != 0;
+    float ahead[3], to[3];
+    way_along(ahead, m3E8, 1.0f);
+    ahead[1] = 0.0f;
+    vec3_sub(to, place, m3D0);
+    vec3_normalize(to);
+    const float along = albw_vfp_mla(albw_vfp_mla(ahead[0] * to[0], ahead[1], to[1]), ahead[2], to[2]);
+    if (albw_f32_bits(albw_f32_canon(along)) >= 0xBDB27EB6u)   // the cosine of 95 degrees and less
+        return;
+    m6BF = 1;
+    if (looks) {
+        const auto away = [this](const float at[3]) {
+            const float x = at[0] - m3D0[0], z = at[2] - m3D0[2];
+            return __builtin_sqrtf(albw_vfp_mla(x * x, z, z));
+        };
+        if (albw_fcmp_le(away(m70C), away(place)))
+            return;
+    }
+    std::memcpy(m70C, place, sizeof m70C);
+    m718 = pull;
+}
+
 // 0x001DCF58
 void Player::runEffect() {
     const PlayerPart604& moves = there(m604, 0x001DCF74);

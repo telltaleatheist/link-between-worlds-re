@@ -4932,7 +4932,7 @@ def messages(c):
 
 
 # An enemy dies and leaves something (docs/enemies.md, "Dying" and "What is left").
-DEATH_FUNCTIONS = [(0x004F499C, 0x90), (0x004F8660, 0x9C), (0x004F9728, 0x138), (0x004FD0B4, 0x7C), (0x004FD130, 0x78),
+DEATH_FUNCTIONS = [(0x004F8638, 0x14), (0x004F864C, 0x14), (0x002AF82C, 0xC), (0x002AF83C, 0xC), (0x004F499C, 0x90), (0x004F8660, 0x9C), (0x004F9728, 0x138), (0x004FD0B4, 0x7C), (0x004FD130, 0x78),
                    (0x004FD268, 0xE0), (0x004FD348, 0xCC), (0x004D00E4, 0x48), (0x0014EC00, 0x12C),
                    (0x0014FD6C, 0x58), (0x0055C01C, 0xE8), (0x004F059C, 0x78), (0x00547514, 0x20),
                    (0x004AB6A8, 0x60), (0x001CD204, 0xCC), (0x001D6FD0, 0x250), (0x00288224, 0x88),
@@ -5043,7 +5043,9 @@ def enemy_death(c):
                 cases.append((NORMAL, [base('m5a0=%x' % m5a0, 'm858=%x' % m858, 'm4dc=%x' % r.choice((0, 5, 6, 8)),
                                             'm894=%x' % r.randrange(5), 'leaves=%x' % r.choice((2, 3, 30)), 'arg0=1',
                                             'serial=9', 'rows=0,1,0', 'count=1', 'model=0,1,b,1234,aabbccdd,11223344'),
-                                       call('die', drop, flag, again), call('die', drop, flag, again)]))
+                                       call('die', drop, flag, again), call('die', drop, flag, again),
+                                       call('again', r.randrange(256)), call('leaving', r.randrange(256))]))
+    cases.append((NORMAL, [base(), call('first'), call('second'), call('leaving', 7), call('leaving', 0x19), call('again', 0xFF)]))
     # 'edset' makes everything anew, so cases go one after another in a few long ones: a case is a process of ours
     joined = []
     for case in cases:

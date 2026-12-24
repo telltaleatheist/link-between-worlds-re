@@ -237,6 +237,9 @@ public:
     // 0x004D0194 and 0x004D0268: each of its two colors asked for, by its place in the list of that one: held to 0 to 25, and 0 to 4.
     void askFirstColor(int32_t which);
     void askSecondColor(int32_t which);
+    // 0x00584E64 and 0x00584E70: which it has of each.
+    int32_t firstColor() const;
+    int32_t secondColor() const;
     // 0x004CEA18: the mesh `mesh` drawn or not, by its bit of +0x28; one that comes back has its material written anew. FIX (A): of a
     // mesh there is none, none is read through null.
     void showMesh(bool shown, int32_t mesh);

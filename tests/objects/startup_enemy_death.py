@@ -33,6 +33,7 @@ QUEUE, SPAWN, SOUND, EFFECT, PROFILE_OF = 0x004C43E0, 0x004C4AF4, 0x00150A84, 0x
 CALLS = {'die': 0x004F8660, 'dying': 0x004F499C, 'effect': 0x004F9728, 'untint': 0x004FD0B4, 'uncolor': 0x004FD130,
          'tint': 0x004FD268, 'color': 0x004FD348, 'leave': 0x0014EC00, 'react': 0x0014FD6C, 'mark': 0x00547514,
          'pick': 0x0055C01C, 'apart': 0x004F059C, 'heart': 0x004E87D4, 'rupee': 0x001D6FD0, 'fairy': 0x004E74E8,
+         'leaving': 0x004F8638, 'again': 0x004F864C, 'first': 0x002AF82C, 'second': 0x002AF83C,
          'jar': 0x00288224, 'bee': 0x004CBB0C, 'part': 0x001CD204, 'bit': 0x004AB6A8}
 
 
@@ -208,7 +209,7 @@ class EnemyDeathOps:
     def _state(self):
         o = self.orig
         u, read = o.u32, o.o.read
-        out = ' m5a0=%x m4dc=%x gone=%x rand=' % (u(ACTOR + 0x5A0), read(ACTOR + 0x4DC, 1)[0], read(ACTOR + 0x2D7, 1)[0])
+        out = ' m5a0=%x m4dc=%x gone=%x leaves=%x rand=' % (u(ACTOR + 0x5A0), *(read(ACTOR + a, 1)[0] for a in (0x4DC, 0x2D7, 0x780)))
         out += ''.join('%x,' % u(INPUT + 0x660 + 4 * i) for i in range(4))
         for i in sorted(self.models):
             out += ' model%x=%x' % (i, u(MODELS + MODEL_SIZE * i + 0x164))
@@ -235,6 +236,10 @@ class EnemyDeathOps:
         f = CALLS[what]
         if what == 'die':
             ints = [ACTOR] + v
+        elif what in ('leaving', 'again'):
+            ints = [ACTOR, v[0]]
+        elif what in ('first', 'second'):
+            ints = []
         elif what == 'dying':
             ints = [ACTOR, v[0]]
         elif what == 'effect':
@@ -277,7 +282,7 @@ class EnemyDeathOps:
             r0 = o.call(f, ints, budget=200_000)
         finally:
             self.active = False
-        ret = r0 & 0xFFFFFFFF if what in ('die', 'pick', 'apart', 'rupee') else 0
+        ret = r0 & 0xFFFFFFFF if what in ('die', 'pick', 'apart', 'rupee') else o.u32(r0) if what in ('first', 'second') else 0
         return '%x;%s;%s' % (ret, ''.join(' ' + line for line in self.log), self._state())
 
     def op(self, kind, rest):

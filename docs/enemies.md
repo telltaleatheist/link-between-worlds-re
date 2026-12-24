@@ -12,9 +12,9 @@ others, so once the base is there many can be ported at once.
 <!-- actor_map: enemies -->
 | Of the enemies | Functions | Bytes | Matched upstream | Ported | Left | Labeled unknown |
 |---|---:|---:|---:|---:|---:|---:|
-| The base (stories B1 to B16) | 340 | 80,548 | 16,960 | 16,404 | 64,144 | 53,904 |
-| Shared by some enemies only | 483 | 109,552 | 34,656 | 976 | 108,576 | 20,368 |
-| One enemy maker's own | 3,765 | 923,488 | 272,520 | 8,132 | 915,356 | 279,816 |
+| The base (stories B1 to B16) | 330 | 78,712 | 16,612 | 20,764 | 57,948 | 53,332 |
+| Shared by some enemies only | 484 | 109,888 | 34,656 | 1,312 | 108,576 | 20,368 |
+| One enemy maker's own | 3,765 | 923,488 | 272,520 | 8,152 | 915,336 | 279,816 |
 <!-- end -->
 
 Not in that table: Togegoma, a boss on another class; TainonFake, which one of the walls' makers makes; and the shots and
@@ -39,17 +39,17 @@ blasts enemies fire (part 4).
 <!-- actor_map: whole -->
 | Whose | Functions | Bytes | Matched upstream | Ported | Of it labeled enemies | Labeled unknown |
 |---|---:|---:|---:|---:|---:|---:|
-| The enemies' base class | 145 | 34,512 | 6,400 | 9,868 | 14,236 | 20,276 |
-| The enemies' reactions to being hit | 134 | 34,300 | 4,840 | 4,764 | 9,664 | 24,636 |
+| The enemies' base class | 145 | 34,512 | 6,400 | 14,196 | 14,236 | 20,276 |
+| The enemies' reactions to being hit | 134 | 34,300 | 4,840 | 4,796 | 9,664 | 24,636 |
 | The class of every actor | 13 | 1,100 | 564 | 740 | 164 | 936 |
-| The class of everything placed in a room | 79 | 14,400 | 7,656 | 8,792 | 1,324 | 12,668 |
-| One maker's own | 9,933 | 2,321,384 | 833,744 | 77,328 | 872,308 | 1,015,192 |
-| Shared by two makers or more | 2,602 | 552,476 | 217,464 | 28,296 | 183,036 | 245,580 |
-| The game's: used without any actor too | 10,432 | 2,373,314 | 597,164 | 1,142,142 | 45,892 | 1,352,818 |
+| The class of everything placed in a room | 79 | 14,400 | 7,656 | 8,820 | 1,324 | 12,668 |
+| One maker's own | 9,933 | 2,321,384 | 833,744 | 77,348 | 872,308 | 1,015,192 |
+| Shared by two makers or more | 2,602 | 552,476 | 217,464 | 29,324 | 183,036 | 245,580 |
+| The game's: used without any actor too | 10,432 | 2,373,314 | 597,164 | 1,142,890 | 45,892 | 1,352,818 |
 | Static initializers of the kinds' files | 388 | 228,376 | 133,232 | 0 | 15,128 | 175,000 |
 | The other static initializers | 842 | 213,384 | 107,896 | 57,976 | 0 | 163,688 |
 | Reached by nothing found: unknown | 1,509 | 67,926 | 44,916 | 17,248 | 3,636 | 54,804 |
-| **All** | 26,077 | 5,841,172 | 1,953,876 | 1,347,154 | 1,145,388 | 3,065,598 |
+| **All** | 26,077 | 5,841,172 | 1,953,876 | 1,353,338 | 1,145,388 | 3,065,598 |
 <!-- end -->
 
 The label "enemies" of docs/inventory.md is not the same set: part of it belongs to other actors, and much of the enemies'
@@ -68,7 +68,7 @@ code is labeled unknown.
 | Jellyfish (the Bari) | `0x006D24AC` | | 0x940 | 5 | in the family |
 
 **Ported today:** actors made, set up, stepped, held and removed; their models loaded; the lists of collision; shadows; the state machine
-kinds use; and an enemy made, set up, shown and destroyed (`src/game/enemies/enemy.h`, `enemy.cpp`), with what that asks of the placed
+kinds use; and an enemy made, set up, shown, put in its place each frame and destroyed (`src/game/enemies/enemy.h`, `enemy.cpp`, `enemy_draw.cpp`), with what that asks of the placed
 actor (`src/game/actor/placed_actor.cpp`): its models, its targets, and the ground looked at under it; and an enemy moved, put on the ground and kept out of walls and others
 (`enemy_move.cpp`, `src/game/actor/placed_move.cpp`). **A stop today:** the rest of the
 class and its reactions. Each of those functions is declared and
@@ -184,6 +184,50 @@ what is known. Which one of a pair is called makes no difference; as an enemy ri
 
 The tests: `enemy_move_alone`, `enemy_move_ground`, `enemy_move_balls`, `enemy_move_stops` and `enemy_move_files_0` to `_3`.
 
+### Where it is drawn
+
+`src/game/enemies/enemy_draw.cpp`. A kind's frame puts the model in its place last of all (`0x004F5BD8`), and what the game calls after the frame
+(`0x004F68AC`) can do it again.
+
+`0x004F5BD8`, in this order. A kind may have a function of its own for a part, called in place of the class's:
+
+| What | When | The kind's own |
+|---|---|---|
+| its other models lit as its first is | it has a model | |
+| its models' second color, or not | it is shown, or the caller says always; not while a reaction tints it | |
+| its models go to another color and back | the same | |
+| its model's place, turn and size | bit 10 of +0x59C | +0x808: the place, only while no reaction runs |
+| its animations a step on | bits 8 (its joints) and 9 (its materials) of +0x59C, unless a reaction holds them | |
+| | | +0x820: something more, before the joints |
+| the joints | it is shown | |
+| the shapes others touch | each has a target that is on | +0x814, +0x818 |
+| the shapes it finds a hit with | it has them | +0x80C, +0x810 |
+| its shadow | it is shown | |
+
+Bit 6 of +0x59C leaves all four shapes where they were.
+
+**Its size** is the product of five: what its entry says (+0x14), what the kind makes of it (+0x4E4), its height by the camera (+0x4F4), its
+reaction's stretch (+0x48 of the reactions), and a number of its kind's own, which the profile's +0x14 points at. 137 of the 640 kinds have one
+of their own, 49 of them other than 1 (0.55 to 1.8); 0 counts as 1. The numbers are read from the player's code.bin (`GameTables::actorModelSizes`).
+
+**Its height by the camera.** The game's camera looks down, so an enemy is stretched upward the more the camera leans: 1 + (+0x4F0 - 1) times the
+pitch at +0x20 of `0x0070ADB0`'s object. It is worked out after each frame; when that changed it, the model is put in its place again.
+
+**Stretched by a reaction** (+0x64 of the reactions with a size at +0x58 other than 1 in any of the three), it is stretched along the room's axes and
+tipped by a fifth of the angle at +0x54. **Shaken** (the counter at +0x268), it is turned a little about the way at +0x278.
+
+**The colors.** While nothing can hit it (bit 26 of +0x5A0) its second color shows one frame in six; with bit 27 always. A flash (+0x859: 1 or 2)
+goes to the color at +0x878 and back over the frames of +0x87C or +0x87F: the first number up, the second down, the third until the next may
+begin. A dead enemy starts none.
+
+**After its frame** (`0x004F68AC`, by how the frame went). What its sight saw is forgotten. When it moved (2), Link is offered it to look at, if he is
+nearer than the distance at +0x84C. When it was held (0), and an event runs, it is put on the ground (+0x800, or the class's `0x004F5588`) and in its place again
+(+0x804), its animations held. Then the models that go with it (`ExtraModel`, the list at +0x884) are put in theirs (`0x0026171C`): each held by a joint of the
+enemy's model, or somewhere of its own.
+
+**Where Link looks** (`0x001DDDF0`): at the nearest thing offered him, not further than 95 degrees to a side. +0x850 says when: 1 only when he has stood still
+for 16 frames, 2 when he stands or walks, 3 whatever he does but in his states 2 and 7. Standing still and low on hearts he looks at nothing offered by 1 or 2.
+
 ## 2. What they share
 
 <!-- actor_map: shared -->
@@ -192,7 +236,7 @@ The tests: `enemy_move_alone`, `enemy_move_ground`, `enemy_move_balls`, `enemy_m
 | B1 | An enemy is made and set up | 12 | 5,356 | 488 | 5,356 | 97 |
 | B2 | Its sounds, asked for by name | 3 | 1,772 | 760 | 1,772 | 66 |
 | B3 | It moves, stands on ground and against walls | 3 | 1,964 | 172 | 1,964 | 95 |
-| B4 | It is drawn, and its frame ends | 13 | 6,144 | 740 | 0 | 97 |
+| B4 | It is drawn, and its frame ends | 3 | 4,308 | 392 | 4,308 | 97 |
 | B5 | What may hit it, and what is noted of a hit | 14 | 5,968 | 732 | 0 | 96 |
 | B6 | It sees Link | 7 | 1,548 | 1,204 | 0 | 21 |
 | B7 | Its frame begins: hit, held or dead | 14 | 5,924 | 440 | 140 | 94 |
@@ -203,9 +247,9 @@ The tests: `enemy_move_alone`, `enemy_move_ground`, `enemy_move_balls`, `enemy_m
 | B12 | Frozen, stunned, flattened and broken | 36 | 7,728 | 1,604 | 0 | 37 |
 | B13 | Falling and sinking | 7 | 4,128 | 112 | 0 | 0 |
 | B14 | Thrown up and coming back | 11 | 7,328 | 180 | 0 | 0 |
-| B15 | What the kinds ask of the base | 102 | 8,036 | 5,076 | 964 | 97 |
-| B16 | What the reactions share | 59 | 6,528 | 1,984 | 440 | 78 |
-|  | **Together** | 340 | 80,548 | 16,960 | 16,404 | 97 |
+| B15 | What the kinds ask of the base | 102 | 8,036 | 5,076 | 984 | 97 |
+| B16 | What the reactions share | 59 | 6,528 | 1,984 | 472 | 78 |
+|  | **Together** | 330 | 78,712 | 16,612 | 20,764 | 97 |
 <!-- end -->
 
 The bytes hold what each part needs from outside the class and isn't ported; a function is counted in the first story that
@@ -350,7 +394,7 @@ another actor or an event makes it. A kind on the base that isn't called Enemy h
 | DeguRock | `006047E4` | 0xDB4 | 46 | 200 | 45,784 | 10,472 | 128 |  | 4,764 | 1 |  |
 | Deviland | `00604810` | 0x998 | 14 | 55 | 8,660 | 3,632 | 48 |  | 3,240 | 3 |  |
 | Eyegore, BlueEyegore, RedEyegore | `00603918` | 0x9CC | 7 | 31 | 6,868 | 3,024 | 24 |  | 1,004 | 7 |  |
-| FallMaster | `00606848` | 0x98C | 11 | 47 | 11,272 | 2,888 | 164 |  | 808 | 3 |  |
+| FallMaster | `00606848` | 0x98C | 11 | 47 | 11,272 | 2,888 | 184 |  | 808 | 3 |  |
 | ForestPoe | `00605888` | 0x9C4 | 13 | 3 | 180 | 180 | 0 | 11,584 | 504 | 1 | K3 |
 | Funguin | `00603944` | 0x900 | 10 | 34 | 5,616 | 2,928 | 40 |  | 620 | 3 |  |
 | Gapura | `006030A8` | 0xA4C | 11 | 32 | 7,720 | 2,640 | 16 |  | 2,192 | 9 |  |
@@ -454,7 +498,7 @@ By group; a kind is in the first group its class or its name fits (`GROUPS` in t
 | Minigames | 2 | 2 | 36 | 9,868 | 1,880 | 16 | 200 | 1 |
 | Other things that stand in a room | 57 | 50 | 479 | 117,520 | 43,956 | 1,032 | 29,640 | 2 |
 | Other things | 39 | 28 | 521 | 121,136 | 40,704 | 588 | 8,544 | 5 |
-| Enemies | 126 | 97 | 3,765 | 923,488 | 272,520 | 8,132 | 110,996 | 13 |
+| Enemies | 126 | 97 | 3,765 | 923,488 | 272,520 | 8,152 | 110,996 | 13 |
 <!-- end -->
 
 An enemy needs a few of them: a shooter its shots, B9 the things Link picks up, and all of them Link's weapons to be hit by.
@@ -512,7 +556,7 @@ begin with actor/ in `src/game/`.
 | B1 | An enemy is made and set up | 0 | 0 | 0 | enemy.h, enemy.cpp | made and set up: every byte of the 0x8BC |  | Opus |
 | B2 | Its sounds, asked for by name | 0 | 0 | 0 | actor/placed_sound.cpp | which sound, where and how loud, on a sound system that notes it |  | Sonnet |
 | B3 | It moves, stands on ground and against walls | 0 | 0 | 0 | enemy_move.cpp, actor/placed_move.cpp | steps over real collision files | B1 | Opus |
-| B4 | It is drawn, and its frame ends | 6,144 | 13 | 740 | enemy_draw.cpp | colors, shaking and sizes of the model, frame by frame | B1 | Opus |
+| B4 | It is drawn, and its frame ends | 0 | 0 | 0 | enemy_draw.cpp | colors, shaking and sizes of the model, frame by frame | B1 | Opus |
 | B5 | What may hit it, and what is noted of a hit | 5,968 | 14 | 732 | enemy_hit.cpp | every weapon against every resistance | B1, B2 | Opus |
 | B6 | It sees Link | 1,548 | 7 | 1,204 | enemy_sight.cpp | Link in and out of its sight, with and without a wall | B1 | Opus |
 | B7 | Its frame begins: hit, held or dead | 5,784 | 13 | 440 | enemy_frame.cpp | life, timers and flags after each kind of hit | B5 | Opus |
@@ -523,8 +567,8 @@ begin with actor/ in `src/game/`.
 | B12 | Frozen, stunned, flattened and broken | 7,728 | 36 | 1,604 | reactions_held.cpp | each function against the original's on made-up enemies | B10 | Sonnet |
 | B13 | Falling and sinking | 4,128 | 7 | 112 | reactions_fall.cpp | holes, water, lava and sand from real rooms | B10 | Opus |
 | B14 | Thrown up and coming back | 7,328 | 11 | 180 | reactions_thrown.cpp | each function against the original's on made-up enemies | B10 | Opus |
-| B15 | What the kinds ask of the base | 7,072 | 71 | 4,288 | enemy_ask.cpp | each function against the original's on made-up enemies | B1 | Sonnet |
-| B16 | What the reactions share | 6,088 | 47 | 1,652 | reactions_shared.cpp | each function against the original's on made-up enemies | B10 | Sonnet |
+| B15 | What the kinds ask of the base | 7,052 | 70 | 4,268 | enemy_ask.cpp | each function against the original's on made-up enemies | B1 | Sonnet |
+| B16 | What the reactions share | 6,056 | 43 | 1,620 | reactions_shared.cpp | each function against the original's on made-up enemies | B10 | Sonnet |
 | K1 | The snakes under the Sanctuary | 5,836 | 27 | 1,860 | rope | its states one by one, then a whole life in a room | B1, B3, B4, B7 | Opus |
 | K2 | The slimes under the Sanctuary | 4,856 | 20 | 1,972 | gooze | its states one by one, then a whole life in a room | as K1 | Opus |
 | K3 | The ghosts under the Sanctuary, with the other four (two stories) | 12,460 | 50 | 2,820 | poe | its states one by one, then a whole life in a room | as K1 | Opus |

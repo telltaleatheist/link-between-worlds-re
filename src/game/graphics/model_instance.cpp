@@ -425,6 +425,20 @@ void ModelInstance::askSecondColor(int32_t which) {
     colors->slots[1].m01 = uint8_t(std::clamp(which, 0, 4));
 }
 
+// 0x00584E64
+int32_t ModelInstance::firstColor() const {
+    if (!colors)   // FIX (A): docs/fixes.md
+        originalFaults(0x00584E68, "a model with no colors: read through null");
+    return int8_t(colors->slots[0].m00);
+}
+
+// 0x00584E70
+int32_t ModelInstance::secondColor() const {
+    if (!colors)   // FIX (A): docs/fixes.md
+        originalFaults(0x00584E74, "a model with no colors: read through null");
+    return int8_t(colors->slots[1].m00);
+}
+
 // 0x004CF478
 void ModelInstance::setShown(int32_t v) {
     if (int32_t(int8_t(bits.filled)) == v)

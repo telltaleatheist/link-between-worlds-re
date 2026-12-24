@@ -39,6 +39,7 @@ constexpr uint32_t kLinkItemFiles = 0x006A3288;
 constexpr uint32_t kLinkMotionRows = 0x0070FC30;
 constexpr uint32_t kActorGroups = 0x00693A60;
 constexpr uint32_t kActorModelCounts = 0x00693CE0;
+constexpr uint32_t kActorModelSize = 0x0069305C;   // that of the kinds with none of their own
 constexpr uint32_t kFieldParts = 0x0069E0B8;
 constexpr uint32_t kEntryIds = 0x0069E248;
 constexpr uint32_t kDropRows = 0x00694068;
@@ -263,6 +264,45 @@ bool loadActorNames(const uint8_t* code, std::size_t size) {
     return counted == kActorModelNames;
 }
 
+// The kinds whose model has a size of its own, and where it is (docs/actors.md, "The profiles"): tools/gen_actor_model_sizes.py's rows.
+constexpr struct {
+    uint16_t kind;
+    uint32_t at;
+} kActorModelSizes[] = {
+    {17, 0x0069AC60}, {18, 0x006965C0}, {19, 0x00697A38}, {20, 0x00698DF4}, {22, 0x00696B88}, {23, 0x00696BB0}, {24, 0x00696B50},
+    {70, 0x006A1490}, {71, 0x006A1494}, {112, 0x006A0BC0}, {170, 0x0069EAFC}, {171, 0x0069EA9C}, {435, 0x0069EC50}, {499, 0x00699174},
+    {500, 0x0069500C}, {501, 0x00695010}, {502, 0x00695014}, {503, 0x00695458}, {504, 0x00695018}, {505, 0x006968F8}, {506, 0x006959D0},
+    {507, 0x006978A0}, {508, 0x00697090}, {509, 0x0069A8D0}, {510, 0x0069AA7C}, {511, 0x0069A940}, {512, 0x0069ABD4}, {513, 0x00698588},
+    {514, 0x00698BE0}, {515, 0x00698CCC}, {516, 0x00698634}, {517, 0x00695BEC}, {518, 0x00695BEC}, {519, 0x0069AA80}, {520, 0x0069AA84},
+    {521, 0x00695CD8}, {522, 0x00695CDC}, {523, 0x006964A4}, {524, 0x006964A4}, {525, 0x006964A4}, {526, 0x0069A5D4}, {527, 0x0069A5D8},
+    {528, 0x0069A5DC}, {529, 0x0069A5E0}, {530, 0x0069A5E4}, {531, 0x0069A534}, {532, 0x0069A538}, {533, 0x0069A5E8}, {534, 0x0069A5EC},
+    {535, 0x0069A53C}, {536, 0x0069A5F0}, {537, 0x0069A5F4}, {538, 0x0069A5F8}, {539, 0x0069A540}, {540, 0x006968A0}, {541, 0x00697510},
+    {542, 0x00695CD4}, {543, 0x00698ECC}, {544, 0x00695540}, {545, 0x00695544}, {546, 0x00695540}, {547, 0x00695544}, {548, 0x00695548},
+    {549, 0x00698940}, {550, 0x00698940}, {551, 0x00695918}, {552, 0x0069708C}, {553, 0x00696838}, {554, 0x00698ED0}, {555, 0x00699110},
+    {556, 0x00697AE4}, {557, 0x0069827C}, {558, 0x006A21BC}, {559, 0x006A1F64}, {560, 0x006A20E4}, {561, 0x006A2130}, {563, 0x0069B2AC},
+    {564, 0x0069B1D4}, {565, 0x0069B1D8}, {566, 0x00698474}, {567, 0x00698478}, {568, 0x006962BC}, {569, 0x0069889C}, {570, 0x006988A0},
+    {571, 0x0069889C}, {572, 0x006988A4}, {573, 0x006988A4}, {574, 0x0069B050}, {575, 0x0069B144}, {576, 0x0069B050}, {577, 0x0069B144},
+    {578, 0x006986D0}, {579, 0x006986D4}, {580, 0x00695A80}, {581, 0x00696DCC}, {582, 0x006976FC}, {583, 0x00697244}, {584, 0x006962B8},
+    {585, 0x00695354}, {586, 0x00696BB4}, {587, 0x00696BB8}, {588, 0x006959D4}, {589, 0x00695AC4}, {590, 0x00695AC8}, {591, 0x0069AC5C},
+    {592, 0x00696FDC}, {593, 0x0069833C}, {594, 0x0069833C}, {595, 0x00696DD0}, {596, 0x00696DD4}, {597, 0x006971D0}, {598, 0x006971D0},
+    {599, 0x006971D4}, {600, 0x00698CCC}, {601, 0x0069B364}, {602, 0x00696760}, {603, 0x0069789C}, {604, 0x0069847C}, {605, 0x006968A4},
+    {607, 0x0069750C}, {608, 0x0069750C}, {609, 0x0069A85C}, {610, 0x00695860}, {611, 0x006A2CA4}, {612, 0x0069AB64}, {613, 0x006A2CA4},
+    {614, 0x0069554C}, {616, 0x0069B1D0}, {617, 0x0069B1D0}, {618, 0x00697AE0}, {619, 0x00698340}, {620, 0x00696698}, {621, 0x0069683C},
+    {622, 0x0069723C}, {623, 0x00696C8C}, {624, 0x006977B4}, {625, 0x00697834},
+};
+
+// False when a size is outside the code.
+bool loadActorModelSizes(const uint8_t* code, std::size_t size) {
+    for (float& of : gTables.actorModelSizes)
+        of = albw_f32_from_bits(word(code, kActorModelSize));
+    for (const auto& row : kActorModelSizes) {
+        if (row.at - kCodeBase > size - 4)
+            return false;
+        gTables.actorModelSizes[row.kind] = albw_f32_from_bits(word(code, row.at));
+    }
+    return true;
+}
+
 // 0x005C7318's rows, the numbers beside their names, and the table at 0x006A3288; false when a name is not a text.
 bool loadLinkNames(const uint8_t* code, std::size_t size) {
     bool ok = true;
@@ -419,12 +459,15 @@ bool loadGameTables(const uint8_t* code, std::size_t size) {
         gTables.mapAreas[i] = {p[0], p[1], p[2], p[3]};
     }
     if (!loadFileRoomPicks(code) || !loadSoundNames(code, size) || !loadRoomMusicNames(code, size) ||
-        !loadPlaceGroups(code, size) || !loadEffectPoints(code) || !loadActorNames(code, size) || !loadLinkNames(code, size) ||
+        !loadPlaceGroups(code, size) || !loadEffectPoints(code) || !loadActorNames(code, size) || !loadActorModelSizes(code, size) ||
+        !loadLinkNames(code, size) ||
         !loadEntryActors(code, size))
         return false;
     gLoaded = true;
     return true;
 }
+
+const float* actorModelSize(uint32_t kind) { return &gTables.actorModelSizes[kind]; }
 
 bool gameTablesLoaded() { return gLoaded; }
 

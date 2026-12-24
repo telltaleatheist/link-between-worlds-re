@@ -138,6 +138,9 @@ public:
     void turnTargets(uint8_t on);              // 0x004FD038
     void turnTargets2(uint8_t on);             // 0x004FD238
 
+    // 0x0058ADE0, in enemy_draw.cpp: the word `word` past +0x24 of the first material any of the models has, as a color; with none, grey.
+    Color firstColor(int32_t word) const;
+
     // In enemy_ask.cpp.
     void shake(float by);                       // 0x004FC994
     void setLean(float lean);                   // 0x004FCEDC: of those with kLeans
@@ -218,8 +221,10 @@ public:
 
     // --- it is drawn, and its frame ends (enemy_draw.cpp) ---
     void afterCalc(int32_t how) override;                       // +0x20, 0x004F68AC
-    void poseModel(const float* matrix, int32_t a);             // 0x004F5BD8: its models, shapes and shadow where it is now
-    void colorModels(int32_t which);                            // 0x004F95A0
+    // 0x004F5BD8: its models, shapes and shadow where it is now, turned by `yaw` or, with none, as it is; with `always` when not shown too.
+    void poseModel(const uint32_t* yaw, int32_t always);
+    // 0x004F95A0: its models' materials colored as `m824`, or, with `which` 0, those with kColored by modelColor.
+    void colorModels(int32_t which);
 
     // --- what may hit it, and what is noted of a hit (enemy_hit.cpp) ---
     int32_t metGround(const LineAnswer* answer);                // 0x004F4A68, for `onGround`: the ground or a wall it comes against
@@ -254,6 +259,8 @@ public:
     // 0x004F8660: its effect and sound unless it has died already (or `again`), and with `leave` its dyingFrame(`drop`); 1 when the
     // first part ran.
     uint32_t die(int32_t leave, int32_t drop, int32_t again);
+    void dieLeaving(uint8_t what);        // 0x004F8638: `leaves`, and it dies
+    void dieAgainLeaving(uint8_t what);   // 0x004F864C: the same though it has died already
     void deathEffect(uint32_t how, uint32_t sub);        // 0x004F9728
     void tint();                                         // 0x004FD268: its models tinted; bit 21 of `m5A0` set
     void untint();                                       // 0x004FD0B4: its models' colors as they were; bit 21 cleared
@@ -262,7 +269,6 @@ public:
     bool inView() override;                              // +0x34, 0x004FA0B8
     void poseNow();                                      // 0x004F7CE4: `m804` called, or else poseModel
     static bool inDungeon();                             // 0x004F7D10: the kind of room is 7
-    void dieLeaving(uint8_t what);                       // 0x004F8638
     void setNear(float past, uint8_t how);               // 0x004F86FC: `m84C` from `wallRadiusWanted` and `past`, `m850`
     void setTouched(TouchListener* listener);   // 0x004F871C: for both targets
     void makeModelLater(uint32_t flags, int32_t file, int32_t model, uint8_t how);       // 0x004F8774

@@ -190,10 +190,8 @@ public:
     static void set2AED68(Enemy& enemy, uint16_t to);   // 0x002AED68
     static void showGuarded(Enemy& enemy, const float place[3], int32_t weapon);   // 0x002AF530
     static void set2AF5FC(Enemy& enemy, uint16_t a, int32_t b);   // 0x002AF5FC
-    static uint32_t call2AF82C();   // 0x002AF82C
-    static uint32_t call2AF830();   // 0x002AF830
-    static uint32_t call2AF83C();   // 0x002AF83C
-    static uint32_t call2AF840();   // 0x002AF840
+    static const Color& tintFirst();    // 0x002AF82C, 0x002AF830: what an enemy's models are tinted with while it is hit so
+    static const Color& tintSecond();   // 0x002AF83C, 0x002AF840
     static void set2AFEC4(Enemy& enemy, int32_t a, int32_t b);   // 0x002AFEC4
     void startAsBlow(int32_t reaction, int32_t weapon);   // 0x002B05F0
     void set2B06B8(float a, float b, uint8_t c, uint8_t d, int32_t e, int32_t f, uint8_t g, uint16_t h);   // 0x002B06B8
@@ -246,9 +244,9 @@ public:
     uint16_t m38 = 0;              // +0x38: flags
     uint8_t m3A = 0;               // +0x3A: flags; bit 0: the state's frames are run (runState)
     float m3C[3] = {};             // +0x3C: how it moves, a frame, while a state runs, in place of its own speed
-    float m48[3] = {1.0f, 1.0f, 1.0f};   // +0x48
+    float m48[3] = {1.0f, 1.0f, 1.0f};   // +0x48: how big its model is
     uint32_t m54 = 0;              // +0x54: an angle
-    float m58[3] = {1.0f, 1.0f, 1.0f};   // +0x58
+    float m58[3] = {1.0f, 1.0f, 1.0f};   // +0x58: how its model is stretched
     uint8_t m64 = 0;               // +0x64
     int32_t m68 = 0;               // +0x68
     int32_t m6C = 0;               // +0x6C

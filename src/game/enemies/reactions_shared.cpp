@@ -1,4 +1,4 @@
-// An enemy's reactions to a hit (reactions.h): what they share. Ported: the state None, decompiled by hand.
+// An enemy's reactions to a hit (reactions.h): what they share. Ported: the state None and the two tints, decompiled by hand.
 #include "game/common/not_ported.h"
 #include "game/enemies/enemy.h"
 #include "game/enemies/reactions.h"
@@ -44,10 +44,16 @@ void Reactions::call2AED24() { notPorted(0x002AED24); }
 void Reactions::set2AED68(Enemy&, uint16_t) { notPorted(0x002AED68); }
 void Reactions::showGuarded(Enemy&, const float[3], int32_t) { notPorted(0x002AF530); }
 void Reactions::set2AF5FC(Enemy&, uint16_t, int32_t) { notPorted(0x002AF5FC); }
-uint32_t Reactions::call2AF82C() { notPorted(0x002AF82C); }
-uint32_t Reactions::call2AF830() { notPorted(0x002AF830); }
-uint32_t Reactions::call2AF83C() { notPorted(0x002AF83C); }
-uint32_t Reactions::call2AF840() { notPorted(0x002AF840); }
+// 0x002AF830; 0x002AF82C runs on into it
+const Color& Reactions::tintFirst() {
+    static constexpr Color kTint{0xFF, 0x7F, 0x3F, 0x7F};   // 0x0070AEE8
+    return kTint;
+}
+// 0x002AF840; 0x002AF83C runs on into it
+const Color& Reactions::tintSecond() {
+    static constexpr Color kTint{0xFF, 0xFF, 0xCC, 0x93};   // 0x0070AEEC
+    return kTint;
+}
 void Reactions::set2AFEC4(Enemy&, int32_t, int32_t) { notPorted(0x002AFEC4); }
 void Reactions::startAsBlow(int32_t, int32_t) { notPorted(0x002B05F0); }
 void Reactions::set2B06B8(float, float, uint8_t, uint8_t, int32_t, int32_t, uint8_t, uint16_t) { notPorted(0x002B06B8); }

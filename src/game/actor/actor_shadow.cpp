@@ -1,6 +1,7 @@
 // An actor's shadow (actor_shadow.h), decompiled by hand.
 #include "game/actor/actor_shadow.h"
 
+#include <cstring>
 #include <new>
 
 #include "game/actor/actor_profile.h"
@@ -63,6 +64,14 @@ void ActorShadow::setKind(int32_t kind) {
     if (!shadow)
         originalFaults(0x002C3538, "an actor's shadow with nothing to draw: read through null");
     shadow->setKind(kind);
+}
+
+// 0x0015133C
+void ActorShadow::turn(const float to[9]) {
+    if (!shadow)   // FIX (A): docs/fixes.md
+        originalFaults(0x001151D0, "a shadow that is not there: turned through null");
+    std::memcpy(shadow->rotation, to, sizeof shadow->rotation);
+    shadow->moved = 1;
 }
 
 }  // namespace albw

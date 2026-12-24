@@ -17,7 +17,6 @@ bool Enemy::dieNow(uint32_t, uint8_t) { notPorted(0x004FD434); }
 bool Enemy::inView() { notPorted(0x004FA0B8); }
 void Enemy::poseNow() { notPorted(0x004F7CE4); }
 bool Enemy::inDungeon() { notPorted(0x004F7D10); }
-void Enemy::dieLeaving(uint8_t) { notPorted(0x004F8638); }
 // 0x004F86FC
 void Enemy::setNear(float past, uint8_t how) {
     const float far = wallRadiusWanted + past;

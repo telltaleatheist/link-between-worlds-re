@@ -105,7 +105,7 @@ def way_cases():
     for room in (0, 5, 6, 0xB, 0x14, 0x15, 0x16, 0x18, 0x1A, 0x1B):
         case(['lvroom %x 107' % room] + made + ['en pitch ' + f(0.5), 'en set 4f0 4 ' + f(1.25), 'en set 508 2 7'] +
              [o for mode in (0, 1, 2, 5, 0) for o in ('en set 7fc 1 %x' % mode, 'en setup x')])
-    case(made + ['en setup'], 'notported@4f5bd8')
+    case(made + ['en setup'])
     # Shown, or not: all that is asked
     for parts in (0x3000, 0x1000, 0x2000, 0):
         case(made + ['en count u 1', 'en set 5a0 4 %x' % parts] + [o for v in range(16) for o in ('en set 59c 4 %x' % v, 'en show 1')] + ['en show 0'])

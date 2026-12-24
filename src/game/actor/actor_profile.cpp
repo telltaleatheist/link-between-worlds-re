@@ -31,12 +31,14 @@ constexpr Maker kMakers[] = {
     {360, AreaChangeClip::make},   // AreaChangeClip
 };
 
-// The 640 profiles, one per id, as the static initializers make them (0x0019B51C): each its id, its models none, and its
-// maker for the kinds that are ported.
+// The 640 profiles, one per id, as the static initializers make them (0x0019B51C): each its id, the size of its model, its models none, and
+// its maker for the kinds that are ported.
 struct ProfileTable {
     ProfileTable() {
-        for (uint32_t i = 0; i < kActorIds; ++i)
+        for (uint32_t i = 0; i < kActorIds; ++i) {
             profiles[i].id = i;
+            profiles[i].modelSize = actorModelSize(i);
+        }
         for (const Maker& m : kMakers)
             profiles[m.kind].make = m.make;
     }
