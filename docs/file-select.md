@@ -280,7 +280,7 @@ left of -160, at 0 or right of it, or above 120, nothing of the list is drawn at
 
 ## From a picked file
 
-Ported in `src/game/common/file_select_list.*`. Tests: `file_open_scene`, `file_open_list` and `file_open_parts`
+Ported in `src/game/common/file_select_list.*`. Tests: `file_open_scene`, `file_open_list_*` and `file_open_parts`
 (`tests/differential/test_file_open.py`).
 
 **It opens.** Once the list's animation and the file's own are both over (`0x00459AF0`), a file that was played or has a name shows
@@ -326,7 +326,7 @@ for (`0x0019AC24`). The tests answer all three on both sides, with a name typed,
 
 ## The choice of mode
 
-Ported in `src/game/common/file_select_list.cpp`. Tests: `file_delete_scene` and `file_delete_list`
+Ported in `src/game/common/file_select_list.cpp`. Tests: `file_delete_scene` and `file_delete_list_*`
 (`tests/differential/test_file_delete.py`).
 
 An empty file opened while hard mode is open asks first (`0x0045A1E4`): NormalMode, HardMode and back come in, with the cursor on
@@ -341,7 +341,7 @@ presses it. The list's frame (`0x00458460`) looks at what has been pressed in th
 ## Delete
 
 Ported in `src/game/common/file_select_list.cpp` and `src/game/app/save_handout.cpp`. Tests:
-`file_delete_scene`, `file_delete_list`, `file_delete_parts` (`tests/differential/test_file_delete.py`) and `startup_save_delete`.
+`file_delete_scene`, `file_delete_list_*`, `file_delete_parts` (`tests/differential/test_file_delete.py`) and `startup_save_delete`.
 
 | state | what happens | goes on when |
 |---|---|---|
@@ -386,8 +386,8 @@ file's button has finished changing. There is no B here.
 
 ## Copy
 
-Ported in `src/game/common/file_select_list.cpp` and `src/game/app/save_handout.cpp`. Tests: `file_copy_scene`, `file_copy_flow`,
-`file_copy_list`, `file_copy_parts` (`tests/differential/test_file_copy.py`) and `startup_save_copy`.
+Ported in `src/game/common/file_select_list.cpp` and `src/game/app/save_handout.cpp`. Tests: `file_copy_scene_*`, `file_copy_flow_*`,
+`file_copy_list_*`, `file_copy_parts` (`tests/differential/test_file_copy.py`) and `startup_save_copy`.
 
 Only a file with a name has the button. A file with a name is never a place to copy to: an empty one has no name and was never
 played. So the game never copies over a file through these screens.
@@ -423,7 +423,7 @@ file is copied ("When the write fails", below). `startup_save_copy` runs the wri
 
 ## To the game
 
-Ported in `TaskFileSelect::fileSelect` (`0x0029CC88`) and the files named below. Tests: `file_start_scene` and `file_start_parts`
+Ported in `TaskFileSelect::fileSelect` (`0x0029CC88`) and the files named below. Tests: `file_start_scene_*` and `file_start_parts`
 (`tests/differential/test_file_start.py`).
 
 **The file is taken** (`0x0029CD88`) in the calc that finds the list gone. It is made the current one (`0x004C38B0`), its mark

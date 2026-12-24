@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 
 import startup_run  # noqa: E402
 from check import test  # noqa: E402
-from test_file_open import SOUNDS as OPENED, calcs, finger  # noqa: E402
+from test_file_open import SOUNDS as OPENED, calcs, finger, part_of  # noqa: E402
 from test_file_select import MADE, NAME, SLOT, put, text  # noqa: E402
 from test_file_way import DOWN, IN, ME as WAY, PRESSED, UP, A, files, run  # noqa: E402
 from test_game_ui_setup import NORMAL  # noqa: E402
@@ -127,11 +127,10 @@ STATES_WAIVE = (
          (0x458324, 'failed'), (0x458328, 'failed'), (0x45832C, 'held')))
 
 
-@test('file_delete_list', sources=startup_run.SOURCES + ME)
-def file_delete_list(c):
+def _list_cases():
     """Each state of the choice of mode and of delete with no scene behind the list: its enter from each state of the headline
     and of the buttons, its frame with each button and combination that it looks at, listened to or not, and with its
-    animations playing or not; the held buttons' count at its edges; and each thing they stop at."""
+    animations playing or not; the held buttons' count at its edges; and each thing they stop at. (ops, stop) or (ops, stop, tag)."""
     go = IN + SOUNDS[-9:] + T('wstreet')
     quiet = [o for k in range(8) for o in ('cto %x 0' % k, 'cbyte %x 8c 0' % k, 'cbyte %x a8 0' % k)]
     places = ((0, 0), (0, 1), (1, 1), (3, 3), (4, 0))
@@ -163,17 +162,17 @@ def file_delete_list(c):
     for frame in (0, 1):
         cases.append((go + T(*stay(0, DELETE_WAIT), *quiet, *checks(frame), *[o for m, n in combos for o in (
             *stay(0, DELETE_WAIT), 'wset 224 1', 'wset 228 3', 'wkey 0 %x %x' % (bits(m), bits(n) | (Y if m & 1 else 0)), 'wexec 0 a',
-            'wplace 14 %x' % frame, 'wplace 15 %x' % frame, 'wplace 16 %x' % frame)]), None))
+            'wplace 14 %x' % frame, 'wplace 15 %x' % frame, 'wplace 16 %x' % frame)]), None, 'combos'))
         cases.append((go + T(*stay(0, DELETE_WAIT), *quiet, *[o for m in range(8) for o in (
             *stay(0, DELETE_WAIT), *checks(frame), *stay(0, DELETE_WAIT), 'wkey %x %x %x' % (bits(m), bits(m), ALL), 'wexec 0 a', 'wkey 0 0 %x' % ALL,
-            'wexec 0 a', 'wsteps 1', 'wexec 0 a', 'wkey 0 %x %x' % (bits(m), ALL), 'wexec 0 a', 'wkey 0 0 %x' % ALL, 'wexec 0 a')]), None))
+            'wexec 0 a', 'wsteps 1', 'wexec 0 a', 'wkey 0 %x %x' % (bits(m), ALL), 'wexec 0 a', 'wkey 0 0 %x' % ALL, 'wexec 0 a')]), None, 'combos'))
     # the count at its edges, compared unsigned, and what takes it on from there
     cases.append((go + T(*stay(0, DELETE_WAIT), *quiet, *[o for n in (0, 1, 0xB2, 0xB3, 0xB4, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFE, 0xFFFFFFFF) for o in (
         *stay(0, DELETE_WAIT), *checks(2), *stay(0, DELETE_WAIT), 'wset 228 %x' % n, 'wkey 0 0 %x' % ALL, 'wexec 0 a', *quiet)]), None))
     # A, B and back, listened to or not, with the three held and not
     cases.append((go + T(*stay(0, DELETE_WAIT), *quiet, *checks(2), *[o for m in (0, A, B, A | B, X) for heard in (0, 1) for back in (0, 1) for hold in (0, ALL) for o in (
         *stay(0, DELETE_WAIT), *checks(2), *stay(0, DELETE_WAIT), 'wset 210 7', 'wset 218 %x' % (1 - heard), 'wset 224 %x' % heard, 'wset 228 b3', 'cbyte 7 8c %x' % back,
-        'wkey %x 0 %x' % (m, hold), 'wexec 0 a', *quiet)]), None))
+        'wkey %x 0 %x' % (m, hold), 'wexec 0 a', *quiet)]), None, 'combos'))
     # an archive with no sound of that name: the three sounds are the ids either side of none
     cases.append((go + ['sid SE_S_FILE_DELETE_X ffffffff'] + T(*stay(0, DELETE_WAIT), *quiet, *checks(2), *stay(0, DELETE_WAIT), 'wkey 0 0 %x' % ALL, 'wexec 0 a'), None))
     # a sound with a player the ring does not take: nothing is held (0x00587B90)
@@ -197,7 +196,7 @@ def file_delete_list(c):
         'wexec 0 f')]), None))
     # a number past the third for the file: the first one's button
     cases.append((go + T(*[o for s in (DECIDE, FINISH, FINISH_TO_WAIT) for o in (*stay(3, s), 'wenter 0 %x' % s, 'wsteps 2')],
-                         *stay(3, FINISH), 'wexec 0 e', *stay(3, FINISH_TO_WAIT), 'wsteps 40', 'wexec 0 f'), None))
+                         *stay(3, FINISH), 'wexec 0 e', *stay(3, FINISH_TO_WAIT), 'wsteps 40', 'wexec 0 f'), None, 'past'))
     # what they stop at
     cases += [(go + T(*ops), at) for ops, at in (
         (('wlose 0', 'wenter 0 3'), 'fault@166c00'), (('wlose c', 'wenter 0 3'), 'fault@45a234'),
@@ -209,7 +208,32 @@ def file_delete_list(c):
         (('wlose 0', *stay(0, FINISH), *quiet, 'wexec 0 e'), 'fault@459518'),
         (('put lose 9', *stay(0, DECIDE), 'wfplaying 0 0 0', 'wexec 0 c'), 'fault@4c382c'),
         (('put lose 9', *stay(0, DELETING), 'wexec 0 d'), 'fault@457358'))]
-    run(c, 'file_delete_list', cases, functions=STATES, waive=STATES_WAIVE)
+    return cases
+
+
+# file_delete_list in parts (part_of): the choice of mode, leaving it, the held buttons (every combination of them apart), the
+# delete asked for and written, and after it. None: the cases that put the list in no state.
+LIST_PARTS = {
+    'mode': ((MODE,), (), (), (0x45A1E4, 0x458460, 0x45A89C)),
+    'left': ((MODE_SELECTED, CANCEL), (), (), (0x45A89C, 0x45A6E4, 0x459474)),
+    'held': ((TO_DELETE, DELETE_WAIT, None), (), (), (0x45A570, 0x45943C, 0x45A054, 0x45B384, 0x587B7C)),
+    'held_combos': ((), ('combos',), (), (0x4580FC, 0x45B384)),
+    'asked': ((COMMAND, DECIDE, DELETING), (), (), (0x45B384, 0x45AEC8, 0x45A7A4, 0x4594AC, 0x457350, 0x45AAC8)),
+    'finish': ((FINISH, FINISH_TO_WAIT), (), ('past',), (0x45A808, 0x459504, 0x45B224)),
+}
+
+
+def _register_list(part):
+    name = 'file_delete_list_' + part
+
+    @test(name, sources=startup_run.SOURCES + ME)
+    def list_part(c):
+        cases, functions = part_of(c, name, _list_cases(), STATES, LIST_PARTS, part)
+        run(c, name, cases, functions=functions, waive=STATES_WAIVE)
+
+
+for _part in LIST_PARTS:
+    _register_list(_part)
 
 
 PARTS = [(a, b - a) for a, b in ((0x4C3824, 0x4C38AC), (0x293AE4, 0x293C14), (0x320DB0, 0x320E78), (0x5278B4, 0x527924))]

@@ -2,6 +2,7 @@
 "From a picked file"), against the original in Unicorn ('rtitle', tests/objects/startup_file_way.py), on the player's own layouts
 and messages. The keyboard and what writes a name on a file's button have no port: both sides are answered alike."""
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'objects'))   # the helpers' folder
@@ -46,6 +47,33 @@ def finger(op, after):
     return [op + ' 8 0', 'wcalc 2', op + ' 10 0', 'wcalc 1', op + ' 0 0', 'wcalc %x' % after]
 
 
+_STATE = re.compile(r'rtitle (?:wenter|wexec|wto|wstate) 0 ([0-9a-f]+)$')
+
+
+def state_of(ops):
+    """The lowest state of the list that a case enters, runs or puts it in (None: none)."""
+    states = [int(m.group(1), 16) for m in map(_STATE.match, ops) if m]
+    return min(states) if states else None
+
+
+def part_of(c, name, cases, functions, parts, part):
+    """A test's cases and watched functions cut into parts that each count by themselves. `cases`: (ops, stop) or (ops, stop,
+    tag). `parts`: {part: (states, own, also, covers)}. A case is of the part that owns its tag, else of the part with its
+    state (state_of). `also`: tags of cases that are another part's and run here too, for a way only they go. `covers`:
+    where the functions begin whose coverage this part's cases show. Gives (cases, functions) for startup_run.run; every case
+    and every function is some part's."""
+    owned = {tag for _, own, _, _ in parts.values() for tag in own}
+    tags = [case[2] if len(case) > 2 else None for case in cases]
+    owners = [[p for p, (states, own, _, _) in parts.items() if (tag in own if tag in owned else state_of(case[0]) in states)]
+              for case, tag in zip(cases, tags)]
+    c.check(all(len(o) == 1 for o in owners), '%s: each case is of one part: %s' % (name, [i for i, o in enumerate(owners) if len(o) != 1]))
+    watched = {a for _, _, _, covers in parts.values() for a in covers}
+    c.check(watched == {a for a, _ in functions}, '%s: each function watched is some part\'s' % name)
+    _, _, also, covers = parts[part]
+    return ([case[:2] for case, tag, o in zip(cases, tags, owners) if o == [part] or tag in also],
+            [(a, n) for a, n in functions if a in covers])
+
+
 @test('file_open_scene', sources=startup_run.SOURCES + ME)
 def file_open_scene(c):
     """The scene from a file picked, every calc compared: a played, a named and an empty file, with hard mode open and not, opened
@@ -82,11 +110,10 @@ def files_with(names):
     return files(0, [1 if names >> i & 1 else 0 for i in range(3)])
 
 
-@test('file_open_list', sources=startup_run.SOURCES + ME)
-def file_open_list(c):
+def _list_cases():
     """The states of an opened file with no scene behind the list: each kind of file opened, drawn as the frame draws it, started and
     left; every answer the keyboard can have given; every way from button to button; what each button leads to, a copy with no, one and
-    two empty files among them; the hard mode's mark waited for; and each thing they stop at."""
+    two empty files among them; the hard mode's mark waited for; and each thing they stop at. (ops, stop) or (ops, stop, tag)."""
     go = IN + SOUNDS[-5:]
     cases = []
     to = lambda f, state: ('wset 214 %x' % f, 'wto 0 %x' % state)
@@ -99,7 +126,7 @@ def file_open_list(c):
                     continue   # the kinds have been in each place by then
                 cases.append((go + files(0, kinds, hard) + T(*to(f, 2), 'wsteps 30',
                     'wdraw r', *(o for m in (DOWN, UP) for o in ('wpad %x' % m, 'wsteps 1', 'wpad 0', 'wsteps 6', 'wdraw r')),
-                    'wpad 2', 'wsteps 1', 'wpad 0', 'wsteps 40', 'wdraw r'), None))
+                    'wpad 2', 'wsteps 1', 'wpad 0', 'wsteps 40', 'wdraw r'), None, 'named' if (hard, kinds, f) == (0, (0, 1, 2), 1) else None))
     # opening: on only when the list's animation and the button's are both over
     cases.append((go + files(0, (2, 2, 2)) + T(*to(1, 2), 'wexec 0 2', 'fto 1 3', 'wexec 0 2', 'wset f8 0', 'wexec 0 2', 'wset 214 0', 'wstate 0 2', 'wexec 0 2'), None))
     # a new file: the name's button lit; without its first name, without any message; from each place of the buttons
@@ -143,7 +170,7 @@ def file_open_list(c):
         'wnode 3 %x %x' % a, 'wnode 4 %x %x' % b, 'wstate 0 4', 'wexec 0 4')], 'wset 234 1', 'wenter 0 7', 'wnode 3 0 0', 'wnode 4 0 0', 'wstate 0 4', 'wexec 0 4', 'wsteps 30'), None))
     # with a number past the third for the file, the first one's button is looked at
     cases.append((go + T(*stay(3, 4), 'wexec 0 4', *stay(3, 7), 'wset 234 1', 'wenter 0 7', 'wexec 0 7', 'fto 0 0', 'wset f8 0', 'wexec 0 7', *stay(3, 5), 'wtyped 0 ' + name('B'),
-                         'wset 218 1', 'wexec 0 5', *end(7), 'wexec 0 5'), None))
+                         'wset 218 1', 'wexec 0 5', *end(7), 'wexec 0 5'), None, 'past'))
     # what they stop at
     cases += [(go + T(*ops), at) for ops, at in (
         (('wset 214 3', 'wstate 0 6', *end(6), 'wexec 0 6'), None), (('put lose 1', *stay(0, 5), 'wset 224 1', 'wexec 0 5'), 'fault@458e54'),
@@ -157,7 +184,30 @@ def file_open_list(c):
         (('wunanswer 1', 'wenter 0 5'), 'notported@47fd30'), (('wunanswer 2', *stay(0, 5), *end(7), 'wexec 0 5'), 'notported@47fe10'),
         (('wunanswer 3', *stay(0, 5), 'put state 3 3 3', 'wexec 0 5'), 'notported@19ac24'),
         ((*stay(0, 6), 'wset 210 8', 'wset 224 1', 'wpad %x' % DOWN, 'wexec 0 6'), 'ours@458900'))]
-    run(c, 'file_open_list', cases, functions=OPEN, waive=OPEN_WAIVE)
+    return cases
+
+
+# file_open_list in parts (part_of): the list's states 2 (opening), 5 (a new file's name), 6 (start, back and the menu), and
+# 4, 7 and 8 (hard mode or not, back to the files, the end).
+LIST_PARTS = {
+    'opening': ((2,), (), (), (0x459AF0,)),
+    'name': ((5,), (), ('past',), (0x457080, 0x457738, 0x458E18, 0x45A264, 0x45A3F4)),
+    'buttons': ((6,), (), ('named',), (0x457080, 0x4576CC, 0x458694)),
+    'back': ((4, 7, 8), (), (), (0x45792C, 0x4596A0, 0x459BCC)),
+}
+
+
+def _register_list(part):
+    name = 'file_open_list_' + part
+
+    @test(name, sources=startup_run.SOURCES + ME)
+    def list_part(c):
+        cases, functions = part_of(c, name, _list_cases(), OPEN, LIST_PARTS, part)
+        run(c, name, cases, functions=functions, waive=OPEN_WAIVE)
+
+
+for _part in LIST_PARTS:
+    _register_list(_part)
 
 
 @test('file_open_parts', sources=startup_run.SOURCES + ME)

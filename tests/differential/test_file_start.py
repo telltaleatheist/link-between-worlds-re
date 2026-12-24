@@ -79,12 +79,12 @@ START_WAIVE = (
     + _w('the fader set makes its faders 0 and 5 of the classes asked about: the type check answers yes', (0x29CE84, 'held'), (0x29CE90, 'held'), (0x29CF10, 'held'), (0x29CF18, 'held')))
 
 
-@test('file_start_scene', sources=startup_run.SOURCES + ME)
-def file_start_scene(c):
+def _scene_cases():
     """The scene from a file opened to the main game asked for, every calc compared: a file never saved, one named before and never
     played, played ones of each kind of place the loading picture and the place's check tell apart, one with no name, hard mode
-    files, one made a hard mode one, with every other byte of the save a pattern."""
-    cases = []
+    files, one made a hard mode one, with every other byte of the save a pattern. {part: cases}."""
+    parts = {p: [] for p in ('files', 'places_first', 'places_rest', 'waits', 'faders')}
+    cases = parts['files']
     new = [file(0, EMPTY), file(1, PLAYED), file(2, NAMED)]
     cases.append((go(0, new, kind=0) + open_and_start(new=True) + TAKEN, None))
     cases.append((go(2, new, kind=0) + open_and_start() + TAKEN, None))   # named, never played: still a new game
@@ -99,9 +99,10 @@ def file_start_scene(c):
     # number 1 and kind 0 number 0 (played), and each sign of the third word
     places = ((0, 0, 0), (1, 1, -4), (8, 1, 0x7FFF), (0x12, 0, 0x8000), (0x16, 0, -1), (0xD, 0, 0x7FFFFFFF), (0x1A, 0, -0x80000000),
               (6, 0, 1), (0x1B, 0, 0), (0xFFFFFFFF, 0, 0), (2, 0x7FFF, 0))
-    for kind, number, m08 in places:
+    for n, (kind, number, m08) in enumerate(places):
         at = [put(SLOT[1], *word(kind), *word(number), *word(m08))]
-        cases.append((go(1, [file(1, PLAYED) + at]) + open_and_start() + TAKEN, None))
+        parts['places_first' if n < 6 else 'places_rest'].append((go(1, [file(1, PLAYED) + at]) + open_and_start() + TAKEN, None))
+    cases = parts['waits']   # what the way to the game waits for
     # no name: given one, by the game's own code
     cases.append((go(1, [file(1, PLAYED, named=False)], before=T('wrealname')) + open_and_start() + TAKEN, None))
     # the engine left with no scene of its own, then given it back; a next scene that pauses this one
@@ -111,6 +112,7 @@ def file_start_scene(c):
     # while the room behind is not at rest, and the world is busy, the game is not asked for
     cases.append((go(1, new) + T(*calcs(A, 0x40), 'wpad 1', 'wcalc 1', 'wpad 0', 'rto 1', 'wcalc 30', 'wstart', 'put busy 1', 'rto 1',
                                  'wcalc 4', 'wstart', 'put busy 0', 'wcalc 40', 'wstart'), None))
+    cases = parts['faders']
     # the black fader not to be had as the file is taken: a fade is running; it keeps the times it had
     cases.append((go(0, new, kind=0) + T(*calcs(A, 0x40), *finger('cin 6', 0)) + ['fsbusy 1 2'] + T('wcalc 40', 'wstart') + ['fsbusy 1 0']
                   + TAKEN, None))
@@ -124,7 +126,24 @@ def file_start_scene(c):
     # the holder of the screens destroyed, as the scene's heap going does
     cases.append((go(1, new) + T('wdrop'), None))
     cases.append((go(1, new) + T('wdrop 1'), None))
-    run(c, 'file_start_scene', cases, functions=START, waive=START_WAIVE)
+    return parts
+
+
+# file_start_scene in parts. Only the faders' cases, with two of the others run again, go every way of the functions watched.
+def _register_scene(part):
+    name = 'file_start_scene_' + part
+
+    @test(name, sources=startup_run.SOURCES + ME)
+    def scene_part(c):
+        parts = _scene_cases()
+        covering = part == 'faders'
+        # hard mode chosen by hand, and the first of the places: the ways no case of the faders goes
+        again = [parts['files'][3], parts['places_first'][0]] if covering else []
+        run(c, name, again + parts[part], functions=START if covering else [], waive=START_WAIVE if covering else ())
+
+
+for _part in ('files', 'places_first', 'places_rest', 'waits', 'faders'):
+    _register_scene(_part)
 
 
 def record(health=12, parts=(0, 0), modes=(1, 1), items=(0, 0), challenges=0, flag=0, kind=0, flags=0, bits=(0, 0), who='Ann',
