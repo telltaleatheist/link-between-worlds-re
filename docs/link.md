@@ -1424,12 +1424,12 @@ animations of his model and of the slit image, of which `link_body` has the mode
 
 | at | what |
 |---|---|
-| +0x10 | what the shapes he walks among tell when they touch him: a listener with a delegate, answered by `0x003427F8` (not ported) |
+| +0x10 | what the shapes he walks among tell when they touch him: a listener with a delegate, answered by `0x003427F8` ("What each thing he meets is to him") |
 | +0x28 | him as a painting (docs/link-models.md, "The painting") |
 | +0x2C | the picture of him that his model has (its +0x30). It is given half a turn (`0x80000000`) as this is made |
 | +0x34 to +0x60 | where things of his are: his buttons, model, place, last place, speed, way, wall and contacts |
 | +0x68, +0x90, +0x130 | **six places he can be put back at**: the last good one, four older ones, and one for when none of those will do (`0x003425C4`). Each has the place twice, and its room |
-| +0x184 to +0x1D3 | five questions put about each thing in his way: whether it counts. `0x003417D0` always says yes, `0x003418B8` to three kinds of thing (3 to 5), and `0x003427A0`, while +0x16D is set, only to one that faces the way at +0x1E8; the other two (`0x003417D8`, `0x00342764`) are not ported |
+| +0x184 to +0x1D3 | five questions put about each thing in his way: whether it counts. `0x003417D0` always says yes, `0x003418B8` to three kinds of thing (3 to 5), and `0x003427A0`, while +0x16D is set, only to one that faces the way at +0x1E8; the other two (`0x003417D8`, `0x00342764`) are under "What each thing he meets is to him" |
 | +0x1F4 | the actors he touched, by number, 64 at most |
 | +0x324, +0x300 | what he stands on, and what he stood on the step before: flags, the way up from it, the actor it is of, and its kind (9 with flag 2 is ice, 0xC with 0x80 deep water) |
 | +0x348, +0x400 | what he touches, and touched the step before: ten ways at most, a byte for each, and the numbers of ten actors |
@@ -1446,6 +1446,41 @@ The constructor leaves some of it as the heap had it: docs/fixes.md names each, 
 
 **Test**: `link_move` (`tests/differential/test_link_move.py`, `tests/objects/link_move_read.py`) makes it with the flat Link from the player's files and compares both by every byte; then the three on drawn numbers in every
 field, flat and not; then other files, no room, and what is not there. `link_made` has it as part of him.
+
+### What each thing he meets is to him
+
+`src/game/player/link_touch.cpp`. A contact says what was met: a way out of it (+0x04), a place (+0x10), a number (+0x1C), a halfword (+0x20: the kind of thing in its low five bits, the kind of its surface
+in the six above), flags (+0x24) and the number of its actor (+0x28). Who makes one (`0x00341D28` and the collision) is not ported.
+
+**`0x003427F8`, told of each** (`0x003427F0` for the shapes' delegate). Its actor's number is noted once, 64 at most. Then the first that fits:
+
+| the contact | what happens | counts |
+|---|---|---|
+| kind 10, or surface 0x10 | he falls (+0x4B8) | no |
+| +0x164 set, and flags bit 1, surface 0x11 or the actor at +0x538 | nothing | no |
+| kind 7 (water) of another surface than 6, 0xB or 0xC; kind 6 of another than 0x18 | nothing | no |
+| kind 7, up less than 0.95 | with his wall part's +0x04 exactly 1.0, the surface noted at +0x534 | no |
+| up more than 0.001, +0x164 clear, and not of kind 3 to 5 with up 0.95 or less | **he stands on it** (`0x0038ADC0`); his speed down is dropped unless +0x324 has bit 2 without bit 4 | yes, but water of surface 6 |
+| surface 0x13, kind not 2 | the way kept at +0x4C0, the one most against his speed, and +0x4CC 1.0. Not while he is in the state Jump or HookShotHooked, nor with the Sand Rod's sand near (`0x0052EA80`), nor in DamageBoyoyon while an actor of the kind 0x11 is there | yes |
+| anything else | a wall (`0x00340470`) | yes |
+
+"Up" is the way's y. The compares against 0.95, 0.001 and -0.95 are of the float's bits, so no number counts as above all of them (the 3DS's has no sign).
+
+A floor whose way's x and z are within 0.001 of 0 sets +0x324's bits 4 and 8 and keeps no way; any other sets bit 1 and bit 2 (kinds 3 to 6) or 4, and keeps the way. Of two floors in a step the one
+with the greater +0x1C stays. Of kind 4, surface 0xB sets +0x16B and keeps the way at +0x170; one facing down more than 0.95 sets +0x165, and while +0x164 is set and nothing is under him it is
+noted as above him (bits 1 and 8 of +0x324 clear and +0x168 zero).
+
+**`0x00340470`, a wall.** A way whose dot with one already kept is above 0.95 (by its bits), or is no number, adds nothing, its actor neither. Else the way is kept (ten at most) with a byte that is 1 for
+the kinds 3 to 5 unless the flags have 0x02000000, then the actor's number once (ten at most). +0xB4 is set by the flags' 0x4000 or the kind 5.
+
+**The floor's height ahead** (`0x003417D8`): every floor counts but water (only surface 0xC, and only with the flippers), kind 1 of surface 0x16, kinds 3, 4 and 6, and an actor of the kind 0x19; the
+highest place is kept at +0x1D4. `0x00342764` takes the place of water of surface 0xC and nothing else.
+
+**The Sand Rod's sand** (`0x0052EA80`): the points a step before him and behind him, 1.5 down, each asked of the sand whose number is at the Player's +0x624 (`0x00145B68`): a patch (an actor of the type at
+`0x00725B28`: a count at +0x49C, up to 16 numbers at +0x4AC) of pieces (of the type at `0x00726388`), each with a box (`0x005373A0`: +0x48E set, the box at +0x460, or +0x464 with +0x492 set). Neither
+actor is ported: our code stops at the type's address if there ever is one to ask.
+
+**Tests**: `link_touch`, `link_touch_kept` and `link_touch_sand` (`tests/differential/test_link_touch.py`, `tests/objects/link_touch_read.py`), on a Link made whole.
 
 ### Put at his door
 
@@ -2101,21 +2136,21 @@ So the listeners, and all that a face leads to, were read only.
 | L2 | 0053F72C | 44 | SWF | `0x00342C24` |
 | L2 | 0053FB04 | 32 | SWF | `0x00342C24` |
 | L2 | 00540084 | 64 | - | `0x00342C24` |
-| L3 + | 00145B68 | 384 | - | `0x0052EA80` |
-| L3 + | 00340470 | 360 | - | `0x003427F8` |
+| L3, ported | 00145B68 | 384 | - | `0x0052EA80` |
+| L3, ported | 00340470 | 360 | - | `0x003427F8` |
 | L3 + | 003417D0 | 8 | - | table `0x006A3208` |
-| L3 + | 003417D8 | 224 | - | table `0x006E2FFC` |
+| L3, ported | 003417D8 | 224 | - | table `0x006E2FFC` |
 | L3 | 00341D28 | 2204 | SWF | `0x0034097C` |
-| L3 + | 00342764 | 60 | - | table `0x006E2FFC` |
-| L3 + | 003427F0 | 8 | - | table `0x006E3018` |
-| L3 + | 003427F8 | 1068 | - | table `0x006E2FFC` |
-| L3 + | 0052EA80 | 192 | - | `0x003427F8` |
+| L3, ported | 00342764 | 60 | - | table `0x006E2FFC` |
+| L3, ported | 003427F0 | 8 | - | table `0x006E3018` |
+| L3, ported | 003427F8 | 1068 | - | table `0x006E2FFC` |
+| L3, ported | 0052EA80 | 192 | - | `0x003427F8` |
 | L3 | 0052EB7C | 28 | - | `0x00341D28` |
 | L3 | 0053F6D8 | 84 | - | `0x00341D28` |
 | L3 | 0053FD00 | 36 | SWF | `0x00341D28` |
 | L4 | 0034097C | 2180 | SWF | `0x00342C24` |
 | L4 | 00341A34 | 508 | - | `0x0034097C` |
-| L4 | 0038ADC0 | 340 | - | `0x003427F8` |
+| L4, ported | 0038ADC0 | 340 | - | `0x003427F8` |
 | L4 | 0053FC7C | 132 | W | `0x0034097C` |
 | L4 | 0053FF58 | 180 | SW | `0x0034097C` |
 | L4 | 00556F8C | 24 | - | `0x0053FF58` |

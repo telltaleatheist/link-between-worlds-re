@@ -954,9 +954,12 @@ address	upstream_source	left_out	ours	story
 00330390	src/work7/ds4/f_330390.cpp	yes	src/game/input/pause_menu.cpp	ALBW-367
 00330D80	src/work7/gpt18/func_00330D80.cpp	yes	src/game/graphics/model_cull.cpp	ALBW-333
 003417D0	src/work4/agent2/b5/func_001E536C.cpp	no	src/game/player/player_move.cpp	ALBW-426
+003417D8	src/work8/lead/matched_1020/003417D8_replace_pragma1126.c	yes	src/game/player/link_touch.cpp	ALBW-476
 003418B8	src/work7/gpt18/func_003418B8.cpp	yes	src/game/player/player_move.cpp	ALBW-426
 003426E4	src/work8/lead/matched_1020/003426E4_replace_pragma1126.c	yes	src/game/player/player_frame.cpp	ALBW-461
+00342764	src/work8/lead/matched_1020/00342764_replace_pragma1126.c	yes	src/game/player/link_touch.cpp	ALBW-476
 003427A0	src/work8/sol1/003427A0.cpp	yes	src/game/player/player_move.cpp	ALBW-426
+003427F0	src/work8/lead/matched_1020/003427F0.cpp	yes	src/game/player/link_touch.cpp	ALBW-476
 003441D8	src/work8/opus_tiny/f3441D8.cpp	yes	src/game/player/player.h	ALBW-426
 003446B0	src/work8/audit_reloc/fix/src/003446B0.cpp	yes	src/game/player/player.h	ALBW-426
 00346B20	src/work8/audit_reloc/fix/src/00346B20.cpp	yes	src/game/player/link_models.h	ALBW-410

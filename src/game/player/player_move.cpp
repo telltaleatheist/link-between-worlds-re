@@ -152,9 +152,6 @@ void PlayerPart604::enter() {
     vec3_add(m504, player->m3D0, up);   // 0x00115C54
 }
 
-int32_t PlayerPart604::touched(const TouchContact*) { notPorted(0x003427F8); }
-int32_t PlayerPart604::asked3417D8(const TouchContact*) { notPorted(0x003417D8); }
-int32_t PlayerPart604::asked342764(const TouchContact*) { notPorted(0x00342764); }
 int32_t PlayerPart604::asked3417D0(const TouchContact*) { return 1; }   // 0x003417D0
 
 // 0x003418B8

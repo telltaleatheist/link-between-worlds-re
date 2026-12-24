@@ -2500,7 +2500,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00145A30	164	honest	src/work8/lead/matched_1020/00145A30_replace_hsweep1_1127.cpp	unknown	no evidence				layout		
 00145AD4	144	unmatched		unknown	no evidence						
 00145B64	4	honest	src/work7/ds7/hid_empty.cpp	unknown	no evidence	src/work7/ds7/hid_empty.cpp (upstream source, built natively)	upstream_unknown_2		free		
-00145B68	384	unmatched		unknown	no evidence						
+00145B68	384	unmatched		unknown	no evidence	src/game/player/link_touch.cpp albw::player::sandUnder	link_touch_sand,link_touch				
 00145CE8	4	honest	src/work8/lead/matched_1020/00145CE8.cpp	unknown	no evidence				free		00145CEC
 00145CEC	7864	unmatched		unknown	no evidence						
 00147BA4	36	honest	src/work7/gpt15/variants/00147BA4/v0.cpp	unknown	no evidence	src/work7/gpt15/variants/00147BA4/v0.cpp (upstream source, built natively)	upstream_unknown_2		free		
@@ -10294,7 +10294,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0033FA2C	2168	unmatched		unknown	no evidence						
 003402A4	4	honest	src/work4/agent1/func_001E2800.cpp	unknown	no evidence				free		
 003402A8	456	unmatched		unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::forget	link_move,link_made				
-00340470	360	unmatched		unknown	no evidence						
+00340470	360	unmatched		unknown	no evidence	src/game/player/link_touch.cpp albw::player::PlayerPart604::Touches::add	link_touch_kept,link_touch				
 003405D8	224	unmatched		unknown	no evidence						
 003406B8	76	honest	src/work8/lead/matched_1020/003406B8.cpp	unknown	no evidence	src/work8/lead/matched_1020/003406B8.cpp (upstream source, built natively)	upstream_unknown_9		free		
 00340704	416	unmatched		unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::enter	link_move				
@@ -10311,7 +10311,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 003413E4	116	unmatched		unknown	no evidence						
 00341458	888	unmatched		unknown	no evidence						
 003417D0	8	honest	src/work4/agent2/b5/func_001E536C.cpp	unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::asked3417D0	link_move		free		
-003417D8	224	honest	src/work8/lead/matched_1020/003417D8_replace_pragma1126.c	unknown	no evidence				casts		
+003417D8	224	honest	src/work8/lead/matched_1020/003417D8_replace_pragma1126.c	unknown	no evidence	src/game/player/link_touch.cpp albw::player::PlayerPart604::asked3417D8	link_touch_kept		casts		
 003418B8	40	honest	src/work7/gpt18/func_003418B8.cpp	unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::asked3418B8	link_move		free		
 003418E0	340	unmatched		unknown	no evidence						
 00341A34	508	unmatched		unknown	no evidence						
@@ -10319,10 +10319,10 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 00341D28	2204	unmatched		unknown	no evidence						
 003425C4	288	unmatched		unknown	no evidence						
 003426E4	128	honest	src/work8/lead/matched_1020/003426E4_replace_pragma1126.c	unknown	no evidence	src/game/player/player_frame.cpp albw::player::PlayerPart604::fall	link_frame_stick,link_frame		casts		
-00342764	60	honest	src/work8/lead/matched_1020/00342764_replace_pragma1126.c	unknown	no evidence				casts		
+00342764	60	honest	src/work8/lead/matched_1020/00342764_replace_pragma1126.c	unknown	no evidence	src/game/player/link_touch.cpp albw::player::PlayerPart604::asked342764	link_touch_kept		casts		
 003427A0	80	honest	src/work8/sol1/003427A0.cpp	unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::asked3427A0	link_move		free		
-003427F0	8	honest	src/work8/lead/matched_1020/003427F0.cpp	unknown	no evidence				layout		003427F8
-003427F8	1068	unmatched		unknown	no evidence						
+003427F0	8	honest	src/work8/lead/matched_1020/003427F0.cpp	unknown	no evidence	src/game/player/link_touch.cpp albw::player::PlayerPart604::touched (its delegate's way in)	link_touch		layout		003427F8
+003427F8	1068	unmatched		unknown	no evidence	src/game/player/link_touch.cpp albw::player::PlayerPart604::touched	link_touch				
 00342C24	5556	unmatched		unknown	no evidence						
 003441D8	24	honest	src/work8/opus_tiny/f3441D8.cpp	unknown	no evidence	src/game/player/player.h albw::player::PlayerPart604::Place	link_move,link_made		free		
 003441F0	1216	unmatched		unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::PlayerPart604	link_move,link_made,title_stops				
@@ -11356,7 +11356,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0038A948	288	honest	src/work8/lead/matched_1020/0038A948.c	game-ui	vtable: 20 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::HeartRow::step	play_screen_row		layout		
 0038AA68	140	unmatched		game-ui	vtable: 22 labelled in its table(s) agree	src/game/common/heart_row.cpp albw::HeartRow::hide	play_screen_row				
 0038AAF4	716	unmatched		game-ui	callers: all 2 callers are game-ui	src/game/common/heart_row.cpp albw::HeartRow::HeartRow	play_screen_make				
-0038ADC0	340	unmatched		unknown	no evidence						
+0038ADC0	340	unmatched		unknown	no evidence	src/game/player/link_touch.cpp albw::player::PlayerPart604::Ground::take	link_touch_kept,link_touch				
 0038AF14	72	honest	src/work8/game_re2/float/barrier/pass/dehacked/0038AF14.cpp	unknown	no evidence	src/game/player/player_move.cpp albw::player::PlayerPart604::Ground::clear	link_move,link_made		layout		
 0038AF5C	36	honest	src/work7/gpt26/func_0038AF5C.cpp	unknown	no evidence	src/work7/gpt26/func_0038AF5C.cpp (upstream source, built natively)	upstream_unknown_10		free		
 0038AF80	108	honest	src/work8/lead/matched_1020/0038AF80_replace_pragma1126.c	unknown	no evidence	src/game/player/effect_slots.cpp albw::player::EffectSlotFade::create	link_slots_fade		casts		
@@ -19057,7 +19057,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0052E920	44	honest	src/work7/gpt20/func_0052E920.cpp	unknown	no evidence	src/game/player/link_motion.cpp StateMachine::carries	link_motion_choice		layout		
 0052E94C	8	honest	src/work8/lead/matched_1020/0052E94C_replace_prov1.cpp	unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::tellCamera	play_camera		layout		0052E954
 0052E954	300	unmatched		unknown	no evidence	src/game/common/world_objects.cpp albw::Object0070FB60::tellCamera	play_camera				
-0052EA80	192	unmatched		unknown	no evidence						
+0052EA80	192	unmatched		unknown	no evidence	src/game/player/link_touch.cpp albw::player::Player::sandNear	link_touch_sand,link_touch				
 0052EB40	60	honest	src/work8/opus_tp2/func_0052EB40.cpp	unknown	no evidence	src/game/player/link_models.cpp albw::player::Player::slotWith	link_kind		layout		
 0052EB7C	28	honest	src/work7/gpt28/func_0052EB7C.cpp	unknown	no evidence				layout		
 0052EB98	8	honest	src/work8/lead/matched_1020/0052EB98_replace_prov1.cpp	unknown	no evidence				layout		0052EBA0
@@ -19232,7 +19232,7 @@ address	size	upstream_status	upstream_source	subsystem	evidence	ported_where	rea
 0053716C	260	honest	src/work7/ds7/chain3base.cpp	enemies	sandwich: 12 unlabelled between 00536938 and 00537568				layout		
 00537270	44	honest	src/work7/gpt20/func_00537270.cpp	enemies	sandwich: 12 unlabelled between 00536938 and 00537568	src/work7/gpt20/func_00537270.cpp (upstream source, built natively)	upstream_enemies_7		free		
 0053729C	260	honest	src/work7/ds7/chain3base.cpp	enemies	sandwich: 12 unlabelled between 00536938 and 00537568				layout		
-005373A0	196	unmatched		enemies	sandwich: 12 unlabelled between 00536938 and 00537568						
+005373A0	196	unmatched		enemies	sandwich: 12 unlabelled between 00536938 and 00537568	src/game/player/link_touch.cpp albw::player::sandTileHas	link_touch_sand				
 00537464	260	honest	src/work7/ds7/chain3base.cpp	enemies	sandwich: 12 unlabelled between 00536938 and 00537568				layout		
 00537568	28	honest	src/work7/gpt20/func_00537568.cpp	enemies	vtable: 7 labelled in its table(s) agree	src/work7/gpt20/func_00537568.cpp (upstream source, built natively)	upstream_enemies_7		free		
 00537584	420	honest	src/work7/ds7/chain5base.cpp	unknown	no evidence				layout		
