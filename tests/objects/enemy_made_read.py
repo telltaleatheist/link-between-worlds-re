@@ -43,6 +43,7 @@ after its 'lvnew', with nothing of a kind's own: what a kind gives the construct
   other            its target put in a second list, then 0x004A9120
   there r          it in the actors' table ('lvtable'), in the room r
   blast s w        a blast so strong (0x004CD1D8): of nobody (n), its own (m) or another's (o)
+  x v ...    what the reactions share, with fakes for what it asks of others (reaction_read.py)
 
 But for those that only set something, each compares: its answer; what was called; its model's flags, whether it is shown, its lean, colors and its materials' flags; and
 every byte of it and of its parts, with the heap."""
@@ -50,6 +51,7 @@ import struct
 
 import arm_original
 import life_run
+import reaction_read
 import stage_read
 
 OPS = ('en',)
@@ -60,8 +62,8 @@ VTABLE, SIZE = 0x006EDB00, 0x8BC
 MAKE, SHOW, SCALE_ATTACK, HIT_AS, CHANGE, START, ADD, OUT_OF, ADD_MODEL, ADD_SHADOW, GROUND, SPHERE, COLOR = (
     0x004FD464, 0x004F5174, 0x0058A6B0, 0x004F88A0, 0x0014EE44, 0x0014EB8C, 0x004A8BFC, 0x004A9120, 0x004FC798, 0x004FC8D8, 0x001501C8,
     0x004CFF28, 0x004FA000)
-# What the class calls that is not ported: what the reactions' None does each frame, its targets that hurt no one, and what it does as it is told of a blast
-NOT_PORTED = (0x002AB3E0, 0x004FAD90, 0x004FAF00)
+# What the class calls that is not ported: a state's start, its targets that hurt no one, and what it does as it is told of a blast
+NOT_PORTED = (0x002ACF44, 0x004FAD90, 0x004FAF00)
 SHAPES, SHADOW_ROW, HAS_SHADOW, MODEL_NUMBER, MAKE_MODEL, INSERT = 0x004F9A2C, 0x0054DD3C, 0x0054DD54, 0x005330BC, 0x0014E428, 0x0010F1DC
 SHOW_PARTS = 0x004FCD5C, 0x004FCDF4, 0x004FD038, 0x004FD238
 # What only sets its fields, and how many of what each is given are floats
@@ -92,6 +94,8 @@ class EnemyMadeOps:
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._answer, None, at, at))
         for at in NOT_PORTED:
             orig.hooks.append(orig.uc.hook_add(UC_HOOK_CODE, self._stop, None, at, at))
+        orig.life.more.append(self._pieces)
+        self.reactions = reaction_read.ReactionOps(self)
 
     def _stop(self, uc, pc, size, user):
         if self.on:
@@ -105,7 +109,8 @@ class EnemyMadeOps:
             self.log.append('s%x' % o.reg(1))
             uc.reg_write(o.A.UC_ARM_REG_S0, self.times)
         elif pc in (STARTS, ENDS):
-            self.log.append('%s%x,%x' % ('b' if pc == STARTS else 'f', o.reg(1), o.reg(2) == o.u32(self.enemy + 0x510) + 0xEC))
+            told = self.reactions._blow_text(o.reg(2)) if self.reactions.on else ''
+            self.log.append('%s%x,%x%s' % ('b' if pc == STARTS else 'f', o.reg(1), o.reg(2) == o.u32(self.enemy + 0x510) + 0xEC, told))
         elif pc == POSED:
             self.log.append('p')
         elif pc == TOLD:
@@ -141,7 +146,11 @@ class EnemyMadeOps:
                 pieces.append((u(at + off), bytes(read(u(at + off), size))))
         if u(at + 0x510):   # its reactions, with the states' functions and names
             r = u(at + 0x510)
-            pieces += [(p, bytes(read(p, size))) for p, size in ((r, 0x2C4), (u(r + 0x18), 0x10 * STATES), (u(r + 0x20), 8 * STATES), (u(r + 0xC) - 8, 8 + 0x24 * STATES))]
+            own = bytearray(read(r, 0x2C4))
+            for i in range(3):   # its effects: whether there is one
+                struct.pack_into('<I', own, 0x2A8 + 8 * i, u(r + 0x2A8 + 8 * i) != 0)
+            pieces.append((r, bytes(own)))
+            pieces += [(p, bytes(read(p, size))) for p, size in ((u(r + 0x18), 0x10 * STATES), (u(r + 0x20), 8 * STATES), (u(r + 0xC) - 8, 8 + 0x24 * STATES))]
         if u(at + 0x41C):
             o.link_made._shadow(u(at + 0x41C), pieces)
 
@@ -211,6 +220,7 @@ class EnemyMadeOps:
         reaction = lambda i: u(me + 0x2D0) + 0xE8 + 0x38 * i if i < 4 else 0
         if verb == 'on':
             self.on, self.enemy, self.left, self.log = True, 0, [], []
+            self.reactions.on = False
             for at in STATICS:
                 o.call(at, [], budget=BUDGET)
             write(CODE, struct.pack('<5I', *[BX_LR] * 5))
@@ -311,7 +321,9 @@ class EnemyMadeOps:
             write(me + 0x5A8 + 0xA8 + {'m': 0, 's': 1, 't': 2, 'b': 2, 'u': 3}[w[0]], bytes([x(1)]))
             return nothing
 
-        if verb == 'make':
+        if verb == 'x':
+            answer = self.reactions.op(w)
+        elif verb == 'make':
             self.enemy = me = self._make()
             if me:
                 o.life.made.append(me)

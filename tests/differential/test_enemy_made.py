@@ -168,7 +168,7 @@ def way_cases():
          ['en reacts 2a4 %x %x' % (v, w) for v in signs for w in signs] + ['en reacts 1f4 %x %x %x' % (v, 1 << i, i) for i, v in enumerate(signs)] +
          ['en reacts 158 %x %x' % (v, 1 << i) for i, v in enumerate(signs)] + ['en reacts 159 %x' % v for v in signs] + ['en reacts share', 'en reacts two'])
     case(quiet + ['en none %s %x' % (w, v) for v in (0, 0x80, 0x3001, 0xFFFFFFFF) for w in 'se'] + ['en blow'])
-    case(quiet + ['en none r 0'], 'notported@2ab3e0')
+    case(quiet + ['en none r 0'])
     # The ground under it
     looks = [(bits, water, lava, how) for bits in (0, 0x80, 0xFFFFFF7F) for water, lava in ((0, 0), (0, 1), (1, 1)) for how in range(8)]
     for met in (False, True):

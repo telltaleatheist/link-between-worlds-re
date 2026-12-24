@@ -12,7 +12,7 @@ others, so once the base is there many can be ported at once.
 <!-- actor_map: enemies -->
 | Of the enemies | Functions | Bytes | Matched upstream | Ported | Left | Labeled unknown |
 |---|---:|---:|---:|---:|---:|---:|
-| The base (stories B1 to B16) | 311 | 74,360 | 14,792 | 28,548 | 45,812 | 49,700 |
+| The base (stories B1 to B16) | 308 | 74,176 | 14,608 | 34,276 | 39,900 | 49,516 |
 | Shared by some enemies only | 484 | 109,888 | 34,656 | 1,312 | 108,576 | 20,368 |
 | One enemy maker's own | 3,765 | 923,488 | 272,520 | 8,152 | 915,336 | 279,816 |
 <!-- end -->
@@ -40,16 +40,16 @@ blasts enemies fire (part 4).
 | Whose | Functions | Bytes | Matched upstream | Ported | Of it labeled enemies | Labeled unknown |
 |---|---:|---:|---:|---:|---:|---:|
 | The enemies' base class | 145 | 34,512 | 6,400 | 21,980 | 14,236 | 20,276 |
-| The enemies' reactions to being hit | 134 | 34,300 | 4,840 | 4,796 | 9,664 | 24,636 |
+| The enemies' reactions to being hit | 134 | 34,300 | 4,840 | 10,524 | 9,664 | 24,636 |
 | The class of every actor | 13 | 1,100 | 564 | 740 | 164 | 936 |
-| The class of everything placed in a room | 79 | 14,400 | 7,656 | 10,444 | 1,324 | 12,668 |
+| The class of everything placed in a room | 79 | 14,400 | 7,656 | 10,540 | 1,324 | 12,668 |
 | One maker's own | 9,933 | 2,321,384 | 833,744 | 77,348 | 872,308 | 1,015,192 |
 | Shared by two makers or more | 2,602 | 552,476 | 217,464 | 30,960 | 183,036 | 245,580 |
-| The game's: used without any actor too | 10,432 | 2,373,314 | 597,164 | 1,173,258 | 45,892 | 1,352,818 |
+| The game's: used without any actor too | 10,432 | 2,373,314 | 597,164 | 1,185,842 | 45,892 | 1,352,818 |
 | Static initializers of the kinds' files | 388 | 228,376 | 133,232 | 0 | 15,128 | 175,000 |
 | The other static initializers | 842 | 213,384 | 107,896 | 57,976 | 0 | 163,688 |
 | Reached by nothing found: unknown | 1,509 | 67,926 | 44,916 | 17,248 | 3,636 | 54,804 |
-| **All** | 26,077 | 5,841,172 | 1,953,876 | 1,394,750 | 1,145,388 | 3,065,598 |
+| **All** | 26,077 | 5,841,172 | 1,953,876 | 1,413,158 | 1,145,388 | 3,065,598 |
 <!-- end -->
 
 The label "enemies" of docs/inventory.md is not the same set: part of it belongs to other actors, and much of the enemies'
@@ -377,8 +377,8 @@ handed to the reactions (`0x002AFA70`) with the sound of being hurt, SE_EN_DAMAG
 | B13 | Falling and sinking | 7 | 4,128 | 112 | 0 | 0 |
 | B14 | Thrown up and coming back | 11 | 7,328 | 180 | 0 | 0 |
 | B15 | What the kinds ask of the base | 102 | 8,036 | 5,076 | 984 | 97 |
-| B16 | What the reactions share | 58 | 6,384 | 1,984 | 472 | 78 |
-|  | **Together** | 311 | 74,360 | 14,792 | 28,548 | 97 |
+| B16 | What the reactions share | 55 | 6,200 | 1,800 | 6,200 | 78 |
+|  | **Together** | 308 | 74,176 | 14,608 | 34,276 | 97 |
 <!-- end -->
 
 The bytes hold what each part needs from outside the class and isn't ported; a function is counted in the first story that
@@ -433,6 +433,27 @@ other settings.
 | IceBreak | 232 | `004FB274`, `002AB948`, `002ACEE4` |
 | HammerBreak | 1,016 | `002AE274`, `002ACA04`, `002AE0E8` |
 <!-- end -->
+
+### What the states share
+
+`src/game/enemies/reactions_shared.cpp`.
+
+- **A start** (`0x002ABDE8`). None ends what runs. A state from the falls on takes no
+  other, and AttackBack is not taken over a state past it, unless the call asks for it now (its last argument). The hit is then made into the blow
+  (`0x004F5390`), at Link's height for seven of the weapons (5, 8, 9, 12, 13, 14 and 31) and the enemy's own for the rest
+  (`0x0058A77C`).
+- **What the states' starts share** (`0x002AE780`): the blow taken over, the counters and the bits of the last state
+  cleared, the life and Link's place noted.
+- **A frame with no state** is the stun's (`0x002AB3E0`): while it lasts, the enemy turns once a second and leans, rising
+  over the first 15% and dying away over the last 30%; a flag makes it fall meanwhile. When it is over it ends, and
+  until then `SE_EN_FAINT` is asked for.
+- **A fall** is looked for (`0x002B1470`) every fourth frame, and at once while frozen, by three of the enemy's bytes, a
+  flag, or in its mode 5; never with another flag.
+- **A blow that shows** flashes a light where it met (`0x002ACC88`), by its weapon; a sword that did not cut flashes
+  otherwise (`0x0014FF58`).
+
+What they ask of the other states' code and of the kinds goes through `gReactionParts` (`reactions.h`), which stops at
+what is not ported.
 
 Beyond the base, some makers share a second layer (makers are joined when five or fewer share 2,000 bytes or more):
 
@@ -566,8 +587,8 @@ another actor or an event makes it. A kind on the base that isn't called Enemy h
 | LightGhini | `006068F0` | 0x9C4 | 13 | 3 | 180 | 180 | 0 | 11,584 | 504 | 4 | K3 |
 | LikeLike | `006049E0` | 0x918 | 12 | 42 | 7,428 | 4,892 | 108 | 2,192 | 464 | 2 |  |
 | Lynel | `00602938` | 0x980 | 8 | 32 | 9,284 | 1,708 | 16 |  | 764 | 4 |  |
-| Medium | `00603128` | 0xFC8 |  | 145 | 39,252 | 7,504 | 340 |  | 86,696 | 2 | K15 |
-| MediumGanon | `00607568` | 0x1270 | 35 | 200 | 79,280 | 12,008 | 436 | 8,800 | 87,960 | 1 |  |
+| Medium | `00603128` | 0xFC8 |  | 145 | 39,252 | 7,504 | 340 |  | 86,564 | 2 | K15 |
+| MediumGanon | `00607568` | 0x1270 | 35 | 200 | 79,280 | 12,008 | 436 | 8,800 | 87,828 | 1 |  |
 | Moldworm, FireMoldworm | `00604A0C` | 0x1380 | 6 | 31 | 11,284 | 3,804 | 32 |  | 284 | 2 |  |
 | Nuranuru | `00604A34` | 0x930 | 5 | 21 | 4,296 | 1,388 | 44 |  | 152 | 2 |  |
 | Octorok, Slarok | `006039EC` | 0x968 | 10 | 34 | 6,532 | 2,724 | 48 |  | 660 | 11 | K8 |
@@ -697,7 +718,7 @@ begin with actor/ in `src/game/`.
 | B13 | Falling and sinking | 4,128 | 7 | 112 | reactions_fall.cpp | holes, water, lava and sand from real rooms | B10 | Opus |
 | B14 | Thrown up and coming back | 7,328 | 11 | 180 | reactions_thrown.cpp | each function against the original's on made-up enemies | B10 | Opus |
 | B15 | What the kinds ask of the base | 7,052 | 70 | 4,268 | enemy_ask.cpp | each function against the original's on made-up enemies | B1 | Sonnet |
-| B16 | What the reactions share | 5,912 | 42 | 1,620 | reactions_shared.cpp | each function against the original's on made-up enemies | B10 | Sonnet |
+| B16 | What the reactions share | 0 | 0 | 0 | reactions_shared.cpp | each function against the original's on made-up enemies | B10 | Sonnet |
 | K1 | The snakes under the Sanctuary | 5,836 | 27 | 1,860 | rope | its states one by one, then a whole life in a room | B1, B3, B4, B7 | Opus |
 | K2 | The slimes under the Sanctuary | 4,856 | 20 | 1,972 | gooze | its states one by one, then a whole life in a room | as K1 | Opus |
 | K3 | The ghosts under the Sanctuary, with the other four (two stories) | 12,460 | 50 | 2,820 | poe | its states one by one, then a whole life in a room | as K1 | Opus |

@@ -27,6 +27,7 @@
 #include "link_made_ops.h"
 #include "made_player.h"
 #include "quiet_actor.h"
+#include "reaction_ops.h"
 #include "sound_image.h"
 
 namespace objtest {
@@ -76,7 +77,7 @@ struct Kind final : Enemy {   // it hurts `gTimes` times as much
     void slot60(uint32_t reaction, const Blow& blow) override { logBlow("b", reaction, blow); }
     void slot64(uint32_t reaction, const Blow& blow) override { logBlow("f", reaction, blow); }
     void logBlow(const char* which, uint32_t reaction, const Blow& blow) const {
-        log(which + hex(reaction) + (&blow == &reactions->blow ? ",1" : ",0"));
+        log(which + hex(reaction) + (&blow == &reactions->blow ? ",1" : ",0") + reactionToldBlow(blow));
     }
 };
 
@@ -284,15 +285,15 @@ void reactionsImage(BlockImage& img, const Reactions& r) {
     counter(w, 0x268, r.m268);
     w.f32(0x274, r.m274);
     w.u32(0x278, uint32_t(r.m278));
-    w.f32(0x27C, r.m27C);
+    w.u32(0x27C, uint32_t(r.m27C));
     counter(w, 0x280, r.m280);
     counter(w, 0x28C, r.m28C);
     counter(w, 0x298, r.m298);
     w.u16(0x2A4, r.m2A4);
     w.u16(0x2A6, r.m2A6);
     for (uint32_t i = 0; i < 3; ++i) {
-        w.u32(0x2A8 + 8 * i, r.effects[i].effect ? 1 : 0);   // null: none is started here
-        w.u32(0x2AC + 8 * i, r.effects[i].number);
+        w.u32(0x2A8 + 8 * i, r.effects[i].entry ? 1 : 0);   // null: none is started here
+        w.u32(0x2AC + 8 * i, r.effects[i].id);
     }
     w.u16(0x2C0, r.m2C0);
 }
@@ -518,6 +519,7 @@ bool enemyMadeOp(const std::string& text, std::string& answer, std::string& bloc
     const auto targetOf = [&](uint32_t i) { return i == 0 ? e->body : i == 1 ? e->body2 : nullptr; };
     const auto reaction = [&](uint32_t i) { return i < 4 ? &e->profile->reactions[i] : nullptr; };
     if (verb == "on") {
+        reactionPartsBack();
         gEnemy = nullptr;
         gGone.clear();
         gLog.clear();
@@ -858,6 +860,8 @@ bool enemyMadeOp(const std::string& text, std::string& answer, std::string& bloc
         case 0x74: e->slot74(); break;
         default: std::abort();
         }
+    } else if (verb == "x") {
+        answer = reactionVerb(e, w, [](const std::string& said) { log(said); });
     } else if (verb == "drop" && !e) {   // no room for it
     } else if (verb == "drop") {
         for (const auto& [t, s] : {std::pair<const CollisionTarget*, const Shape*>{e->body, e->bodyShape}, {e->body2, e->bodyShape2}})

@@ -156,7 +156,7 @@ void placeModel(Enemy& enemy, float size, float up, uint32_t& turn) {
         setMatrix(*enemy.model, stands);
         if (reactions.m268.now < reactions.m268.limit) {   // 0x00542AB4: it shakes
             const uint32_t yaw = uint32_t(reactions.m278);
-            const uint32_t angles[3] = {albw_f32_bits(reactions.m27C), yaw, 0};
+            const uint32_t angles[3] = {uint32_t(reactions.m27C), yaw, 0};
             float back[12], shaken[12];
             mtx34_from_euler_pitch_y(table, back, 0, 0u - yaw, 0);
             mtx34_from_euler_pitch_x_translation(table, shaken, angles, kZero);

@@ -319,6 +319,8 @@ public:
     void setMaterialSpeed(float speed);                  // 0x004FB070
     void setMotionSpeed(float speed);                    // 0x004FB0A4
     uint32_t call4FB0D8(float* out);                     // 0x004FB0D8
+    // 0x0058A77C, in reactions_shared.cpp: where the weapon `weapon` meets it: `m798` above it, or above Link for seven of the weapons.
+    float heightFor(int32_t weapon) const;
     void set4FB148(uint8_t a, uint8_t b);                // 0x004FB148: its reactions' +0x264
     void fellInWater();                                  // 0x004FB19C
     void call4FB208(uint32_t a, const float* way, uint32_t b, uint32_t c);   // 0x004FB208: its reactions' 0x002AD0E4

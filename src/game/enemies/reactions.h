@@ -8,11 +8,14 @@
 #include <cstdint>
 
 #include "game/common/state_mgr.h"
+#include "game/effect/effect_links.h"
 #include "game/enemies/enemy.h"
 
 namespace albw {
 
-struct PoolEntry40;
+namespace display {
+class LightCtrl;
+}
 
 namespace enemies {
 
@@ -54,6 +57,7 @@ namespace enemies {
 
 class Reactions {
 public:
+    using EffectHandle = EffectPlayed;   // an effect it has going
     static constexpr uint32_t k3dsSize = 0x2C4;
     // --- it is made (reactions.cpp) ---
     enum State : int8_t {
@@ -167,28 +171,30 @@ public:
     void endNone(int32_t next);     // 0x002AB92C: told to the enemy (slot64)
     static uint32_t call2AB248(const float place[3], float* deep, uint32_t a);   // 0x002AB248: what water, lava or sand there is, 0 to 3, and how deep; 4 for none
     static uint32_t isHeldOff(const uint16_t& weapons, int32_t weapon);   // 0x002AB2D8: whether the bit of a weapon is set, by a table of its own
-    void call2AB3E0();   // 0x002AB3E0
-    void call2ABDB0(int32_t a);   // 0x002ABDB0
-    bool start(uint32_t reaction, int32_t a, uint32_t b, uint32_t c, uint32_t d, int32_t now);   // 0x002ABDE8: a reaction started, unless the one that runs keeps it out
+    void call2AB3E0();   // 0x002AB3E0: a frame of being stunned, when it is
+    void call2ABDB0(int32_t a);   // 0x002ABDB0: the stun ended; with `a` it may hurt again
+    // 0x002ABDE8: the reaction started for what hit, going `way`; with `now` 0 the one that runs may keep it out, and 0 ends it.
+    bool start(uint32_t reaction, const HitRecord* hit, const float* way, uint8_t a, uint32_t b, int32_t now);
     static void playDamageSounds(Enemy& enemy, const Blow& blow);   // 0x002ABEC8
-    void stopEffects();   // 0x002AC2D4
-    void call2AC858(float a);   // 0x002AC858
+    void stopEffects();   // 0x002AC2D4: its three effects told to go
+    void call2AC858(float a);   // 0x002AC858: less of its push into the wall it is against, down to `a` of it
     static bool isInWater(const float place[3]);   // 0x002ACC68: 0x002AB248 but 4
-    static void showBlow(const Blow& blow);   // 0x002ACC88
-    void call2ACD14(int32_t a, int32_t b);   // 0x002ACD14
+    static void showBlow(const Blow& blow);   // 0x002ACC88: the flash of light some blows give
+    void call2ACD14(int32_t a, int32_t b);   // 0x002ACD14: the end of a frame; once `m28` is full, a fall (`a`), None or Comeback (`b`)
     static uint32_t call2ACDFC();   // 0x002ACDFC: 0xB4
     static uint32_t call2ACE00();   // 0x002ACE00: 0xB4
-    void startStun(int32_t frames, int32_t a);   // 0x002AD550
+    void startStun(int32_t frames, int32_t a);   // 0x002AD550: stunned for `frames`; with `a` the enemy's `m73C` runs as long
     void tellEnd(uint32_t reaction, uint32_t a, uint8_t weapon, uint8_t element, int32_t b);   // 0x002AD658: slot64 with its blow
     void takeLife(int32_t weapon);   // 0x002ADE0C
     void tellStart(uint32_t reaction, uint8_t weapon, uint8_t element, uint32_t a);   // 0x002ADFE4: slot60 with its blow
-    static void showHit(Enemy& enemy, int32_t weapon);   // 0x002AE594
-    static void showHitAt(Enemy& enemy, uint32_t a, const float* place);   // 0x002AE620
-    static void showGuard(Enemy& enemy, const float place[3]);   // 0x002AE72C
+    static void showHit(Enemy& enemy, const Blow& blow);   // 0x002AE594: "ReactStab", turned the way the blow came
+    // 0x002AE620: "ReactCut" where the blow was, or over `place`, turned toward Link.
+    static void showHitAt(Enemy& enemy, const Blow& blow, const float* place);
+    static void showGuard(Enemy& enemy, const float place[3]);   // 0x002AE72C: "ReactInvalid"
     void begin();   // 0x002AE780: what the starts of the states share
     void call2AED24();   // 0x002AED24
     static void set2AED68(Enemy& enemy, uint16_t to);   // 0x002AED68
-    static void showGuarded(Enemy& enemy, const float place[3], int32_t weapon);   // 0x002AF530
+    static void showGuarded(Enemy& enemy, const float place[3], int32_t weapon);   // 0x002AF530: showGuard at the weapon's height
     static void set2AF5FC(Enemy& enemy, uint16_t a, int32_t b);   // 0x002AF5FC
     static const Color& tintFirst();    // 0x002AF82C, 0x002AF830: what an enemy's models are tinted with while it is hit so
     static const Color& tintSecond();   // 0x002AF83C, 0x002AF840
@@ -196,8 +202,9 @@ public:
     void startAsBlow(int32_t reaction, int32_t weapon);   // 0x002B05F0
     void set2B06B8(float a, float b, uint8_t c, uint8_t d, int32_t e, int32_t f, uint8_t g, uint16_t h);   // 0x002B06B8
     static void set2B1440(Enemy& enemy, int32_t a, uint16_t b, uint8_t c);   // 0x002B1440
-    uint32_t call2B1470() const;   // 0x002B1470
-    static void showCut(float out[3], Enemy& enemy, const float place[3]);   // 0x002B1514: its other entry, 0x002B1510, falls into it
+    uint32_t call2B1470();   // 0x002B1470: whether it has begun to fall, looked for when due
+    // 0x002B1514: "ReactCut" over `place`, `by` of the way toward Link. Its other entry, 0x002B1510, falls into it.
+    static void showCut(Enemy& enemy, const float place[3], float by);
     void endAsBlow(uint32_t a, uint32_t weapon);   // 0x002B1644
     static void set2B1FB4(Enemy& enemy, int32_t a, uint16_t b);   // 0x002B1FB4
     static void set2B1FDC(Enemy& enemy, int32_t a);   // 0x002B1FDC
@@ -207,11 +214,6 @@ public:
     bool runState();   // 0x002B2018
 
     // --- the fields ---
-    // An effect it has going: its entry in the pool, while that still has the number.
-    struct EffectHandle {
-        PoolEntry40* effect = nullptr;   // +0x00
-        uint32_t number = 0;             // +0x04: PoolEntry40::m1C
-    };
     // The part flyUp and throwUp work on (0x64 bytes; 0x002AC790).
     struct Part1F4 {
         Counter m00;               // +0x00
@@ -303,7 +305,7 @@ public:
     Counter m268;                  // +0x268: of being stunned
     float m274 = 1.0f;             // +0x274
     int32_t m278 = 0;              // +0x278
-    float m27C = 0.0f;             // +0x27C
+    int32_t m27C = 0;              // +0x27C
     Counter m280;                  // +0x280
     Counter m28C;                  // +0x28C
     Counter m298;                  // +0x298
@@ -312,6 +314,30 @@ public:
     EffectHandle effects[3];       // +0x2A8
     uint16_t m2C0 = 0;             // +0x2C0
 };
+
+// What the reactions ask of code that is not ported, or of the sound and effect systems: the game's by default, the
+// tests' while they run.
+struct ReactionParts {
+    uint32_t (*waterAt)(const float place[3], float* height, uint32_t a);                    // 0x00392E48
+    bool (*effectAlive)(const Reactions::EffectHandle& handle);                              // 0x005811E8
+    void (*playKept)(ActorEffects& effects, Reactions::EffectHandle& handle, const char* name);   // 0x00352128
+    void (*placeEffect)(PoolEntry40& effect, const float matrix[12]);                        // 0x004A2D1C
+    void (*placeEffectAt)(PoolEntry40& effect, const float place[3]);                        // 0x004A2F38
+    void (*sound)(Enemy& enemy, const char* name);                                           // 0x001507D8
+    void (*soundOfBlow)(Enemy& enemy, const char* name, const Blow& blow);                   // 0x0014DBF4
+    void (*takeHit)(Blow& blow, float height, const HitRecord& hit, const float* way, uint8_t a, uint32_t b);   // 0x004F5390
+    void (*flash)(display::LightCtrl* light, uint32_t kind, const float place[3]);           // 0x0026F4EC
+    void (*flashRebound)(const float place[3], uint8_t which);                               // 0x0014FF58
+    uint32_t (*fall)(Reactions& reactions);                                                  // 0x002AD0E4, of its own accord
+    void (*takeBlow)(Reactions& reactions, const Blow& blow, int32_t a, int32_t b);          // 0x002AFA70
+    void (*hurtNoOne)(Enemy& enemy);                                                         // 0x004FB2F0
+    void (*hurtAgain)(Enemy& enemy);                                                         // 0x004FBCC0
+    void (*playOnce)(Enemy& enemy, int32_t which, int32_t frames, int32_t always);           // 0x004FC07C
+    void (*poseNow)(Enemy& enemy);                                                           // 0x004F7CE4
+    void (*colorModels)(Enemy& enemy, int32_t which);                                        // 0x004F95A0
+    void (*fallSpeed)(Enemy& enemy, float* speed);                                           // 0x004FB0D8
+};
+extern ReactionParts gReactionParts;
 
 }  // namespace enemies
 }  // namespace albw
